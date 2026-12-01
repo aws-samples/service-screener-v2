@@ -161,11 +161,13 @@ def test_bookmark_persistence_property(content_items):
     
     # Property 5: Duplicate bookmarks are prevented
     if content_items:
-        first_item = content_items[0]
+        # Use the last item: Property 4 removed the first half, so it is still bookmarked
+        still_bookmarked = content_items[-1]
+        assert bookmark_manager.isBookmarked(still_bookmarked['id'])
         initial_count = len(bookmark_manager.getBookmarks())
         
         # Try to add the same item again
-        bookmark_manager.addBookmark(first_item)
+        bookmark_manager.addBookmark(still_bookmarked)
         final_count = len(bookmark_manager.getBookmarks())
         
         assert final_count == initial_count, "Duplicate bookmarks should be prevented"

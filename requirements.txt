@@ -10,4 +10,5 @@ feedparser>=6.0.0
 bleach>=6.0.0
 python-dateutil>=2.8.0
 hypothesis>=6.0.0
+beautifulsoup4==4.15.0  # imported by utils/ContentEnrichment tests; without it pytest collection fails
 -e .

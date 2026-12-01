@@ -58,7 +58,7 @@ if [ "$ORIG_PUBLIC_BLOCK" != "NONE" ]; then
 fi
 
 # Store created resource IDs
-RESOURCE_IDS_FILE="simulation/test_resources_${TIMESTAMP}.json"
+RESOURCE_IDS_FILE="$(dirname "$0")/test_resources_${TIMESTAMP}.json"  # next to this script, from any cwd
 
 # Initialize JSON file
 echo "{" > "$RESOURCE_IDS_FILE"

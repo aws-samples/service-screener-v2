@@ -12,7 +12,7 @@ from utils.CheckRunner import CheckResult, assertEmulatorOnly, emulatorSession  
 
 
 def test_refuses_non_emulator_endpoint(monkeypatch, tmp_path):
-    for v in ('AWS_ENDPOINT_URL', 'AWS_CONFIG_FILE', 'AWS_SHARED_CREDENTIALS_FILE'):
+    for v in ('AWS_ENDPOINT_URL', 'AWS_CONFIG_FILE', 'AWS_SHARED_CREDENTIALS_FILE', 'AWS_PROFILE', 'AWS_DEFAULT_PROFILE'):
         monkeypatch.delenv(v, raising=False)
     monkeypatch.setenv('HOME', str(tmp_path))
     sess = boto3.session.Session(region_name='us-east-1', aws_access_key_id='x', aws_secret_access_key='y')

@@ -1,6 +1,7 @@
 import json
 import importlib.util
 from services.PageBuilder import PageBuilder
+from utils.Tools import htmlLink
 
 class FrameworkPageBuilder(PageBuilder):
     COMPLIANCE_STATUS = ["Not available", "Compliant", "Need Attention"]
@@ -139,7 +140,7 @@ class FrameworkPageBuilder(PageBuilder):
                 bcDataSets[_st] = _n
         
         ## Desc + Summary Doughnut
-        html = self.headerInfo['description'] + "<br>" + "<a href='{}' target=_blank rel='noopener noreferrer'>Read more</a>".format(self.headerInfo['_'])
+        html = self.headerInfo['description'] + "<br>" + htmlLink(self.headerInfo['_'], 'Read more')
         card = self.generateCard('Framework', html, cardClass='warning', title=self.headerInfo['fullname'], titleBadge='', collapse=True, noPadding=False)
         items = [[card, '']]
         

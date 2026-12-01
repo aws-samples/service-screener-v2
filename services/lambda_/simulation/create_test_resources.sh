@@ -68,8 +68,8 @@ def lambda_handler(event, context):
     }
 EOF
 
-cd "$TEMP_DIR"
-zip -q function.zip index.py
+# Subshell: staying in $TEMP_DIR breaks the resource-file write after it is removed below.
+(cd "$TEMP_DIR" && zip -q function.zip index.py)
 FUNCTION_ZIP="$TEMP_DIR/function.zip"
 echo "   Created deployment package: $FUNCTION_ZIP"
 

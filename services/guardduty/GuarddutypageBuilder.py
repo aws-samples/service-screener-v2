@@ -3,7 +3,7 @@ from html import escape
 from collections import defaultdict
 
 from services.PageBuilder import PageBuilder
-from utils.Tools import _warn
+from utils.Tools import _warn, htmlLink
 
 class GuarddutypageBuilder(PageBuilder):
     DATASOURCE = [
@@ -361,7 +361,7 @@ class GuarddutypageBuilder(PageBuilder):
             cnt = 0
             tab.append("<ul><li>{}".format(serv))
             for topic, arrayItem in det.items():
-                tab.append("<ul><li><a href='{}' target=_blank rel='noopener noreferrer'>{}</a><ul>".format(self.findingsLink[serv+topic], topic))
+                tab.append("<ul><li>{}<ul>".format(htmlLink(self.findingsLink[serv+topic], topic)))
                 for it in arrayItem['items']:
                     liStyle = supIcon = ''
                     if it['isArchived'] == True: 

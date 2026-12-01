@@ -5,7 +5,7 @@ import re
 from utils.Config import Config
 import utils.Config as cfg
 from utils.RemediationResolver import resolve as resolveRemediation
-from utils.Tools import _warn, _info
+from utils.Tools import _warn, _info, htmlLink
 import constants as _C
 
 class Reporter:
@@ -346,7 +346,7 @@ class Reporter:
                         print(f"  [WARNING] Invalid ref syntax in {self.service}/{check}: '{link}'")
                         continue
                     
-                    links.append("<a href='{}'>{}</a>".format(output.group(2), output.group(1)))
+                    links.append(htmlLink(output.group(2), output.group(1)))
                 
                 self.cardSummary[check]['__links'] = links
                 del self.cardSummary[check]['ref']
@@ -404,7 +404,7 @@ class Reporter:
                         print(f"  [WARNING] Invalid ref syntax in {self.service}/{check} (suppressed): '{link}'")
                         continue
                     
-                    links.append("<a href='{}'>{}</a>".format(output.group(2), output.group(1)))
+                    links.append(htmlLink(output.group(2), output.group(1)))
                 
                 self.suppressedCardSummary[check]['__links'] = links
                 if 'ref' in self.suppressedCardSummary[check]:

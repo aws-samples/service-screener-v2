@@ -16,7 +16,7 @@ import sys
 import os
 from unittest.mock import Mock, patch, MagicMock
 from datetime import datetime, timedelta
-from hypothesis import given, strategies as st, settings, assume
+from hypothesis import given, example, strategies as st, settings, assume
 from hypothesis.strategies import composite
 import json
 from urllib.parse import urlparse
@@ -33,6 +33,17 @@ from utils.ContentEnrichment.models import UserContext
 
 
 # Hypothesis strategies for generating test data
+def sanitizer_safe_text(**kwargs):
+    """Random text with no '<' and no NUL, for text a test expects to survive HTML sanitizing.
+
+    A stray '<?' or '<!' opens markup, and the HTML parser then (correctly) drops
+    the rest of the string; the parser also drops NUL ('\\x00'). Either can leave
+    an empty title/summary. Tests that check markup is stripped must keep
+    drawing '<' (or pin it with @example).
+    """
+    return st.text(alphabet=st.characters(exclude_characters='<\x00'), **kwargs)
+
+
 @composite
 def url_strategy(draw, scheme=None, domain=None):
     """Generate URLs with specified scheme and domain patterns"""
@@ -75,8 +86,9 @@ def content_item_strategy(draw):
     
     return ContentItem(
         id=unique_id,
-        title=draw(st.text(min_size=10, max_size=200)),
-        summary=draw(st.text(min_size=20, max_size=500)),
+        # No '<' or NUL in random text (see sanitizer_safe_text).
+        title=draw(sanitizer_safe_text(min_size=10, max_size=200)),
+        summary=draw(sanitizer_safe_text(min_size=20, max_size=500)),
         url=draw(url_strategy(scheme='https', domain='aws.amazon.com')),
         publish_date=draw(st.datetimes(
             min_value=base_date - timedelta(days=365),
@@ -324,14 +336,18 @@ class TestContentEnrichmentProperties:
             assert relevance_score >= non_matching_score - 0.1, \
                 f"Content matching detected services should have higher relevance"
     
+    # Random text is kept free of '<': a stray '<?' or '<!' opens markup, and the
+    # HTML parser then (correctly) drops the rest of the string, plain text included.
     @given(st.lists(
         st.tuples(
-            st.text(min_size=5, max_size=100),  # title
-            st.text(min_size=10, max_size=300), # summary
+            sanitizer_safe_text(min_size=5, max_size=100),  # title
+            sanitizer_safe_text(min_size=10, max_size=300), # summary
             st.sampled_from(['<script>alert("xss")</script>', '<p>safe content</p>', 'plain text'])
         ),
         min_size=1, max_size=8
     ))
+    # The old flaky case: random text ending in '<?'.
+    @example([('000<?', '0000000000', 'plain text'), ('00000', '00000000<?', 'plain text')])
     @settings(max_examples=40, deadline=3000)
     def test_html_sanitization_properties(self, content_samples):
         """
@@ -365,11 +381,14 @@ class TestContentEnrichmentProperties:
                     f"Safe content should be preserved"
             
             # Property: Plain text should remain unchanged
+            # (only when the text before it opens no markup; see the @example)
             if html_content == 'plain text':
-                assert 'plain text' in sanitized_title, \
-                    f"Plain text should be preserved in title"
-                assert 'plain text' in sanitized_summary, \
-                    f"Plain text should be preserved in summary"
+                if '<' not in title:
+                    assert 'plain text' in sanitized_title, \
+                        f"Plain text should be preserved in title"
+                if '<' not in summary:
+                    assert 'plain text' in sanitized_summary, \
+                        f"Plain text should be preserved in summary"
             
             # Property: Output should not be empty unless input was empty
             if title_with_html.strip():
@@ -382,8 +401,8 @@ class TestContentEnrichmentProperties:
     @given(st.lists(
         st.tuples(
             st.text(min_size=1, max_size=50, alphabet='abcdefghijklmnopqrstuvwxyz0123456789-_'),  # id
-            st.text(min_size=1, max_size=200),  # title
-            st.text(min_size=0, max_size=500),  # summary
+            sanitizer_safe_text(min_size=1, max_size=200),  # title (no '<' or NUL, see sanitizer_safe_text)
+            sanitizer_safe_text(min_size=0, max_size=500),  # summary
             url_strategy(scheme='https', domain='aws.amazon.com'),  # url
             st.datetimes(min_value=datetime(2024, 1, 1) - timedelta(days=400), max_value=datetime(2024, 1, 1) + timedelta(days=2)),  # publish_date
             st.sampled_from([cat.value for cat in ContentCategory]),  # category
@@ -395,6 +414,12 @@ class TestContentEnrichmentProperties:
         ),
         min_size=1, max_size=15
     ))
+    # The old flaky case ('<?' title and summary sanitize to ''), plus markup that
+    # must still be stripped. These check only that no <script> survives.
+    @example([('a', '<?', '<?', 'https://aws.amazon.com/x', datetime(2024, 1, 1),
+               ContentCategory.SECURITY_RELIABILITY.value, 'src', [], 0.5, False, None),
+              ('b', '<script>alert(1)</script>t', '<?<script>alert(1)</script>', 'https://aws.amazon.com/y',
+               datetime(2024, 1, 1), ContentCategory.SECURITY_RELIABILITY.value, 'src', [], 0.5, False, None)])
     @settings(max_examples=60, deadline=4000)
     def test_property_14_content_validation(self, content_specs):
         """
@@ -492,10 +517,11 @@ class TestContentEnrichmentProperties:
                         f"Publish date should be preserved during processing"
                     
                     # Content should be sanitized but not empty (unless originally empty)
-                    if content_item.title.strip():
+                    # (only when the input opens no markup; see the @example)
+                    if content_item.title.strip() and '<' not in content_item.title:
                         assert processed_item.title.strip(), \
                             f"Non-empty title should not become empty after processing"
-                    if content_item.summary.strip():
+                    if content_item.summary.strip() and '<' not in content_item.summary:
                         # Allow for edge cases where sanitization might remove all content
                         # This can happen with very short summaries containing only special characters
                         if len(content_item.summary.strip()) > 1:
@@ -656,9 +682,11 @@ class TestContentEnrichmentProperties:
     @given(st.lists(
         st.tuples(
             st.lists(st.sampled_from(['ec2', 's3', 'rds', 'lambda', 'dynamodb', 'iam', 'vpc', 'cloudfront', 'sagemaker', 'bedrock']), min_size=1, max_size=8),  # detected_services
-            st.lists(content_item_strategy(), min_size=5, max_size=20)  # content_items
+            # Reduced (as in property_18): 5 x 20 items sometimes tripped
+            # Hypothesis's data_too_large health check.
+            st.lists(content_item_strategy(), min_size=3, max_size=10)  # content_items (reduced)
         ),
-        min_size=1, max_size=5
+        min_size=1, max_size=3  # Reduced scenarios
     ))
     @settings(max_examples=30, deadline=5000)
     def test_property_8_service_specific_best_practices(self, test_scenarios):
@@ -1333,6 +1361,9 @@ class TestContentEnrichmentProperties:
         ),
         min_size=1, max_size=25
     ))
+    # Boundary cases: 30 days + 1 us (the old flaky case) and 30 days + 1 s.
+    @example([('Boundary title', 'Boundary summary text 1', datetime(2024, 5, 15, 0, 0, 0, 1), ContentCategory.SECURITY_RELIABILITY.value),
+              ('Boundary title', 'Boundary summary text 2', datetime(2024, 5, 14, 23, 59, 59), ContentCategory.SECURITY_RELIABILITY.value)])
     @settings(max_examples=100, deadline=6000)
     def test_property_2_content_age_filtering(self, content_specs):
         """
@@ -1359,9 +1390,12 @@ class TestContentEnrichmentProperties:
         
         # Act & Assert: Test content age filtering properties
         for title, summary, publish_date, category in content_specs:
-            # Calculate expected archival status based on reference date
+            # RSS published_parsed (used in 2b) has whole seconds only.
+            publish_date = publish_date.replace(microsecond=0)
+            # Same rule as ContentAggregator._parse_feed_entry: age > timedelta(days=30).
+            # (.days truncates, so 30 days + 1 s would wrongly count as not archived.)
             age_days = (reference_date - publish_date).days
-            expected_archived = age_days > 30
+            expected_archived = (reference_date - publish_date) > timedelta(days=30)
             
             # Create content item with the publish date
             content_item = ContentItem(
@@ -3409,13 +3443,15 @@ class TestContentEnrichmentProperties:
 
     @given(st.lists(
         st.tuples(
-            st.text(min_size=10, max_size=100),  # title
+            sanitizer_safe_text(min_size=10, max_size=100),  # title (no '<' or NUL, see sanitizer_safe_text)
             url_strategy(scheme='https', domain='aws.amazon.com'),  # url
             st.sampled_from(['_blank', '_self', '_parent', '_top']),  # target
             st.sampled_from([True, False])  # is_external
         ),
         min_size=1, max_size=15
     ))
+    # A title that sanitizes to '': link attributes must still be right.
+    @example([('<?<<<<<<<<', 'https://aws.amazon.com', '_self', True)])
     @settings(max_examples=50, deadline=3000)
     def test_property_15_link_security_attributes(self, link_specs):
         """
@@ -3514,7 +3550,9 @@ class TestContentEnrichmentProperties:
                         f"Valid URL should be preserved"
                 
                 # Title should be sanitized but preserved
-                assert processed_item.title, f"Title should not be empty after processing"
+                # (only when it opens no markup; see the @example)
+                if '<' not in title:
+                    assert processed_item.title, f"Title should not be empty after processing"
                 assert len(processed_item.title) <= 500, f"Title should be within length limits"
             
             # Property 15d: Link processing should be consistent
