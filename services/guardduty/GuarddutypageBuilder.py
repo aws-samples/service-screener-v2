@@ -233,7 +233,7 @@ class GuarddutypageBuilder(PageBuilder):
     
         for region, o in self.settings.items():
             tab.append("<tr>")
-            tab.append("<td>{}</td>".format(region))
+            tab.append("<td>{}</td>".format(escape(str(region))))
     
             for ds in self.DATASOURCE:
                 if isinstance(ds, list):
@@ -274,7 +274,7 @@ class GuarddutypageBuilder(PageBuilder):
                         continue
                     result, value = status[key]
                     icon, text = self.AI_STATUS_DISPLAY.get(result, self.AI_STATUS_DISPLAY[0])
-                    aiRows.append(f"<tr><td>{region}</td><td>{label}</td><td><i class='nav-icon fas fa-{icon}'></i> {text}</td><td>{escape(str(value))}</td></tr>")
+                    aiRows.append(f"<tr><td>{escape(str(region))}</td><td>{label}</td><td><i class='nav-icon fas fa-{icon}'></i> {text}</td><td>{escape(str(value))}</td></tr>")
 
         if aiRows:
             tableHtml = "<table class='table table-sm'><thead><tr><th>Region</th><th>Check</th><th>Status</th><th>Detail</th></tr></thead><tbody>" + ''.join(aiRows) + "</tbody></table>"
@@ -359,9 +359,9 @@ class GuarddutypageBuilder(PageBuilder):
             # print(self.findingsLink[serv+det])
             
             cnt = 0
-            tab.append("<ul><li>{}".format(serv))
+            tab.append("<ul><li>{}".format(escape(str(serv))))
             for topic, arrayItem in det.items():
-                tab.append("<ul><li>{}<ul>".format(htmlLink(self.findingsLink[serv+topic], topic)))
+                tab.append("<ul><li>{}<ul>".format(htmlLink(self.findingsLink[serv+topic], escape(str(topic)))))
                 for it in arrayItem['items']:
                     liStyle = supIcon = ''
                     if it['isArchived'] == True: 
@@ -373,7 +373,7 @@ class GuarddutypageBuilder(PageBuilder):
                             supIcon = "<i class='fa fa-exclamation-triangle'></i>"
 
 
-                    tab.append("<li {}>{}{}: ({}), {} | <small>({} days ago), {}</small></li>".format(liStyle, supIcon, it['region'], it['Count'], it['Title'], it['days'], it['Id']))
+                    tab.append("<li {}>{}{}: ({}), {} | <small>({} days ago), {}</small></li>".format(liStyle, supIcon, *(escape(str(it[k])) for k in ('region', 'Count', 'Title', 'days', 'Id'))))
                 tab.append("</ul>") #findings
                 tab.append("</li></ul>") #topic
             tab.append("</li></ul>") #Service

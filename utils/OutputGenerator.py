@@ -10,6 +10,13 @@ from frameworks.FrameworkPageBuilder import FrameworkPageBuilder
 import constants as _C
 
 
+def _jsonForScript(obj):
+    """json.dumps for inlining in a <script> block: '<', '>' and '&' become
+    \\u003c, \\u003e and \\u0026 so no string value can end the block."""
+    return (json.dumps(obj, separators=(',', ':'))
+            .replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026'))
+
+
 class OutputGenerator:
     """
     Orchestrates the generation of both AdminLTE (legacy) and Cloudscape (React) outputs.
@@ -482,14 +489,14 @@ class OutputGenerator:
         # Parse and re-serialize to ensure proper escaping
         try:
             parsed_json = json.loads(json_data)
-            escaped_json = json.dumps(parsed_json, separators=(',', ':'))
+            escaped_json = _jsonForScript(parsed_json)
         except json.JSONDecodeError:
             # Fallback to manual escaping if JSON parsing fails
             escaped_json = json_data.replace('\\', '\\\\').replace('`', '\\`').replace('$', '\\$').replace('</script>', '<\\/script>')
         
         try:
             parsed_ta_data = json.loads(ta_data)
-            escaped_ta_data = json.dumps(parsed_ta_data, separators=(',', ':'))
+            escaped_ta_data = _jsonForScript(parsed_ta_data)
         except json.JSONDecodeError:
             # Fallback to manual escaping if JSON parsing fails
             escaped_ta_data = ta_data.replace('\\', '\\\\').replace('`', '\\`').replace('$', '\\$').replace('</script>', '<\\/script>')
@@ -507,7 +514,7 @@ window.__ACCOUNT_ID__ = "{self.account_id}";'''
                 # Parse and re-serialize to ensure proper escaping
                 import json
                 parsed_content_data = json.loads(enriched_content_data)
-                escaped_content_data = json.dumps(parsed_content_data, separators=(',', ':'))
+                escaped_content_data = _jsonForScript(parsed_content_data)
                 data_script += f'''
 window.__CONTENT_ENRICHMENT_DATA__ = {escaped_content_data};'''
                 _info("Content enrichment data embedded for Cloudscape UI")

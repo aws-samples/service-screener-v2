@@ -27,41 +27,46 @@ import { renderHtml, decodeHtml } from '../utils/htmlDecoder';
  */
 const DescriptionRenderer = ({ html }) => {
   if (!html) return null;
-  const decoded = decodeHtml(html);
+  // Parse the HTML as the server built it. Resource names in it are
+  // entity-escaped, so each piece is decoded and then rendered as text.
 
   // Extract the h4 title if present
-  const titleMatch = decoded.match(/<h4>(.*?)<\/h4>/i);
-  const title = titleMatch ? titleMatch[1] : null;
+  const titleMatch = html.match(/<h4>(.*?)<\/h4>/i);
+  const title = titleMatch ? decodeHtml(titleMatch[1]) : null;
 
   // Parse each <dt> block into structured items
   const items = [];
   // Match both pass and fail patterns
   const dtRegex = /<dt\s+class='text-(danger|success)'>\s*<i\s+class='fas fa-(?:times|check)'><\/i>\s*\[([^\]]+)\](.*?)<\/dt>([\s\S]*?)(?=<dt |<\/dl>|$)/gi;
   let match;
-  while ((match = dtRegex.exec(decoded)) !== null) {
+  while ((match = dtRegex.exec(html)) !== null) {
     const status = match[1] === 'success' ? 'pass' : 'fail';
-    const checkId = match[2];
+    const checkId = decodeHtml(match[2]);
     // Clean up the label text after checkId (e.g., " - Enable MFA on root user</i>")
-    const label = (match[3] || '').replace(/<\/?i>/gi, '').replace(/^\s*-\s*/, '').trim();
+    const label = decodeHtml((match[3] || '').replace(/<\/?i>/gi, '').replace(/^\s*-\s*/, '').trim());
     // Extract affected resources from <ul><li> blocks
     const resourceHtml = match[4] || '';
     const resources = [];
     const liRegex = /<li>(.*?)<\/li>/gi;
     let liMatch;
     while ((liMatch = liRegex.exec(resourceHtml)) !== null) {
-      resources.push(liMatch[1]);
+      // "<b>[region]</b>name, name" -> { region, names } as plain text
+      const regionMatch = liMatch[1].match(/^<b>\[(.*?)\]<\/b>([\s\S]*)$/i);
+      resources.push(regionMatch
+        ? { region: decodeHtml(regionMatch[1]), names: decodeHtml(regionMatch[2]) }
+        : { region: null, names: decodeHtml(liMatch[1]) });
     }
     items.push({ status, checkId, label, resources });
   }
 
   // If no structured items found, fall back to raw HTML
   if (items.length === 0) {
-    return <div dangerouslySetInnerHTML={{ __html: decoded.replace(/<i\s+class='fas[^']*'><\/i>/gi, '') }} />;
+    return <div dangerouslySetInnerHTML={{ __html: html.replace(/<i\s+class='fas[^']*'><\/i>/gi, '') }} />;
   }
 
   return (
     <SpaceBetween size="xxs">
-      {title && <Box variant="small" fontWeight="bold">{title.replace(/&amp;/g, '&')}</Box>}
+      {title && <Box variant="small" fontWeight="bold">{title}</Box>}
       {items.map((item, i) => (
         <div key={i} style={{ padding: '2px 0' }}>
           <StatusIndicator type={item.status === 'pass' ? 'success' : 'error'}>
@@ -71,7 +76,7 @@ const DescriptionRenderer = ({ html }) => {
           {item.resources.length > 0 && (
             <Box padding={{ left: 'l' }} color="text-body-secondary" fontSize="body-s">
               {item.resources.map((r, j) => (
-                <div key={j} dangerouslySetInnerHTML={{ __html: r }} />
+                <div key={j}>{r.region !== null && <b>[{r.region}]</b>}{r.names}</div>
               ))}
             </Box>
           )}

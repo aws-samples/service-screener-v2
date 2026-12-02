@@ -3,6 +3,8 @@ import botocore
 import constants as _C
 import json
 
+from utils import PolicyPrincipal
+
 from services.Service import Service
 from services.Evaluator import Evaluator
 
@@ -117,6 +119,73 @@ class ApiGatewayRest(Evaluator):
             
         return
     
+    INVOKE_ACTIONS = ['execute-api:Invoke']
+    _OPEN_CIDRS = ('0.0.0.0/0', '::/0')
+    # Keys that, in a "Deny unless" statement, keep callers out of the API.
+    _DENY_UNLESS_KEYS = frozenset(('aws:sourceip', 'aws:sourcevpce', 'aws:sourcevpc',
+                                   'aws:principalorgid', 'aws:principalaccount',
+                                   'aws:sourceaccount'))
+    _NEGATED_OPS = ('notipaddress', 'stringnotequals', 'stringnotlike')
+
+    @classmethod
+    def _concreteValues(cls, value):
+        values = value if isinstance(value, list) else [value]
+        return bool(values) and all(isinstance(v, str) and v and '*' not in v and '?' not in v
+                                    and v not in cls._OPEN_CIDRS for v in values)
+
+    @classmethod
+    def _ipScoped(cls, statement):
+        """Allow restricted with IpAddress aws:SourceIp to concrete ranges."""
+        cond = statement.get('Condition')
+        if not isinstance(cond, dict):
+            return False
+        for op, block in cond.items():
+            if str(op).lower() != 'ipaddress' or not isinstance(block, dict):
+                continue
+            for key, value in block.items():
+                if str(key).lower() == 'aws:sourceip' and cls._concreteValues(value):
+                    return True
+        return False
+
+    @classmethod
+    def _denyUnless(cls, statement):
+        """Deny to everyone on Invoke unless the caller matches a concrete IP,
+        VPC, VPC endpoint, org or account (the documented allow-list pattern).
+        shortcut: the Deny's Resource is not compared with the Allow's."""
+        if str(statement.get('Effect', '')).lower() != 'deny':
+            return False
+        if not PolicyPrincipal.principalIsWildcard(statement.get('Principal')):
+            return False
+        if not PolicyPrincipal.statementAllowsAction(statement, cls.INVOKE_ACTIONS):
+            return False
+        cond = statement.get('Condition')
+        if not isinstance(cond, dict):
+            return False
+        for op, block in cond.items():
+            base = str(op).lower()
+            if base.endswith('ifexists'):
+                base = base[:-len('ifexists')]
+            if base not in cls._NEGATED_OPS or not isinstance(block, dict):
+                continue
+            for key, value in block.items():
+                if str(key).lower() in cls._DENY_UNLESS_KEYS and cls._concreteValues(value):
+                    return True
+        return False
+
+    def _policyIsPublic(self, policy_str):
+        # get_rest_api can return the document with escaped quotes (\").
+        doc = PolicyPrincipal.parsePolicy(policy_str) \
+            or PolicyPrincipal.parsePolicy(policy_str.replace('\\"', '"'))
+        if doc is None:
+            return False  # unreadable: keep the previous result (policy present)
+        stmts = PolicyPrincipal.iterStatements(doc)
+        if any(self._denyUnless(s) for s in stmts):
+            return False
+        return any(PolicyPrincipal.statementIsPublic(s)
+                   and PolicyPrincipal.statementAllowsAction(s, self.INVOKE_ACTIONS)
+                   and not self._ipScoped(s)
+                   for s in stmts)
+
     def _checkResourcePolicy(self):
         """
         Check if REST API has a resource policy configured for access control.
@@ -131,7 +200,8 @@ class ApiGatewayRest(Evaluator):
                 policy_str = api_details['policy']
                 # Verify it's not just an empty policy document
                 if len(policy_str.strip()) > 0 and policy_str != '{}':
-                    # Policy exists - this is good
+                    if self._policyIsPublic(policy_str):
+                        self.results['ResourcePolicy'] = [-1, f"API: {self.api['name']} (policy allows public access)"]
                     return
             
             # No policy or empty policy

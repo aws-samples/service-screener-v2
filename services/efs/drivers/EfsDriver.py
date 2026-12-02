@@ -2,6 +2,8 @@ from services.Evaluator import Evaluator
 
 import botocore
 
+from utils import PolicyPrincipal
+
 class EfsDriver(Evaluator):
     def __init__(self, efs, efs_client):
         self.efs = efs
@@ -131,6 +133,33 @@ class EfsDriver(Evaluator):
             # Handle unexpected throughput mode values
             self.results['ThroughputModeOptimized'] = [-1, f'Unknown mode: {throughput_mode}']
 
+    CLIENT_ACTIONS = ['elasticfilesystem:ClientMount', 'elasticfilesystem:ClientWrite',
+                      'elasticfilesystem:ClientRootAccess']
+
+    @staticmethod
+    def _mountTargetOnly(statement):
+        """True if the statement requires access through a mount target, i.e.
+        from inside the file system's VPC (the console's default policy)."""
+        cond = statement.get('Condition')
+        if not isinstance(cond, dict):
+            return False
+        for op, block in cond.items():
+            if str(op).lower() != 'bool' or not isinstance(block, dict):
+                continue
+            for key, value in block.items():
+                if str(key).lower() == 'elasticfilesystem:accessedviamounttarget' \
+                        and str(value).lower() == 'true':
+                    return True
+        return False
+
+    def _policyIsPublic(self, policy):
+        for stmt in PolicyPrincipal.iterStatements(policy):
+            if PolicyPrincipal.statementIsPublic(stmt) \
+                    and PolicyPrincipal.statementAllowsAction(stmt, self.CLIENT_ACTIONS) \
+                    and not self._mountTargetOnly(stmt):
+                return True
+        return False
+
     def _checkFileSystemPolicy(self):
         """Check if file system has IAM policy configured"""
         # Default to fail state - no policy configured
@@ -140,9 +169,12 @@ class EfsDriver(Evaluator):
         try:
             policy_response = self._fileSystemPolicy()
             
-            # If API call succeeds and returns a policy, mark as pass
+            # A policy passes unless it grants access to anyone
             if 'Policy' in policy_response and policy_response['Policy']:
-                self.results['FileSystemPolicy'] = [1, 'Policy configured']
+                if self._policyIsPublic(policy_response['Policy']):
+                    self.results['FileSystemPolicy'] = [-1, 'Policy allows public access']
+                else:
+                    self.results['FileSystemPolicy'] = [1, 'Policy configured']
         except self.efs_client.exceptions.PolicyNotFound:
             # Expected exception when no policy exists - keep default fail result
             pass
