@@ -389,9 +389,12 @@ aws iam create-user \
     --user-name "${TEST_USER}" \
     --tags Key=Purpose,Value=ServiceScreenerTest Key=Timestamp,Value="${TIMESTAMP}"
 
+# Non-fatal: the AWS Emulator has no AWS-managed AWSCloudTrail_FullAccess policy.
+# There, _checkIAMFullAccessRestriction simply finds no user with it attached.
 aws iam attach-user-policy \
     --user-name "${TEST_USER}" \
-    --policy-arn "arn:aws:iam::aws:policy/AWSCloudTrail_FullAccess"
+    --policy-arn "arn:aws:iam::aws:policy/AWSCloudTrail_FullAccess" \
+    || echo -e "${YELLOW}Could not attach AWSCloudTrail_FullAccess; continuing${NC}"
 
 echo "Created: ${TEST_USER}"
 echo ""

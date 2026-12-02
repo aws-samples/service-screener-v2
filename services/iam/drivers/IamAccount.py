@@ -697,9 +697,9 @@ class IamAccount(IamCommon):
                             doc = _json.loads(doc)
                         docs.append(doc)
                     for p in entity.get('AttachedManagedPolicies', []):
-                        arn = p['PolicyArn']
-                        if arn in self._policyDocumentMap:
-                            doc = self._policyDocumentMap[arn]
+                        # Prefetched map first; else get_policy + get_policy_version
+                        doc = self._managedPolicyDoc(p['PolicyArn'])
+                        if doc is not None:
                             if isinstance(doc, str):
                                 doc = _json.loads(doc)
                             docs.append(doc)

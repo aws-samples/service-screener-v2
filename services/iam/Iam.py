@@ -83,7 +83,12 @@ class Iam(Service):
             arn = policy['Arn']
             for ver in policy.get('PolicyVersionList', []):
                 if ver.get('IsDefaultVersion'):
-                    self._policyDocumentMap[arn] = ver['Document']
+                    # No Document (seen on the AWS Emulator): leave the ARN out.
+                    # Drivers that look up an attached policy by ARN then call
+                    # get_policy + get_policy_version; broadSecretReadAccess reads
+                    # PolicyVersionList directly and finds no statements.
+                    if 'Document' in ver:
+                        self._policyDocumentMap[arn] = ver['Document']
                     break
     
     ## Groups has no TAG attribute
