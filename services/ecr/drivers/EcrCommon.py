@@ -3,6 +3,7 @@ import fnmatch
 import re
 
 from services.Evaluator import Evaluator
+from utils import PolicyPrincipal
 
 
 class EcrCommon(Evaluator):
@@ -39,14 +40,6 @@ class EcrCommon(Evaluator):
     OLD_IMAGE_PUSHED_DAYS = 365
     SCAN_FINDINGS_STALE_DAYS = 30
     MAX_LISTED_IMAGES = 5  # cap for image tags shown in a finding message
-
-    # Recognised scoping condition keys — presence of any indicates the
-    # wildcard-principal Allow is at least somewhat constrained.
-    SCOPING_CONDITION_KEYS = {
-        'aws:SourceAccount', 'aws:SourceArn', 'aws:SourceOwner',
-        'aws:PrincipalOrgID', 'aws:PrincipalOrgPaths',
-        'aws:PrincipalAccount', 'aws:PrincipalArn',
-    }
 
     def __init__(self, repo, ecrClient):
         super().__init__()
@@ -294,12 +287,13 @@ class EcrCommon(Evaluator):
 
         offenders = []
         for i, stmt in enumerate(self._policyStatements(policy)):
-            if stmt.get('Effect') != 'Allow':
+            if not isinstance(stmt, dict) or str(stmt.get('Effect', '')).lower() != 'allow':
                 continue
-            if not self._principalIsWildcard(stmt.get('Principal')):
+            if not (PolicyPrincipal.principalIsWildcard(stmt.get('Principal'))
+                    or 'NotPrincipal' in stmt):
                 continue
             sid = stmt.get('Sid', f"stmt{i}")
-            if not self._conditionScopes(stmt.get('Condition')):
+            if PolicyPrincipal.statementIsPublic(stmt):
                 offenders.append(f"{sid}(unrestricted)")
             else:
                 offenders.append(f"{sid}(conditioned)")
@@ -351,14 +345,15 @@ class EcrCommon(Evaluator):
             if stmt.get('Effect') != 'Allow':
                 continue
             # Wildcard principals are handled by #9 — skip here.
-            if self._principalIsWildcard(stmt.get('Principal')):
+            if PolicyPrincipal.principalIsWildcard(stmt.get('Principal')):
                 continue
             externals = self._externalAccountsInPrincipal(stmt.get('Principal'), owner)
             if not externals:
                 continue
             # If the statement has a tight PrincipalOrgID condition it's
             # acceptable; otherwise flag.
-            if self._hasPrincipalOrgIDCondition(stmt.get('Condition')):
+            if PolicyPrincipal.conditionScopes(stmt.get('Condition'),
+                                               onlyKeys=['aws:PrincipalOrgID']):
                 continue
             sid = stmt.get('Sid', f"stmt{i}")
             offenders.append(f"{sid}({','.join(sorted(externals)[:3])})")
@@ -701,31 +696,6 @@ class EcrCommon(Evaluator):
         return stmts if isinstance(stmts, list) else []
 
     @staticmethod
-    def _principalIsWildcard(principal):
-        if principal is None:
-            return False
-        if principal == '*':
-            return True
-        if isinstance(principal, dict):
-            for v in principal.values():
-                if v == '*':
-                    return True
-                if isinstance(v, list) and '*' in v:
-                    return True
-        return False
-
-    def _conditionScopes(self, condition):
-        if not condition or not isinstance(condition, dict):
-            return False
-        for op_block in condition.values():
-            if not isinstance(op_block, dict):
-                continue
-            for key in op_block.keys():
-                if key in self.SCOPING_CONDITION_KEYS:
-                    return True
-        return False
-
-    @staticmethod
     def _accountFromPrincipalValue(v):
         if not isinstance(v, str) or v == '*':
             return None
@@ -760,15 +730,6 @@ class EcrCommon(Evaluator):
                         if a and a != owner:
                             accts.add(a)
         return accts
-
-    @staticmethod
-    def _hasPrincipalOrgIDCondition(condition):
-        if not condition or not isinstance(condition, dict):
-            return False
-        for op_block in condition.values():
-            if isinstance(op_block, dict) and 'aws:PrincipalOrgID' in op_block:
-                return True
-        return False
 
     @staticmethod
     def _utcNow():

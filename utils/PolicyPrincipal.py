@@ -148,7 +148,7 @@ def _valueScopes(key, value):
     return not _hasWildcard(value)
 
 
-def conditionScopes(condition, extraKeys=None):
+def conditionScopes(condition, extraKeys=None, onlyKeys=None):
     """
     True if the Condition block contains at least one positive-match operator
     on a scoping key whose every value is concrete (see _valueScopes). A list
@@ -156,10 +156,14 @@ def conditionScopes(condition, extraKeys=None):
 
     extraKeys: optional iterable of additional service-specific scoping keys
     (e.g. 'kms:CallerAccount'), compared case-insensitively.
+    onlyKeys: optional iterable that replaces the default scoping keys, for
+    checks that accept only some of them (e.g. just 'aws:PrincipalOrgID').
     """
     if not isinstance(condition, dict):
         return False
     scopingKeys = SCOPING_CONDITION_KEYS
+    if onlyKeys is not None:
+        scopingKeys = frozenset(str(k).lower() for k in onlyKeys)
     if extraKeys:
         scopingKeys = scopingKeys | {str(k).lower() for k in extraKeys}
     for operator, block in condition.items():
