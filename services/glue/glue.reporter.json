@@ -209,7 +209,7 @@
 	},
 	"GlueVersionCurrent": {
 		"category": "P",
-		"^description": "{$COUNT} Glue ETL job(s) are using deprecated or old Glue versions. Consider upgrading to the latest version for performance improvements and new features",
+		"^description": "{$COUNT} Glue Spark job(s) run a Glue version older than 6.0. Glue 0.9, 1.0 and 2.0 reached end of life on 2026-04-01 and can no longer start job runs. Glue 3.0 to 5.x still run but miss the lower pricing introduced with 6.0 and the Graviton workers that need 6.0 or later. Upgrade to Glue 6.1. Python shell jobs are flagged only when end of life: Glue 1.0 with Python 2 (end of life 2026-04-01) or Python 3.6 (end of life 2026-06-01); move them to GlueVersion 6.0 with PythonVersion 3. Ray jobs are not checked.",
 		"shortDesc": "Use latest Glue version for ETL jobs",
 		"criticality": "M",
 		"downtime": 0,
@@ -218,11 +218,28 @@
 		"needFullTest": 1,
 		"ref": [
 			"[AWS Glue versions]<https://docs.aws.amazon.com/glue/latest/dg/release-notes.html>",
+			"[Glue version support policy]<https://docs.aws.amazon.com/glue/latest/dg/glue-version-support-policy.html>",
 			"[Best practices for performance tuning]<https://docs.aws.amazon.com/prescriptive-guidance/latest/tuning-aws-glue-for-apache-spark/introduction.html>"
 		],
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/glue/latest/dg/release-notes.html"
+	},
+	"GlueGravitonWorker": {
+		"category": "C",
+		"^description": "{$COUNT} Glue Spark job(s) on Glue 6.0 or later use an x86 worker type that has a Graviton twin. Graviton workers run Spark jobs up to 30% faster at a 10% lower price, and the job logic stays the same: change the worker type, for example G.1X to G.1X.GRAVITON. Glue 6.1 uses Graviton by default for new jobs.",
+		"shortDesc": "Use Graviton worker types for Glue Spark jobs",
+		"criticality": "L",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[What's New: Glue Graviton workers]<https://aws.amazon.com/about-aws/whats-new/2026/11/aws-glue-graviton-processors-lower-costs/>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/glue/latest/dg/add-job.html"
 	},
 	"CrawlerScheduleConfigured": {
 		"category": "O",

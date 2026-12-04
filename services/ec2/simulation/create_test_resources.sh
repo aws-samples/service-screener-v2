@@ -167,6 +167,31 @@ VOL_WITH_CLASS=$(aws_ec2 create-volume \
 save_resource "VOL_WITH_CLASSIFICATION" "$VOL_WITH_CLASS"
 
 ###############################################################################
+# 2b. EBSAdaptiveVolume (re:Invent 2026)
+#    FAIL: io2 volume (io2a has the same durability and performance, lower cost)
+#    PASS: gp3a volume
+###############################################################################
+log "--- Check 2b: EBSAdaptiveVolume ---"
+
+VOL_IO2=$(aws_ec2 create-volume \
+    --availability-zone "$AZ1" \
+    --size 4 \
+    --volume-type io2 \
+    --iops 100 \
+    --tag-specifications "$(tag_spec volume)" \
+    --query 'VolumeId' --output text)
+save_resource "VOL_IO2_ADAPTIVE_FAIL" "$VOL_IO2"
+
+VOL_GP3A=$(aws_ec2 create-volume \
+    --availability-zone "$AZ1" \
+    --size 1 \
+    --volume-type gp3a \
+    --iops 3000 \
+    --tag-specifications "$(tag_spec volume)" \
+    --query 'VolumeId' --output text)
+save_resource "VOL_GP3A_ADAPTIVE_PASS" "$VOL_GP3A"
+
+###############################################################################
 # 3. EBSSnapshotFirstArchived & 7. EBSSnapshotLatestArchived
 #    These checks look at snapshot tier status (standard vs archive).
 #    Archiving requires 72+ hours, so we create standard-tier snapshots

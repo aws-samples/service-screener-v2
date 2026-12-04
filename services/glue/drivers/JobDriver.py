@@ -15,6 +15,14 @@ class JobDriver(Evaluator):
     - Logging enablement
     """
     
+    ## GlueVersionCurrent: 6.0 and later are current; 2.0 and earlier reached
+    ## end of life on 2026-04-01 (Glue version support policy).
+    CURRENT_MIN = (6, 0)
+    EOL_MAX = (2, 0)
+    LATEST = '6.1'
+    ## Command.Name values that are not Spark (Python shell, Ray).
+    NON_SPARK_COMMANDS = ('pythonshell', 'glueray')
+
     def __init__(self, job, glueClient):
         """
         Initialize JobDriver.
@@ -75,6 +83,17 @@ class JobDriver(Evaluator):
             print(f"Unexpected error fetching security configuration: {e}")
             return None
     
+    def _commandName(self):
+        return ((self.job.get('Command') or {}).get('Name') or '').lower()
+
+    def _glueVersionNumber(self):
+        """GlueVersion ('6.1') as an int tuple ((6, 1)), or None when it does
+        not parse. A tuple, not a float: float('6.10') < float('6.9')."""
+        try:
+            return tuple(int(p) for p in str(self.job.get('GlueVersion', '0.9')).split('.'))
+        except (TypeError, ValueError):
+            return None
+
     def _checkS3Encryption(self):
         """
         Check if S3 encryption is enabled for the ETL job.
@@ -221,32 +240,71 @@ class JobDriver(Evaluator):
             print(f"Error checking job bookmark enablement for job {self.job['Name']}: {e}")
             self.results['JobBookmarkEnabled'] = [0, f'Error: {str(e)}']
     
+    ## Worker types with a .GRAVITON twin in the Glue WorkerType enum
+    ## (Standard, G.025X and Z.2X have none).
+    GRAVITON_TWIN_WORKERS = ('G.1X', 'G.2X', 'G.4X', 'G.8X', 'G.12X', 'G.16X',
+                             'R.1X', 'R.2X', 'R.4X', 'R.8X')
+    GRAVITON_MIN_VERSION = (6, 0)
+
+    def _checkGlueGravitonWorker(self):
+        """Spark job on Glue 6.0+ whose worker type has a Graviton twin but
+        does not use it (Graviton: up to 30% faster, 10% lower price).
+
+        Reporter JSON key: GlueGravitonWorker
+        """
+        if self._commandName() in self.NON_SPARK_COMMANDS:
+            return
+        version = self._glueVersionNumber()
+        if version is None or version < self.GRAVITON_MIN_VERSION:
+            return
+        workerType = self.job.get('WorkerType') or ''
+        if workerType.upper().endswith('.GRAVITON'):
+            self.results['GlueGravitonWorker'] = [1, workerType]
+        elif workerType in self.GRAVITON_TWIN_WORKERS:
+            self.results['GlueGravitonWorker'] = [-1, f'{workerType} -> {workerType}.GRAVITON']
+
+    ## Python shell: Python 2 reached end of life on 2026-04-01 and Python 3.6
+    ## (PythonVersion '3' on Glue 1.0) on 2026-06-01 (Glue version support policy).
+    PYTHONSHELL_EOL_GLUE_MAX = (1, 0)
+    PYTHONSHELL_EOL_PYTHON = ('2', '3.6')
+
+    def _checkPythonShellEol(self):
+        glueVersion = self.job.get('GlueVersion', '0.9')
+        pythonVersion = str((self.job.get('Command') or {}).get('PythonVersion') or '')
+        version = self._glueVersionNumber()
+        if pythonVersion in self.PYTHONSHELL_EOL_PYTHON or (version is not None and version <= self.PYTHONSHELL_EOL_GLUE_MAX):
+            self.results['GlueVersionCurrent'] = [-1, f'End-of-life Python shell: Glue {glueVersion}, Python {pythonVersion or "default"} (end of life 2026-04-01 for Python 2, 2026-06-01 for Python 3.6; set GlueVersion 6.0 and PythonVersion 3)']
+
     def _checkGlueVersionCurrent(self):
         """
         Check if the ETL job is using a current Glue version.
         
-        Flags jobs using deprecated versions (0.9, 1.0) or old versions.
-        Recommends using latest stable versions (4.0, 3.0) for performance and features.
+        Compares GlueVersion as a number against CURRENT_MIN and EOL_MAX, so a
+        new release does not need a code change. Python shell and Ray jobs are
+        skipped, except that a Python shell job on Glue 1.0 or earlier, or on
+        Python 2 / 3.6, is flagged as end of life. Otherwise GlueVersion does
+        not change a Python shell job, and Ray runs only on Glue 4.0.
         
         Reporter JSON key: GlueVersionCurrent
         """
         try:
+            if self._commandName() == 'pythonshell':
+                self._checkPythonShellEol()
+                return
+            if self._commandName() in self.NON_SPARK_COMMANDS:
+                return
+
             glueVersion = self.job.get('GlueVersion', '0.9')  # Default to 0.9 if not set
-            
-            # Define version categories
-            DEPRECATED_VERSIONS = ['0.9', '1.0']
-            LATEST_VERSIONS = ['4.0', '3.0']
-            OLD_VERSIONS = ['2.0']
-            
-            if glueVersion in DEPRECATED_VERSIONS:
-                self.results['GlueVersionCurrent'] = [-1, f'Deprecated version: {glueVersion} (Upgrade recommended)']
-            elif glueVersion in LATEST_VERSIONS:
-                self.results['GlueVersionCurrent'] = [1, f'Current version: {glueVersion}']
-            elif glueVersion in OLD_VERSIONS:
-                self.results['GlueVersionCurrent'] = [-1, f'Old version: {glueVersion} (Consider upgrading to 3.0 or 4.0)']
-            else:
-                # Unknown version - could be newer or custom
+            version = self._glueVersionNumber()
+
+            if version is None:
                 self.results['GlueVersionCurrent'] = [0, f'Version: {glueVersion} (Verify if current)']
+            elif version <= self.EOL_MAX:
+                self.results['GlueVersionCurrent'] = [-1, f'End-of-life version: {glueVersion} (end of life 2026-04-01; upgrade to {self.LATEST})']
+            elif version < self.CURRENT_MIN:
+                self.results['GlueVersionCurrent'] = [-1, f'Old version: {glueVersion} (Consider upgrading to {self.LATEST})']
+            else:
+                self.results['GlueVersionCurrent'] = [1, f'Current version: {glueVersion}']
             
         except Exception as e:
             print(f"Error checking Glue version for job {self.job['Name']}: {e}")

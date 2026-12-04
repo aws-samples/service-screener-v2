@@ -86,7 +86,7 @@
     },
     "athenaBytesScannedNoLimit": {
         "category": "C",
-        "^description": "{$COUNT} Athena workgroup(s) have no BytesScannedCutoffPerQuery. Athena bills per byte scanned, and a single query against an unpartitioned table \u2014 a SELECT * with no WHERE clause, or a join that defeats partition pruning \u2014 can scan an entire data lake. One such query has produced bills in the thousands of dollars. A cutoff makes the worst case a failed query rather than an invoice.",
+        "^description": "{$COUNT} Athena workgroup(s) have no BytesScannedCutoffPerQuery. Athena bills per byte scanned, and a single query against an unpartitioned table \u2014 a SELECT * with no WHERE clause, or a join that defeats partition pruning \u2014 can scan an entire data lake. One such query has produced bills in the thousands of dollars. A cutoff makes the worst case a failed query rather than an invoice. DuckDB workgroups bill by DPU and do not enforce BytesScannedCutoffPerQuery; for them the check looks for max-dpu-count in the athena-execution-properties engine configuration instead.",
         "shortDesc": "Set a per-query data scanned limit",
         "criticality": "M",
         "downtime": 0,
@@ -95,7 +95,8 @@
         "needFullTest": 0,
         "ref": [
             "[Workgroup data usage controls]<https://docs.aws.amazon.com/athena/latest/ug/workgroups-setting-control-limits-cloudwatch.html>",
-            "[Athena pricing]<https://aws.amazon.com/athena/pricing/>"
+            "[Athena pricing]<https://aws.amazon.com/athena/pricing/>",
+            "[DuckDB DPU limits]<https://docs.aws.amazon.com/athena/latest/ug/duckdb-usage-and-costs.html>"
         ],
         "remediation": null,
         "remediation_risk": null,
@@ -103,8 +104,8 @@
     },
     "athenaEngineVersionOutdated": {
         "category": "P",
-        "^description": "{$COUNT} Athena workgroup(s) run an engine version older than 3. Newer engines bring substantial query performance improvements \u2014 which directly reduces bytes scanned and therefore cost \u2014 along with security fixes and new SQL features that older engines do not receive. The check reads EffectiveEngineVersion, because a workgroup set to AUTO reports its selected version as 'AUTO'.",
-        "shortDesc": "Upgrade to Athena engine version 3 or later",
+        "^description": "{$COUNT} Athena workgroup(s) run an engine version older than 3. Newer engines bring substantial query performance improvements \u2014 which directly reduces bytes scanned and therefore cost \u2014 along with security fixes and new SQL features that older engines do not receive. The check reads EffectiveEngineVersion, because a workgroup set to AUTO reports its selected version as 'AUTO'. Workgroups on the DuckDB engine count as current.",
+        "shortDesc": "Upgrade to Athena engine version 3 or later, or DuckDB",
         "criticality": "M",
         "downtime": 0,
         "slowness": 0,
@@ -112,7 +113,7 @@
         "needFullTest": 1,
         "ref": [
             "[Athena engine versioning]<https://docs.aws.amazon.com/athena/latest/ug/engine-versions.html>",
-            "[Engine version reference]<https://docs.aws.amazon.com/athena/latest/ug/engine-versions.html>"
+            "[DuckDB workgroups]<https://docs.aws.amazon.com/athena/latest/ug/duckdb-workgroups.html>"
         ],
         "remediation": null,
         "remediation_risk": null,

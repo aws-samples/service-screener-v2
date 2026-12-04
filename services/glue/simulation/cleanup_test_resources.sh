@@ -18,6 +18,11 @@ aws glue delete-job \
   --job-name test-old-version-glue-job \
   2>/dev/null && echo "  ✓ Deleted test-old-version-glue-job" || echo "  ⚠️  test-old-version-glue-job not found"
 
+aws glue delete-job \
+  --region $REGION \
+  --job-name test-x86-worker-glue-job \
+  2>/dev/null && echo "  ✓ Deleted test-x86-worker-glue-job" || echo "  ⚠️  test-x86-worker-glue-job not found"
+
 echo ""
 echo "2. Deleting Glue Connection..."
 aws glue delete-connection \

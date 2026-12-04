@@ -533,6 +533,55 @@
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modify-volume.html"
 	},
+	"EBSAdaptiveVolume": {
+		"category": "C",
+		"^description": "EBS Adaptive Volumes: {$COUNT} of EBS volumes could move to an Adaptive Volume type, which charges for the data stored rather than the provisioned size. AWS recommends io2a in place of io2 (same durability and performance, up to 25% lower cost). For gp3 volumes of 500 GiB or more, consider gp3a if more than 250 GB of the volume is unused; gp3a has no baseline IOPS or throughput, so provision the performance you need. Keep gp3 for volumes under 250 GB such as boot volumes. Elastic Volumes changes the type in place without downtime. Adaptive Volumes are not offered in every Region yet.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "L",
+		"needFullTest": 0,
+		"shortDesc": "Use EBS Adaptive Volumes (io2a, gp3a)",
+		"ref": [
+			"[Amazon EBS volume types]<https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volume-types.html>",
+			"[What's New: EBS Adaptive Volumes]<https://aws.amazon.com/about-aws/whats-new/2026/11/ebs-adaptive-volumes>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modify-volume.html"
+	},
+	"EBSTrimDisabled": {
+		"category": "C",
+		"^description": "EBS TRIM Disabled: {$COUNT} of EBS volumes with snapshots have TRIM turned off (TrimOnAttach disabled). Without TRIM, blocks your application deleted are still copied into every new snapshot. Turn TrimOnAttach on with ModifyVolume; it takes effect the next time the volume is attached, so plan a detach and reattach. TRIM needs an instance built on the AWS Nitro System and an operating system that sends TRIM. Existing snapshots do not shrink.",
+		"downtime": 1,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "L",
+		"needFullTest": 0,
+		"shortDesc": "Turn on TRIM for EBS volumes with snapshots",
+		"ref": [
+			"[What's New: EBS TRIM for all volume types]<https://aws.amazon.com/about-aws/whats-new/2026/11/ebs-trim-command-all-volume-types/>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modify-volume.html"
+	},
+	"EBSMultiAZCandidate": {
+		"category": "R",
+		"^description": "EBS Multi-AZ Volume Candidate: {$COUNT} of gp3 or io2 data volumes are attached to a single stand-alone instance (not in an Auto Scaling group) and keep their data in one Availability Zone. A multi-AZ volume writes synchronously to a standby AZ, giving a recovery point objective of zero within the Region. This is informational: a multi-AZ volume adds cost and needs a standby AZ, so use it for business-critical data that has no other cross-AZ copy.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"criticality": "I",
+		"needFullTest": 1,
+		"shortDesc": "Consider multi-AZ EBS volumes for critical data",
+		"ref": [
+			"[What's New: EBS multi-AZ volumes]<https://aws.amazon.com/about-aws/whats-new/2026/11/ebs-multi-az-volumes>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-volume-types.html"
+	},
 	"EBSFastSnapshot": {
 		"category": "C",
 		"^description": "EBS Fast Snapshot Enabled: {$COUNT} of EBS volumes has Fast Snapshot Restores enabled. Only enable Fast Snapshot Restore if necessary as it will generate additional cost.",

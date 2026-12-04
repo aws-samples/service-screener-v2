@@ -42,6 +42,13 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+          # e2e job only: botocore 1.44.17 moved Athena to the rest-json protocol,
+          # and the pinned emulator (1.0.1016, also 1.0.1046) still wants awsJson
+          # (x-amz-target), so every Athena call fails with SerializationException
+          # and the scan sees 0 workgroups. 1.44.16 is the requirements.txt floor.
+          # Remove this pin once EMULATOR_URL points at a release that accepts
+          # rest-json Athena (scripts/e2e-emulator.sh fails on SerializationException).
+          pip install 'botocore==1.44.16' 'boto3==1.44.16'
 
       # Fails closed: no extraction unless the RPM is signed by the pinned key.
       - name: Download and verify the AWS Emulator

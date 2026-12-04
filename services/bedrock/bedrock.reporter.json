@@ -466,6 +466,23 @@
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails.html"
 	},
+	"bedrockNoAiBudget": {
+		"category": "C",
+		"^description": "Amazon Bedrock was invoked in this region in the last 14 days, but the account has no AI cost budget that covers Bedrock. AI cost budgets in AWS Billing and Cost Management track token-priced Bedrock spend within minutes, alert at the thresholds you set, and at account level can block new Bedrock requests when spend reaches the limit. A single request can fan out into many model invocations, so AI spend can grow much faster than a monthly cost budget notices. In an AWS Organizations member account, an AI cost budget kept in the management account for all linked accounts is not visible here, so this check can fail even though that budget covers the account; confirm with the management account before you add one.",
+		"shortDesc": "Create an AI cost budget for Amazon Bedrock",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"ref": [
+			"[Creating an AI cost budget]<https://docs.aws.amazon.com/cost-management/latest/userguide/create-ai-cost-budget.html>",
+			"[Blocking Amazon Bedrock usage with an AI budget]<https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-action-block-bedrock.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/cost-management/latest/userguide/create-ai-cost-budget.html"
+	},
 	"bedrockAgentWithoutGuardrail": {
 		"category": "S",
 		"^description": "{$COUNT} Bedrock agent(s) in the account are not wired to any Guardrail. Cross-checked at the account level so a missing guardrail association is caught even when per-agent inspection is suppressed.",

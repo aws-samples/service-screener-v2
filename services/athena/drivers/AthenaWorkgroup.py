@@ -48,7 +48,14 @@ class AthenaWorkgroup(Evaluator):
         ## the settings above are always empty for it.
         self.managedConfig = self.config.get(
             'ManagedQueryResultsConfiguration') or {}
-        self.usesManagedQueryResults = self.managedConfig.get('Enabled') is True
+        ## DuckDB engine (preview, re:Invent 2026): GetWorkGroup reports
+        ## EffectiveEngineVersion "DuckDB". A new DuckDB workgroup stores
+        ## results in managed query results unless a result location is set.
+        self.isDuckDB = str(self._effectiveEngineVersion() or '').strip().lower() == 'duckdb'
+        self.usesManagedQueryResults = (
+            self.managedConfig.get('Enabled') is True
+            or (self.isDuckDB and self.managedConfig.get('Enabled') is not False
+                and not self.resultConfig.get('OutputLocation')))
         ## Customer KMS key for managed query results; None = AWS owned key.
         self.managedKmsKey = (self.managedConfig.get('EncryptionConfiguration')
                               or {}).get('KmsKey')
@@ -299,6 +306,26 @@ class AthenaWorkgroup(Evaluator):
         SELECT * can scan an entire data lake and produce a very large bill from
         one query.
         """
+        if self.isDuckDB:
+            ## DuckDB accepts BytesScannedCutoffPerQuery but does not enforce it;
+            ## the per-query cap is max-dpu-count in the athena-execution-properties
+            ## engine classification (default: the Region's largest size).
+            maxDpu = self._duckdbMaxDpuCount()
+            if maxDpu:
+                self.results['athenaBytesScannedNoLimit'] = [
+                    1,
+                    f"DuckDB workgroup '{self.name}' caps each query at "
+                    f"max-dpu-count {maxDpu}"
+                ]
+            else:
+                self.results['athenaBytesScannedNoLimit'] = [
+                    -1,
+                    f"DuckDB workgroup '{self.name}' sets no max-dpu-count — "
+                    "DuckDB does not enforce BytesScannedCutoffPerQuery, so one "
+                    "query can use the Region's largest compute size"
+                ]
+            return
+
         cutoff = self.config.get('BytesScannedCutoffPerQuery')
         if cutoff:
             gib = cutoff / (1024 ** 3)
@@ -328,6 +355,12 @@ class AthenaWorkgroup(Evaluator):
         if not effective:
             self.results['athenaEngineVersionOutdated'] = [
                 0, f"Workgroup '{self.name}' reports no engine version"
+            ]
+            return
+
+        if self.isDuckDB:
+            self.results['athenaEngineVersionOutdated'] = [
+                1, f"Workgroup '{self.name}' runs the DuckDB engine"
             ]
             return
 
@@ -407,6 +440,15 @@ class AthenaWorkgroup(Evaluator):
     def _managedNoResultsLocationMessage(self):
         return (f"Workgroup '{self.name}' uses managed query results — no "
                 "customer results location to check")
+
+    def _duckdbMaxDpuCount(self):
+        engineCfg = self.config.get('EngineConfiguration') or {}
+        for c in engineCfg.get('Classifications') or []:
+            if c.get('Name') == 'athena-execution-properties':
+                value = (c.get('Properties') or {}).get('max-dpu-count')
+                if value not in (None, ''):
+                    return value
+        return None
 
     def _effectiveEngineVersion(self):
         ev = self.config.get('EngineVersion') or {}

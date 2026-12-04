@@ -411,30 +411,72 @@ class S3Bucket(Evaluator):
             print("[{}] Unable to get Event Notification config ({}), skip".format(self.bucket, code))
             self.results['EventNotification'] = [0, 'Unable to check']
     
+    def _getDefaultStorageClass(self):
+        """The bucket's default storage class (STANDARD or INTELLIGENT_TIERING),
+        or None when it cannot be read: botocore older than 1.44.14 has no
+        GetBucketDefaultStorageClass, directory buckets do not support it, or the
+        call is denied. S3 returns STANDARD when no default is set."""
+        try:
+            resp = self.s3Client.get_bucket_default_storage_class(Bucket=self.bucket)
+        except AttributeError:
+            return None
+        except botocore.exceptions.ClientError as e:
+            print("[{}] Unable to get default storage class ({}), using object sample".format(
+                self.bucket, e.response['Error']['Code']))
+            return None
+        cfg = resp.get('DefaultStorageClassConfiguration') or {}
+        return cfg.get('DefaultStorageClass') or 'STANDARD'
+
     def _checkIntelligentTiering(self): 
+        key = 'ObjectsInIntelligentTier'
+        default = self._getDefaultStorageClass()
+        if default:
+            self.addII('defaultStorageClass', default)
         try:
             resp = self.s3Client.list_objects_v2(
                 Bucket=self.bucket,
                 MaxKeys=10  # Check only first 10 objects for performance
             )
-            
             contents = resp.get('Contents', [])
-            if not contents:
-                self.results['ObjectsInIntelligentTier'] = [1, 'No Objects']
-                return
-            
-            for obj in contents:
-                storage_class = obj.get('StorageClass', 'STANDARD')
-                if storage_class != 'INTELLIGENT_TIERING':
-                    self.results['ObjectsInIntelligentTier'] = [-1, f'Mixed storage classes (found {storage_class})']
-                    return
-            
-            self.results['ObjectsInIntelligentTier'] = [1, f'Sample of {len(contents)} objects in Intelligent Tiering']
-            
         except botocore.exceptions.ClientError as e:
             code = e.response['Error']['Code']
             print("[{}] Unable to get Tier Information ({}), skip".format(self.bucket, code))
-            self.results['ObjectsInIntelligentTier'] = [0, 'Unable to check']
+            if default == 'INTELLIGENT_TIERING':
+                self.results[key] = [1, 'Bucket default storage class is INTELLIGENT_TIERING']
+            elif default:
+                self.results[key] = [-1, f'Bucket default storage class is {default}; set INTELLIGENT_TIERING as the bucket default']
+            else:
+                self.results[key] = [0, 'Unable to check']
+            return
+
+        notIT = [obj.get('StorageClass', 'STANDARD') for obj in contents
+                 if obj.get('StorageClass', 'STANDARD') != 'INTELLIGENT_TIERING']
+
+        if default == 'INTELLIGENT_TIERING':
+            if notIT:
+                self.results[key] = [1, f'Bucket default storage class is INTELLIGENT_TIERING; '
+                                        f'older objects are still in {notIT[0]} (a lifecycle transition moves them)']
+            else:
+                self.results[key] = [1, 'Bucket default storage class is INTELLIGENT_TIERING']
+            return
+
+        if not contents:
+            self.results[key] = [1, 'No Objects' + (f' (bucket default storage class is {default})' if default else '')]
+            return
+
+        if notIT:
+            if default:
+                self.results[key] = [-1, f'Bucket default storage class is {default} and objects are in {notIT[0]}; '
+                                         'set INTELLIGENT_TIERING as the bucket default']
+            else:
+                self.results[key] = [-1, f'Mixed storage classes (found {notIT[0]})']
+            return
+
+        if default:
+            self.results[key] = [1, f'Sample of {len(contents)} objects in Intelligent Tiering (set per request; '
+                                    f'bucket default is {default})']
+        else:
+            self.results[key] = [1, f'Sample of {len(contents)} objects in Intelligent Tiering']
             
     def _checkTls(self):
         self.results['TlsEnforced'] = [-1, 'Off']

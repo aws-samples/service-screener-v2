@@ -21,6 +21,15 @@
 #       athenaWorkgroupS3OutputNoPrefix,
 #       athenaS3OutputNotEncrypted             -> INFO (not applicable)
 #
+#   Workgroup #3 (DuckDB engine, BytesScannedCutoffPerQuery set, no max-dpu-count):
+#     - athenaEngineVersionOutdated            -> PASS (DuckDB is current)
+#     - athenaBytesScannedNoLimit              -> FAIL (DuckDB does not enforce
+#                                                 the bytes cutoff)
+#     - no OutputLocation                      -> managed query results inferred
+#
+#   Workgroup #4 (DuckDB engine, max-dpu-count 8):
+#     - athenaBytesScannedNoLimit              -> PASS
+#
 # Checks NOT simulated:
 #   athenaWorkgroupDisabled -- would require creating then disabling; the account's
 #     existing workgroups already exercise the ENABLED (PASS) branch.
@@ -79,6 +88,23 @@ aws athena create-work-group --name "$WG_MANAGED" \
          echo -e "  ${CYAN}-> athenaWorkgroupNotEncrypted PASS; athenaMinimumEncryptionDisabled,${NC}";
          echo -e "  ${CYAN}   athenaWorkgroupS3OutputNoPrefix, athenaS3OutputNotEncrypted INFO${NC}"; } \
     || echo -e "${YELLOW}⚠ create-work-group (managed query results) failed${NC}"
+
+# DuckDB engine (re:Invent 2026). DuckDB accepts BytesScannedCutoffPerQuery but
+# does not enforce it; max-dpu-count is the per-query cap.
+WG_DUCK="${PREFIX}-athena-wg-duckdb-${TIMESTAMP}"
+WG_DUCK_DPU="${PREFIX}-athena-wg-duckdb-dpu-${TIMESTAMP}"
+aws athena create-work-group --name "$WG_DUCK" \
+    --configuration "EngineVersion={SelectedEngineVersion=DuckDB},BytesScannedCutoffPerQuery=10000000000" \
+    --region "$REGION" > /dev/null 2>&1 \
+    && { log "WORKGROUP:${WG_DUCK}"; echo -e "${GREEN}✓ ${WG_DUCK}${NC}";
+         echo -e "  ${CYAN}-> athenaEngineVersionOutdated PASS; athenaBytesScannedNoLimit FAIL (no max-dpu-count)${NC}"; } \
+    || echo -e "${YELLOW}⚠ create-work-group (DuckDB) failed${NC}"
+aws athena create-work-group --name "$WG_DUCK_DPU" \
+    --configuration "EngineVersion={SelectedEngineVersion=DuckDB},EngineConfiguration={Classifications=[{Name=athena-execution-properties,Properties={max-dpu-count=8}}]}" \
+    --region "$REGION" > /dev/null 2>&1 \
+    && { log "WORKGROUP:${WG_DUCK_DPU}"; echo -e "${GREEN}✓ ${WG_DUCK_DPU}${NC}";
+         echo -e "  ${CYAN}-> athenaBytesScannedNoLimit PASS (max-dpu-count 8)${NC}"; } \
+    || echo -e "${YELLOW}⚠ create-work-group (DuckDB, max-dpu-count) failed${NC}"
 
 echo ""; echo -e "${GREEN}=== Creation Complete ===${NC}"
 echo "  cd ../../.. && python3 main.py --regions $REGION --services athena --beta 1 --sequential 1"

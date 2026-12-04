@@ -74,6 +74,23 @@ echo "  ✓ Created job with old Glue version (2.0)"
 echo "    Validates: GlueVersionCurrent"
 
 echo ""
+echo "2b. Creating Glue 6.0 Job with an x86 worker type..."
+aws glue create-job \
+  --region $REGION \
+  --name test-x86-worker-glue-job \
+  --role arn:aws:iam::${ACCOUNT_ID}:role/AWSGlueServiceRole-TestRole \
+  --command Name=glueetl,ScriptLocation=s3://aws-glue-scripts-${ACCOUNT_ID}-${REGION}/test.py,PythonVersion=3 \
+  --max-retries 0 \
+  --timeout 60 \
+  --glue-version "6.0" \
+  --worker-type G.1X \
+  --number-of-workers 2 \
+  2>/dev/null || echo "  ⚠  Job may already exist"
+
+echo "  ✓ Created Glue 6.0 job on G.1X (has a G.1X.GRAVITON twin)"
+echo "    Validates: GlueGravitonWorker (FAIL), GlueVersionCurrent (PASS)"
+
+echo ""
 echo "3. Creating Glue Connection WITHOUT SSL..."
 aws glue create-connection \
   --region $REGION \

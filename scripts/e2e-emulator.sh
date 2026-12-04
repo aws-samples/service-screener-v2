@@ -112,6 +112,13 @@ cd "$ROOT"
 start=$SECONDS
 python3 main.py --regions "$REGION" --services "$SERVICES" --beta 1 --resume 0 2>&1 | tee "$LOG_DIR/scan.log"
 echo "scan ok $((SECONDS - start))s: $(grep -m1 'Total Resources scanned' "$LOG_DIR/scan.log")" | tee -a "$SUMMARY"
+# A protocol mismatch between botocore and the emulator (seen with Athena on
+# botocore >= 1.44.17) fails every call of that service, yet the scan exits 0.
+if grep -q 'SerializationException' "$LOG_DIR/scan.log"; then
+    grep 'SerializationException' "$LOG_DIR/scan.log" | sort | uniq -c | head -20 >&2
+    echo "FAIL: SerializationException in scan.log (botocore and emulator disagree on a protocol; see e2e-emulator.yml)" >&2
+    exit 1
+fi
 
 [ -f output.zip ] || { echo "FAIL: output.zip missing" >&2; exit 1; }
 python3 -c "import sys, zipfile; n = zipfile.ZipFile('output.zip').namelist(); sys.exit(0 if any(p.endswith('/index.html') or p == 'index.html' for p in n) else 'FAIL: no index.html in output.zip')"

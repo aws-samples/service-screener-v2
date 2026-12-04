@@ -2,7 +2,8 @@
 
 Snapshot of https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html
 ("Supported runtimes") and .../runtime-support-policy.html (deprecated runtimes
-table), read 2026-11-20. Amazon Linux 2 based runtimes do NOT share one date:
+table), read 2026-11-20 and 2026-12-04 (nodejs26.x, python3.15 added).
+Amazon Linux 2 based runtimes do NOT share one date:
 provided.al2 was deprecated 2026-07-31 and python3.10 2026-10-31, while
 java8.al2, java11, java17 and python3.11 are scheduled for 2027-06-30;
 nodejs22.x is 2027-05-30 (not 2027-04-30)."""
@@ -26,6 +27,7 @@ PUBLISHED_AL2 = {
 PUBLISHED_OTHER = {
     'nodejs20.x': '2026-04-30', 'nodejs22.x': '2027-05-30', 'nodejs24.x': '2028-04-30',
     'python3.9': '2025-12-15', 'python3.12': '2028-10-31', 'python3.13': '2029-06-30', 'python3.14': '2029-06-30',
+    'python3.15': '2029-06-30', 'nodejs26.x': '2029-04-30',
     'ruby3.2': '2026-03-31', 'ruby3.3': '2027-03-31', 'ruby3.4': '2028-03-31', 'ruby4.0': '2029-03-31',
     'java8.al2023': '2029-06-30', 'java11.al2023': '2029-06-30', 'java17.al2023': '2029-06-30',
     'java21': '2029-06-30', 'java25': '2029-06-30',
