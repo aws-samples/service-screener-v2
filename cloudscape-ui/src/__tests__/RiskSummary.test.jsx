@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
-import { HashRouter } from 'react-router-dom';
+import { HashRouter } from 'react-router';
 
 import RiskSummary from '../components/RiskSummary';
 import { REPORT, REPORT_WITHOUT_COH, REPORT_GLOBAL_ONLY } from './fixtures/report';

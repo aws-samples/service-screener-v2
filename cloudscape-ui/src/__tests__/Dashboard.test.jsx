@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
-import { HashRouter } from 'react-router-dom';
+import { HashRouter } from 'react-router';
 
 import Dashboard from '../components/Dashboard';
 import { REPORT, manyServices } from './fixtures/report';
