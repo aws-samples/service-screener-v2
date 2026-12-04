@@ -10,7 +10,10 @@ Parameters:
     AllowedPattern : "[0-9]{12}"
   ExternalID:
     Type: String
+    NoEcho: true
+    MinLength: 16
     AllowedPattern : "[a-zA-Z0-9]+"
+    ConstraintDescription: "At least 16 letters or digits"
 Resources:
   SSRoleExternalID: #An inline comment
     Type: "AWS::IAM::Role"
@@ -38,7 +41,7 @@ Resources:
             Statement:
               - Effect: Allow
                 Action: 'cloudformation:CreateStack'
-                Resource: '*'
+                Resource: 'arn:aws:cloudformation:*:*:stack/ssv2-*'
               - Effect: Allow
                 Action: 'cloudformation:DeleteStack'
                 Resource: 'arn:aws:cloudformation:*:*:stack/ssv2-*'

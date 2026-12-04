@@ -10,7 +10,7 @@ From left to right
 3. EventBridge - Scheduler: This is the main component for performing the scheduled event. Based on the Scheduler setting, EventBridge triggers AWS Batch to run Screener
 4. AWS Batch: It consists of job definition, job queue and jobs that will create use ECS Fargate to run Screener, and will be shut down after each complete run. For container compute allocation, it will first utilise Spot instances. If not available, then it will fall back on On Demand instances.
 5. ECS Fargate: This will be created by AWS Batch to run Screener commands and upload the results to S3.
-6. S3 bucket: Stores the output.zip summary and excel findings for each account
+6. S3 bucket: Stores the output.zip summary and excel findings for each account. Its server access logs go to a second, private bucket (AccessLogBucket) and expire after 90 days; this adds only S3 storage cost for a few small log files per run.
 7. EventBridge - Email: Based on S3 event of uploaded *.zip, it will trigger Lambda to process the findings.
 8. Lambda - resultProcessor: Identifies high findings and compare with the previous run to identify changes, new findings or what has been resolved.
 9. SNS: Sends the summary of findings to the email recipients. 
@@ -67,6 +67,15 @@ export FREQUENCY="<insert cron expression>"
 export CROSSACCOUNTS="<ProperCrossAccountsJSON or empty>"
 export BUCKET_NAME="<insert name>" 
 
+## Optional, read by cdk deploy
+## Role names the scan job may assume in other accounts. Must match the RoleName values in CROSSACCOUNTS.
+## Comma separated. Default: ServiceScreenerAutomationRole,ServiceScreenerAssumeRole,OrganizationAccountAccessRole
+## Setting it replaces the default list.
+# export CROSS_ACCOUNT_ROLE_NAMES="<insert role names>"
+## Scan container image, pinned by digest or a fixed version tag (latest is refused).
+## Default: the yingtingaws/screener-scheduler digest set in service_screener_automation_stack.py
+# export SCREENER_IMAGE="<image>@sha256:<digest>"
+
 ### Example
 export NAME="scheduler-sample" 
 export EMAIL_LIST="scheduler@amazon.com"
@@ -75,7 +84,16 @@ export REGIONS="ap-southeast-1, us-east-1"
 export FREQUENCY="cron(1 9 * * ? *)" 
 export CROSSACCOUNTS='{"general": {"IncludeThisAccount": true,"RoleName": "OrganizationAccountAccessRole","ExternalId": ""},"accountLists": {"123456789": {}}}'
 export BUCKET_NAME="example-scheduler"
+export CROSS_ACCOUNT_ROLE_NAMES="OrganizationAccountAccessRole"
 ```
+
+The scan job can only assume the roles named in `CROSS_ACCOUNT_ROLE_NAMES`, in any account. If you add a config whose `RoleName` is not in that list, add it and run `cdk deploy` again.
+
+### Upgrade note: cross-account role names
+
+Older versions of this stack let the scan job assume any role (`sts:AssumeRole` on `*`). It now assumes only the role names in `CROSS_ACCOUNT_ROLE_NAMES`. The default list is `ServiceScreenerAutomationRole`, `ServiceScreenerAssumeRole` and `OrganizationAccountAccessRole`, so setups that use one of these keep working after `cdk deploy` with no change.
+
+If any `RoleName` in your `CROSSACCOUNTS` is another name, set `CROSS_ACCOUNT_ROLE_NAMES` to every name you use before you redeploy. Otherwise the scan fails at run time, and the Batch job log shows `Cross Account Roles failed`. To allow fewer roles than the default, set `CROSS_ACCOUNT_ROLE_NAMES` to just those names.
 
 Here are some example on FREQUENCY format
 ```

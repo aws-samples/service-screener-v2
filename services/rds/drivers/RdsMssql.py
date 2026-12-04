@@ -96,6 +96,20 @@ class RdsMssql(RdsCommon):
         if int(costT) <= defaultThreshold:
             self.results['MSSQL__ParamCostThresholdTooLow'] = [-1, "Recommended: >{}<br>Current:{}".format(recommendedThreshold, costT)]
     
+    @staticmethod
+    def _paramToNumber(value):
+        # RDS returns parameter values as strings; accept int, float or a numeric string
+        if isinstance(value, bool):
+            return None
+        if isinstance(value, str):
+            try:
+                value = float(value.strip())
+            except ValueError:
+                return None
+        if not isinstance(value, (int, float)) or not math.isfinite(value):
+            return None
+        return value
+
     def _checkParamMaxServerMemory(self):
         if self.isCustom:
             return
@@ -118,16 +132,26 @@ class RdsMssql(RdsCommon):
         
         memInKBytes = self.instInfo['specification']['memoryInGiB'] * GbToKbRatio
         
-        maxMemorySettings = self.dbParams['max server memory (mb)']
-        if 'DBInstanceClassMemory' in maxMemorySettings:
+        maxMemorySettings = self.dbParams.get('max server memory (mb)')
+        if isinstance(maxMemorySettings, str) and 'DBInstanceClassMemory' in maxMemorySettings:
             maxMemorySettings = maxMemorySettings.replace("{", "")
             maxMemorySettings = maxMemorySettings.replace("}", "")
             
             # Safely evaluate arithmetic expression with DBInstanceClassMemory
+            # memInKBytes is bytes/1024, so an MB formula yields GiB here
             maxMemorySettings = maxMemorySettings.replace("DBInstanceClassMemory", str(memInKBytes))
             maxMemorySettings = _evalArithmetic(maxMemorySettings)
             if maxMemorySettings is None or maxMemorySettings == 0:
                 return
+        else:
+            # A plain value ("2147483647", 4096, 4096.0) is in MB; use GiB like memRecommend
+            maxMemorySettings = self._paramToNumber(maxMemorySettings)
+            if maxMemorySettings is None:
+                return
+            maxMemorySettings = maxMemorySettings / 1024
+        
+        if not isinstance(maxMemorySettings, (int, float)) or isinstance(maxMemorySettings, bool) or maxMemorySettings <= 0:
+            return
         
         ## Need to be review
         diff = (memRecommend - maxMemorySettings)/maxMemorySettings
