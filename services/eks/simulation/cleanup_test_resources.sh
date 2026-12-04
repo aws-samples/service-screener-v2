@@ -207,6 +207,40 @@ done
 echo -e "${GREEN}✓ All clusters deleted${NC}"
 
 ################################################################################
+# Step 2b: Delete the hardened cluster network (flow log, subnets, VPC, bucket)
+################################################################################
+
+echo -e "\n${GREEN}=== Step 2b: Deleting flow logs, subnets, VPCs and flow log buckets ===${NC}"
+
+for resource in "${RESOURCES[@]}"; do
+    if [[ $resource == EC2_FLOW_LOG:* ]]; then
+        aws ec2 delete-flow-logs --flow-log-ids "${resource#EC2_FLOW_LOG:}" \
+            --region "$REGION" > /dev/null 2>&1 || echo "  (flow log already deleted or not found)"
+    fi
+done
+for resource in "${RESOURCES[@]}"; do
+    if [[ $resource == EC2_SUBNET:* ]]; then
+        aws ec2 delete-subnet --subnet-id "${resource#EC2_SUBNET:}" \
+            --region "$REGION" 2>/dev/null || echo "  (subnet already deleted or not found)"
+    fi
+done
+for resource in "${RESOURCES[@]}"; do
+    if [[ $resource == EC2_VPC:* ]]; then
+        aws ec2 delete-vpc --vpc-id "${resource#EC2_VPC:}" \
+            --region "$REGION" 2>/dev/null || echo "  (VPC already deleted or not found)"
+    fi
+done
+for resource in "${RESOURCES[@]}"; do
+    if [[ $resource == S3_BUCKET:* ]]; then
+        BUCKET="${resource#S3_BUCKET:}"
+        aws s3 rm "s3://$BUCKET" --recursive --region "$REGION" > /dev/null 2>&1 || true
+        aws s3api delete-bucket --bucket "$BUCKET" --region "$REGION" 2>/dev/null || echo "  (bucket already deleted or not found)"
+    fi
+done
+
+echo -e "${GREEN}✓ Network resources deleted${NC}"
+
+################################################################################
 # Step 3: Delete IAM Roles
 ################################################################################
 

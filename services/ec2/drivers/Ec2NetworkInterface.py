@@ -50,7 +50,7 @@ def getSubnetRouting(ec2Client):
     """Effective route table per subnet (explicit association, else the VPC main
     route table), memoized per region:
       {'subnets': {subnetId: {'routeTableId': .., 'igwRoutes': [..], 'defaultRoutes': [..]}},
-       'subnetVpc': {subnetId: vpcId}, 'error': None|code,
+       'subnetVpc': {subnetId: vpcId}, 'mapPublicIp': {subnetId: bool}, 'error': None|code,
        '_routeTables': [raw RouteTables] (only when readable; reused by getPeerRouteContext)}
     A subnet missing from 'subnets' has no visible route table (e.g. a subnet shared
     from another account through AWS RAM - participants cannot read its route table)."""
@@ -60,7 +60,7 @@ def getSubnetRouting(ec2Client):
     if cached is not None:
         return cached
 
-    ctx = {'subnets': {}, 'subnetVpc': {}, 'error': None}
+    ctx = {'subnets': {}, 'subnetVpc': {}, 'mapPublicIp': {}, 'error': None}
     try:
         routeTables = []
         for page in ec2Client.get_paginator('describe_route_tables').paginate():
@@ -91,6 +91,7 @@ def getSubnetRouting(ec2Client):
     for sn in subnets:
         sid = sn.get('SubnetId')
         ctx['subnetVpc'][sid] = sn.get('VpcId')
+        ctx['mapPublicIp'][sid] = bool(sn.get('MapPublicIpOnLaunch'))
         entry = explicit.get(sid) or mainByVpc.get(sn.get('VpcId'))
         if entry is not None:
             ctx['subnets'][sid] = entry
