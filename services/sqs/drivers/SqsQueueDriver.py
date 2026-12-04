@@ -390,7 +390,10 @@ class SqsQueueDriver(Evaluator):
     def _checkWildcardPrincipalDetection(self):
         """
         Check for wildcard principals in queue access policy.
-        Wildcard principals ("*") are a critical security vulnerability.
+        An Allow statement open to any principal ("*", {"AWS": "*"}, a list
+        containing "*", or NotPrincipal) is FAIL unless a scoping Condition
+        (PolicyPrincipal.conditionScopes) restricts the caller, which is INFO.
+        Deny statements never grant access and are ignored.
         """
         policy_str = self.attributes.get('Policy')
         
@@ -398,60 +401,33 @@ class SqsQueueDriver(Evaluator):
             self.results['WildcardPrincipalDetection'] = [1, 'No Policy (Default Permissions)']
             return
         
-        try:
-            policy = json.loads(policy_str)
-            statements = policy.get('Statement', [])
-            
-            wildcard_issues = []
-            for idx, statement in enumerate(statements):
-                principal = statement.get('Principal', {})
-                effect = statement.get('Effect', '')
-                
-                # Check for various wildcard principal patterns
-                has_wildcard = False
-                
-                # Pattern 1: Principal: "*"
-                if principal == '*':
-                    has_wildcard = True
-                    wildcard_issues.append(f'Statement {idx+1}: Principal="*"')
-                
-                # Pattern 2: Principal: {"AWS": "*"}
-                elif isinstance(principal, dict):
-                    if principal.get('AWS') == '*':
-                        has_wildcard = True
-                        wildcard_issues.append(f'Statement {idx+1}: Principal.AWS="*"')
-                    # Check for list of principals containing wildcard
-                    elif isinstance(principal.get('AWS'), list) and '*' in principal.get('AWS'):
-                        has_wildcard = True
-                        wildcard_issues.append(f'Statement {idx+1}: Principal.AWS contains "*"')
-                
-                # Pattern 3: Empty principal (treated as wildcard in some contexts)
-                elif principal == '':
-                    has_wildcard = True
-                    wildcard_issues.append(f'Statement {idx+1}: Empty Principal')
-                
-                # Only flag as critical if it's an Allow statement with wildcard
-                if has_wildcard and effect.upper() == 'ALLOW':
-                    # Check if there are restrictive conditions that might mitigate the risk
-                    condition = statement.get('Condition', {})
-                    if condition:
-                        # Has conditions, so it's not completely open - warning instead of fail
-                        wildcard_issues[-1] += ' (with conditions)'
-            
-            if wildcard_issues:
-                # Separate issues with and without conditions
-                critical_issues = [i for i in wildcard_issues if '(with conditions)' not in i]
-                warning_issues = [i for i in wildcard_issues if '(with conditions)' in i]
-                
-                if critical_issues:
-                    self.results['WildcardPrincipalDetection'] = [-1, f'Wildcard Principal: {"; ".join(critical_issues)}']
-                else:
-                    self.results['WildcardPrincipalDetection'] = [0, f'Wildcard with Conditions: {"; ".join(warning_issues)}']
-            else:
-                self.results['WildcardPrincipalDetection'] = [1, 'No Wildcard Principals']
-                
-        except json.JSONDecodeError:
+        if PolicyPrincipal.parsePolicy(policy_str) is None:
             self.results['WildcardPrincipalDetection'] = [-1, 'Invalid Policy JSON']
+            return
+
+        critical_issues = []
+        warning_issues = []
+        for idx, statement in enumerate(PolicyPrincipal.iterStatements(policy_str)):
+            if str(statement.get('Effect', '')).lower() != 'allow':
+                continue
+            if 'NotPrincipal' in statement:
+                label = f'Statement {idx+1}: NotPrincipal'
+            elif PolicyPrincipal.principalIsWildcard(statement.get('Principal')):
+                label = f'Statement {idx+1}: Principal contains "*"'
+            else:
+                continue
+
+            if PolicyPrincipal.statementIsPublic(statement):
+                critical_issues.append(label)
+            else:
+                warning_issues.append(label + ' (with scoping conditions)')
+
+        if critical_issues:
+            self.results['WildcardPrincipalDetection'] = [-1, f'Wildcard Principal: {"; ".join(critical_issues)}']
+        elif warning_issues:
+            self.results['WildcardPrincipalDetection'] = [0, f'Wildcard with Conditions: {"; ".join(warning_issues)}']
+        else:
+            self.results['WildcardPrincipalDetection'] = [1, 'No Wildcard Principals']
     
     def _checkMaxReceiveCountDetection(self):
         """

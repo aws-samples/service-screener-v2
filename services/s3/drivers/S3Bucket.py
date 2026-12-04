@@ -50,6 +50,9 @@ class S3Bucket(Evaluator):
         # Shared get_bucket_replication / get_bucket_versioning responses.
         self._cache = {}
         self._cacheLock = threading.Lock()
+        # _checkAccess and _checkPublicAccessDocumentation share one access evaluation.
+        self._accessResults = None
+        self._accessLock = threading.Lock()
 
         self.init()
 
@@ -210,7 +213,21 @@ class S3Bucket(Evaluator):
             self.results['SSEWithKMS'] = [1, 'On']
 
     def _checkAccess(self):
-        self.results['PublicAccessBlock'] = [-1, 'Off']
+        self.results.update(self.getAccessResults())
+
+    def getAccessResults(self):
+        """Evaluate public access once per bucket and return the result entries
+        (PublicAccessBlock, AccessControlList, PublicRead/WriteAccessBlock).
+        Checks run in a thread pool, so readers must call this instead of
+        reading self.results, which another check may not have filled yet."""
+        with self._accessLock:
+            if self._accessResults is None:
+                self._accessResults = self._evaluateAccess()
+            return dict(self._accessResults)
+
+    def _evaluateAccess(self):
+        results = {}
+        results['PublicAccessBlock'] = [-1, 'Off']
 
         public_policy_restricted = False
         try:
@@ -223,7 +240,7 @@ class S3Bucket(Evaluator):
                 if val == False:
                    pab_all_true = False
             if pab_all_true:
-                self.results['PublicAccessBlock'] = [1, 'On']
+                results['PublicAccessBlock'] = [1, 'On']
         except botocore.exceptions.ClientError as e:
             # No PAB config = no restriction; stay [-1, 'Off'] and still
             # evaluate ACL/policy below so read/write exposure is reported
@@ -236,11 +253,11 @@ class S3Bucket(Evaluator):
             bucket_acl = self.s3Client.get_bucket_acl(
                 Bucket=self.bucket
             )
-            self.results['AccessControlList'] = [-1, 'Enabled']
+            results['AccessControlList'] = [-1, 'Enabled']
         except botocore.exceptions.ClientError as e:
             if e.response['Error']['Code'] == 'NoSuchAcl':
                 public_acl_restricted = True
-                self.results['AccessControlList'] = [1, 'Disabled']
+                results['AccessControlList'] = [1, 'Disabled']
                 # Don't return - continue with public access checks
 
         policy = self.getBucketPolicy()    
@@ -254,22 +271,24 @@ class S3Bucket(Evaluator):
         acl_blocks_read = public_acl_restricted or (bucket_acl and not self.aclAllowsPublicRead(bucket_acl))
         
         if acl_blocks_read and policy_unknown:
-            self.results['PublicReadAccessBlock'] = [0, unknown_msg]
+            results['PublicReadAccessBlock'] = [0, unknown_msg]
         elif (public_policy_restricted or policy_blocks_read) and acl_blocks_read:
-            self.results['PublicReadAccessBlock'] = [1, 'Prohibited'] 
+            results['PublicReadAccessBlock'] = [1, 'Prohibited'] 
         else:
-            self.results['PublicReadAccessBlock'] = [-1, 'NotProhibited'] 
+            results['PublicReadAccessBlock'] = [-1, 'NotProhibited'] 
         
         # Check public write access (handle None bucket_acl)
         policy_blocks_write = not self.policyAllowsPublicWrite(policy)
         acl_blocks_write = public_acl_restricted or (bucket_acl and not self.aclAllowsPublicWrite(bucket_acl))
         
         if acl_blocks_write and policy_unknown:
-            self.results['PublicWriteAccessBlock'] = [0, unknown_msg]
+            results['PublicWriteAccessBlock'] = [0, unknown_msg]
         elif (public_policy_restricted or policy_blocks_write) and acl_blocks_write:
-            self.results['PublicWriteAccessBlock'] = [1, 'Prohibited'] 
+            results['PublicWriteAccessBlock'] = [1, 'Prohibited'] 
         else:
-            self.results['PublicWriteAccessBlock'] = [-1, 'NotProhibited'] 
+            results['PublicWriteAccessBlock'] = [-1, 'NotProhibited']
+
+        return results
 
     def _checkMfaDeleteAndVersioning(self):
         self.results['MFADelete'] = [-1, 'Off']
@@ -530,24 +549,20 @@ class S3Bucket(Evaluator):
             policy = json.loads(policy_str)
             risky_statements = []
             
-            for idx, statement in enumerate(policy.get('Statement', [])):
+            # iterStatements accepts a single-object Statement as well as a list.
+            for idx, statement in enumerate(PolicyPrincipal.iterStatements(policy)):
                 effect = statement.get('Effect')
                 
                 # Only check Allow statements (Deny with wildcards is actually restrictive)
                 if effect != 'Allow':
                     continue
                 
-                # Check for wildcard principals
-                principal = statement.get('Principal', {})
-                has_wildcard_principal = False
-                
-                if principal == '*':
-                    has_wildcard_principal = True
-                elif isinstance(principal, dict):
-                    # Check various principal formats
-                    aws_principal = principal.get('AWS', '')
-                    if aws_principal == '*' or (isinstance(aws_principal, list) and '*' in aws_principal):
-                        has_wildcard_principal = True
+                # Wildcard principal in any form ("*", {"AWS": "*"}, a list with "*").
+                # Allow + NotPrincipal grants everyone except the listed principals.
+                has_wildcard_principal = (
+                    PolicyPrincipal.principalIsWildcard(statement.get('Principal'))
+                    or 'NotPrincipal' in statement
+                )
                 
                 # Check for wildcard actions
                 actions = statement.get('Action', [])
@@ -666,10 +681,11 @@ class S3Bucket(Evaluator):
         # First, determine if bucket is public
         is_public = False
         
-        # Check if PublicReadAccessBlock or PublicWriteAccessBlock failed
-        if 'PublicReadAccessBlock' in self.results and self.results['PublicReadAccessBlock'][0] == -1:
-            is_public = True
-        elif 'PublicWriteAccessBlock' in self.results and self.results['PublicWriteAccessBlock'][0] == -1:
+        # Public when public read or write is not prohibited. Computed here (shared,
+        # evaluated once) rather than read from self.results, which _checkAccess may
+        # not have written yet when checks run concurrently.
+        access = self.getAccessResults()
+        if access['PublicReadAccessBlock'][0] == -1 or access['PublicWriteAccessBlock'][0] == -1:
             is_public = True
         
         # If not public, pass the check
