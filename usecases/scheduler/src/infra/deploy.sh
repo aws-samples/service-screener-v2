@@ -71,11 +71,29 @@ validate_cron() {
     fi
 }
 
+# Trim spaces around each comma-separated entry and drop empty entries:
+# "us-east-1, ap-southeast-1," -> "us-east-1,ap-southeast-1"
+normalize_list() {
+    local items=() out=() item
+    IFS=',' read -ra items <<< "$1"
+    for item in "${items[@]}"; do
+        item="${item#"${item%%[![:space:]]*}"}"
+        item="${item%"${item##*[![:space:]]}"}"
+        if [ -n "$item" ]; then out+=("$item"); fi
+    done
+    local IFS=','
+    echo "${out[*]}"
+}
+
 # Validate environment variables
 if [ -z "${SERVICES+x}" ] || [ -z "${REGIONS+x}" ] || [ -z "${FREQUENCY+x}" ]; then
     echo "Error: SERVICES, REGIONS, and FREQUENCY environment variables must be set (can be empty, but must be set)."
     exit 1
 fi
+
+SERVICES=$(normalize_list "$SERVICES")
+REGIONS=$(normalize_list "$REGIONS")
+EMAIL_LIST=$(normalize_list "${EMAIL_LIST:-}")
 
 # Validate services
 if ! validate_services "$SERVICES"; then

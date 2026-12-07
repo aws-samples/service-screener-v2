@@ -55,14 +55,16 @@ def lambda_handler(event, context):
             configId = item['configId']
             print('Deleting the following Config: {}'.format(configId))
 
-            result = deleteEventBridge(configId)
-            if result == False:
+            # Clean up the topic even when the schedule delete failed, so a
+            # schedule removed out of band does not leave the topic behind
+            ebOk = deleteEventBridge(configId)
+            snsOk = deleteSnsRecipient(configId)
+            if ebOk == False:
                 msg = 'Failed to delete eventBridge Configuration for: {}'.format(configId)
                 resp = {'statusCode': 500, 'body': msg}
                 return resp
 
-            result = deleteSnsRecipient(configId)
-            if result == False:
+            if snsOk == False:
                 msg = 'Failed to delete SNS topic for: {}'.format(configId)
                 resp = {'statusCode': 500, 'body': msg}
                 return resp
@@ -178,7 +180,8 @@ def deleteEventBridge(configId):
         return True
     except botocore.exceptions.ClientError as e:
         print(e.response['Error']['Message'])
-        return False
+        # Already gone: the delete is done
+        return e.response['Error']['Code'] == 'ResourceNotFoundException'
 
 def deleteSnsRecipient(ssv2configId):
     # List all topics to find the one with the desired name
@@ -213,10 +216,16 @@ def deleteSnsRecipient(ssv2configId):
         print(f"Deleted topic: {topic_arn}")
         return True
     else:
+        # Already gone (e.g. a retried delete): nothing left to clean up
         print(f"Topic with name '{topic_name}' not found.")
-        return False
+        return True
 
 
+
+
+def cleanList(values):
+    # Sorted: a DynamoDB set has no order, keep PARAMS stable across updates
+    return sorted({v.strip() for v in values if v.strip()})
 
 
 def sanitizeEvent(event, action):
@@ -231,13 +240,14 @@ def sanitizeEvent(event, action):
             _sanitized = {k: deserializer.deserialize(v) for k,v in record['dynamodb']['NewImage'].items()}
             
             params = ''
-            regions = list(_sanitized['regions'])
-            services = list(_sanitized['services'])
+            # Trim and drop empties: " us-east-1" would split --regions in the job's shell
+            regions = cleanList(_sanitized['regions'])
+            services = cleanList(_sanitized['services'])
             
-            if regions == ['']:
+            if not regions:
                 regions = ['ALL']
             
-            if services == ['']:
+            if not services:
                 services = None
 
             params = "--regions {}".format( ','.join(regions) )
@@ -248,7 +258,7 @@ def sanitizeEvent(event, action):
                 'configId': configId,
                 'ssparams': params,
                 'frequency': _sanitized['frequency'],
-                'emails': list(_sanitized['emails']),
+                'emails': cleanList(_sanitized['emails']),
                 'crossAccounts': _sanitized['crossAccounts']
             })
 
