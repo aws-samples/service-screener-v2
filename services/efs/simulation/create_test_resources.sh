@@ -9,6 +9,15 @@
 # - jq installed for JSON parsing
 
 set -e
+# Scratch files go in one private dir per run (honours TMPDIR), so two runs
+# never share a file. scripts/e2e-emulator.sh passes its run dir in
+# SEED_TMPDIR and removes it; run alone, this script removes its own on exit.
+if [ -n "${SEED_TMPDIR:-}" ]; then
+    SEED_TMP=$SEED_TMPDIR
+else
+    SEED_TMP=$(mktemp -d)
+    trap 'rm -rf "$SEED_TMP"' EXIT
+fi
 
 # Configuration
 REGION="${AWS_REGION:-us-east-1}"
@@ -134,7 +143,7 @@ echo "   Access Point created: $AP1_ID"
 
 # Create file system policy with TLS requirement
 echo "7. Creating file system policy with TLS requirement..."
-cat > /tmp/efs-policy-$FS1_ID.json <<EOF
+cat > "$SEED_TMP"/efs-policy-$FS1_ID.json <<EOF
 {
   "Version": "2012-10-17",
   "Statement": [
@@ -169,9 +178,9 @@ EOF
 aws efs put-file-system-policy \
     --file-system-id $FS1_ID \
     --region $REGION \
-    --policy file:///tmp/efs-policy-$FS1_ID.json > /dev/null
+    --policy file://"$SEED_TMP"/efs-policy-$FS1_ID.json > /dev/null
 echo "   File system policy created (requires TLS)"
-rm /tmp/efs-policy-$FS1_ID.json
+rm "$SEED_TMP"/efs-policy-$FS1_ID.json
 
 # Enable replication (to a different region if possible)
 echo "8. Enabling replication..."
@@ -279,7 +288,7 @@ echo "   Mount Target created: $MT3_ID"
 
 # Create file system policy (but without TLS requirement)
 echo "13. Creating file system policy without TLS requirement..."
-cat > /tmp/efs-policy-$FS3_ID.json <<EOF
+cat > "$SEED_TMP"/efs-policy-$FS3_ID.json <<EOF
 {
   "Version": "2012-10-17",
   "Statement": [
@@ -301,9 +310,9 @@ EOF
 aws efs put-file-system-policy \
     --file-system-id $FS3_ID \
     --region $REGION \
-    --policy file:///tmp/efs-policy-$FS3_ID.json > /dev/null
+    --policy file://"$SEED_TMP"/efs-policy-$FS3_ID.json > /dev/null
 echo "   File system policy created (no TLS requirement)"
-rm /tmp/efs-policy-$FS3_ID.json
+rm "$SEED_TMP"/efs-policy-$FS3_ID.json
 
 echo ""
 echo "⚠️  Test Case 3 Complete: $FS3_ID"

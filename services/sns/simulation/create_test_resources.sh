@@ -31,6 +31,15 @@
 ################################################################################
 
 set -u
+# Scratch files go in one private dir per run (honours TMPDIR), so two runs
+# never share a file. scripts/e2e-emulator.sh passes its run dir in
+# SEED_TMPDIR and removes it; run alone, this script removes its own on exit.
+if [ -n "${SEED_TMPDIR:-}" ]; then
+    SEED_TMP=$SEED_TMPDIR
+else
+    SEED_TMP=$(mktemp -d)
+    trap 'rm -rf "$SEED_TMP"' EXIT
+fi
 
 REGION="${AWS_REGION:-us-east-1}"
 PREFIX="ss-test"
@@ -95,7 +104,7 @@ echo -e "\n${GREEN}=== Step 2: Set overly permissive access policy (Version=2008
 
 # The deprecated 2008-10-17 policy version fires Phase 2 #22 while the
 # wildcard Principal + no SecureTransport fires Phase 1 #15/#16.
-cat > /tmp/${PREFIX}-sns-policy.json <<EOF
+cat > "$SEED_TMP"/${PREFIX}-sns-policy.json <<EOF
 {
   "Version": "2008-10-17",
   "Statement": [
@@ -113,7 +122,7 @@ EOF
 aws sns set-topic-attributes \
     --topic-arn "$TOPIC_ARN" \
     --attribute-name Policy \
-    --attribute-value "$(cat /tmp/${PREFIX}-sns-policy.json | tr -d '\n')" \
+    --attribute-value "$(cat "$SEED_TMP/${PREFIX}-sns-policy.json" | tr -d '\n')" \
     --region "$REGION"
 echo -e "${GREEN}✓ Public policy applied (Version=2008-10-17 → fires Phase 2 #22)${NC}"
 
@@ -170,7 +179,7 @@ if [ -n "$QUEUE_URL" ]; then
     echo -e "${GREEN}✓ SQS queue: ${QUEUE_NAME}${NC}"
 
     # Allow SNS to publish to the queue
-    cat > /tmp/${PREFIX}-sqs-policy.json <<EOF
+    cat > "$SEED_TMP"/${PREFIX}-sqs-policy.json <<EOF
 {
   "Version": "2012-10-17",
   "Statement": [{
@@ -184,7 +193,7 @@ if [ -n "$QUEUE_URL" ]; then
 EOF
     aws sqs set-queue-attributes \
         --queue-url "$QUEUE_URL" \
-        --attributes "{\"Policy\":\"$(cat /tmp/${PREFIX}-sqs-policy.json | python3 -c 'import sys,json; print(json.dumps(sys.stdin.read()))' | tr -d '"')\"}" \
+        --attributes "{\"Policy\":\"$(cat "$SEED_TMP/${PREFIX}-sqs-policy.json" | python3 -c 'import sys,json; print(json.dumps(sys.stdin.read()))' | tr -d '"')\"}" \
         --region "$REGION" > /dev/null 2>&1 || true
 
     # Subscribe (no RedrivePolicy → Phase 1 #19)
@@ -266,4 +275,4 @@ echo "Next:"
 echo "  1. cd ../../.. && python3 main.py --regions $REGION --services sns --beta 1 --sequential 1"
 echo "  2. cd services/sns/simulation && ./cleanup_test_resources.sh"
 
-rm -f /tmp/${PREFIX}-sns-policy.json /tmp/${PREFIX}-sqs-policy.json
+rm -f "$SEED_TMP"/${PREFIX}-sns-policy.json "$SEED_TMP"/${PREFIX}-sqs-policy.json

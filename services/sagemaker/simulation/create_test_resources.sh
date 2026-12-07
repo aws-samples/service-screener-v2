@@ -21,6 +21,15 @@
 
 set -e
 set -u
+# Scratch files go in one private dir per run (honours TMPDIR), so two runs
+# never share a file. scripts/e2e-emulator.sh passes its run dir in
+# SEED_TMPDIR and removes it; run alone, this script removes its own on exit.
+if [ -n "${SEED_TMPDIR:-}" ]; then
+    SEED_TMP=$SEED_TMPDIR
+else
+    SEED_TMP=$(mktemp -d)
+    trap 'rm -rf "$SEED_TMP"' EXIT
+fi
 
 REGION="${AWS_REGION:-ap-southeast-1}"
 PREFIX="sm-sim"
@@ -59,7 +68,7 @@ echo ""
 
 echo -e "${GREEN}=== Step 1: Creating IAM Role ===${NC}"
 
-cat > /tmp/sm-trust-policy.json <<EOF
+cat > "$SEED_TMP"/sm-trust-policy.json <<EOF
 {
   "Version": "2012-10-17",
   "Statement": [{
@@ -72,7 +81,7 @@ EOF
 
 aws iam create-role \
     --role-name "$ROLE_NAME" \
-    --assume-role-policy-document file:///tmp/sm-trust-policy.json > /dev/null
+    --assume-role-policy-document file://"$SEED_TMP"/sm-trust-policy.json > /dev/null
 
 aws iam attach-role-policy \
     --role-name "$ROLE_NAME" \

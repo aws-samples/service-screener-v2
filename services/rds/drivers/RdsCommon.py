@@ -1,5 +1,6 @@
 import boto3, botocore
 
+import re
 import time
 import datetime
 from datetime import timezone
@@ -363,10 +364,17 @@ class RdsCommon(Evaluator):
                 instTypes = list(set(arr))
                 Config.set(key, instTypes)
                 
+                # Highest generation per family, e.g. db.m5 + db.m7g -> {'m': 7}.
+                # Keep the max: instTypes comes from a set, so "last one wins"
+                # changed with the hash seed of each run.
                 compressedLists = {}
                 for instType in instTypes:
-                    temp = instType.split('.')
-                    compressedLists[temp[1][0]] = temp[1][1]
+                    parts = instType.split('.')
+                    m = re.match(r'([a-zA-Z]+)(\d+)', parts[1]) if len(parts) > 1 else None
+                    if not m:
+                        continue  # e.g. db.serverless has no generation
+                    family, generation = m.group(1), int(m.group(2))
+                    compressedLists[family] = max(generation, compressedLists.get(family, 0))
                 
                 Config.set(key + '::zip', compressedLists)
             except botocore.exceptions.ClientError as e:
@@ -386,7 +394,7 @@ class RdsCommon(Evaluator):
         if dbInstFamily == 't':
             self.results['BurstableInstance'] = [-1, self.db['DBInstanceClass']]   
         
-        if compressedLists[dbInstFamily] > dbInstGeneration:
+        if compressedLists[dbInstFamily] > int(dbInstGeneration):
             self.results['LatestInstanceGeneration'] = [-1, self.db['DBInstanceClass']]
     
     def _collectOrderableInstanceClasses(self):

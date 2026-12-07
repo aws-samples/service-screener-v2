@@ -49,6 +49,15 @@
 ################################################################################
 
 set -u
+# Scratch files go in one private dir per run (honours TMPDIR), so two runs
+# never share a file. scripts/e2e-emulator.sh passes its run dir in
+# SEED_TMPDIR and removes it; run alone, this script removes its own on exit.
+if [ -n "${SEED_TMPDIR:-}" ]; then
+    SEED_TMP=$SEED_TMPDIR
+else
+    SEED_TMP=$(mktemp -d)
+    trap 'rm -rf "$SEED_TMP"' EXIT
+fi
 
 REGION="${AWS_REGION:-us-east-1}"
 PREFIX="ss-test"
@@ -310,13 +319,13 @@ fi
 PARTIAL_RULES+="
 ]"
 
-echo "$PARTIAL_RULES" > /tmp/${PREFIX}-partial-rules.json
+echo "$PARTIAL_RULES" > "$SEED_TMP"/${PREFIX}-partial-rules.json
 
 CREATE_JSON=$(aws wafv2 create-web-acl \
     --name "$ACL_PARTIAL_NAME" \
     --scope REGIONAL \
     --default-action '{"Allow":{}}' \
-    --rules "file:///tmp/${PREFIX}-partial-rules.json" \
+    --rules "file://$SEED_TMP/${PREFIX}-partial-rules.json" \
     --visibility-config "SampledRequestsEnabled=true,CloudWatchMetricsEnabled=true,MetricName=${ACL_PARTIAL_NAME}" \
     --region "$REGION" \
     --output json 2>&1) || {
@@ -340,16 +349,16 @@ if [ -n "${ACL2_ID:-}" ] && [ -n "${ACL2_ARN:-}" ]; then
 }
 JSON
 )
-        echo "$LOG_CFG" > /tmp/${PREFIX}-log-cfg.json
+        echo "$LOG_CFG" > "$SEED_TMP"/${PREFIX}-log-cfg.json
         aws wafv2 put-logging-configuration \
-            --logging-configuration file:///tmp/${PREFIX}-log-cfg.json \
+            --logging-configuration file://"$SEED_TMP"/${PREFIX}-log-cfg.json \
             --region "$REGION" > /dev/null 2>&1 \
             && { log "LOGCFG:${ACL2_ARN}"; echo -e "${GREEN}✓ Logging attached (no RedactedFields)${NC}"; } \
             || echo -e "${YELLOW}⚠ Logging attachment failed (log group ARN or permissions issue)${NC}"
-        rm -f /tmp/${PREFIX}-log-cfg.json
+        rm -f "$SEED_TMP"/${PREFIX}-log-cfg.json
     fi
 fi
-rm -f /tmp/${PREFIX}-partial-rules.json
+rm -f "$SEED_TMP"/${PREFIX}-partial-rules.json
 
 ################################################################################
 # Step 7: AppSync GraphQL API without WAF association (triggers #40)

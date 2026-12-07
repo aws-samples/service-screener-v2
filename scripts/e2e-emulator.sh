@@ -18,7 +18,8 @@ REGION=us-east-1
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 EMU_DIR="$HOME/.aws/emulator/$EMU_PORT"
 ENDPOINT="https://127.0.0.1:$EMU_PORT"
-LOG_DIR="${E2E_LOG_DIR:-${TMPDIR:-/tmp}/ssv2-e2e}"
+# One default log dir per port, so two runs on different ports keep apart.
+LOG_DIR="${E2E_LOG_DIR:-${TMPDIR:-/tmp}/ssv2-e2e-$EMU_PORT}"
 
 # Services whose seed script finishes on the AWS Emulator. Not here:
 #   efs - PutFileSystemPolicy is refused by the emulator's lockout safety check
@@ -43,7 +44,13 @@ healthy() {
 }
 
 EMU_PID=""
-cleanup() { if [ -n "$EMU_PID" ]; then kill "$EMU_PID" 2>/dev/null || true; fi; }
+# Seed scratch files (policy JSON and the like) for this run only. mktemp
+# honours TMPDIR; each seed gets its own subdir via SEED_TMPDIR.
+RUN_TMP=$(mktemp -d)
+cleanup() {
+    if [ -n "$EMU_PID" ]; then kill "$EMU_PID" 2>/dev/null || true; fi
+    rm -rf "$RUN_TMP"
+}
 trap cleanup EXIT
 
 mkdir -p "$LOG_DIR"
@@ -97,7 +104,8 @@ for svc in "${SVC_LIST[@]}"; do
     answer=n; [ "$svc" = ec2 ] && answer=yes
     log="$LOG_DIR/seed-$svc.log"
     start=$SECONDS
-    if (cd "$ROOT/services/$dir/simulation" && printf '%s\n' "$answer" | timeout 300 bash ./create_test_resources.sh) >"$log" 2>&1; then
+    mkdir -p "$RUN_TMP/$svc"
+    if (cd "$ROOT/services/$dir/simulation" && printf '%s\n' "$answer" | SEED_TMPDIR="$RUN_TMP/$svc" timeout 300 bash ./create_test_resources.sh) >"$log" 2>&1; then
         status=ok
     else
         status="FAILED rc=$?"; FAILED=1

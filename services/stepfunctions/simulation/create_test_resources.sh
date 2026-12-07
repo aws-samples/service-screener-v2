@@ -52,6 +52,15 @@
 ################################################################################
 
 set -u
+# Scratch files go in one private dir per run (honours TMPDIR), so two runs
+# never share a file. scripts/e2e-emulator.sh passes its run dir in
+# SEED_TMPDIR and removes it; run alone, this script removes its own on exit.
+if [ -n "${SEED_TMPDIR:-}" ]; then
+    SEED_TMP=$SEED_TMPDIR
+else
+    SEED_TMP=$(mktemp -d)
+    trap 'rm -rf "$SEED_TMP"' EXIT
+fi
 
 REGION="${AWS_REGION:-us-east-1}"
 PREFIX="ss-test"
@@ -100,7 +109,7 @@ echo ""
 
 echo -e "${GREEN}=== Step 1: IAM role (overprivileged — Action:*/Resource:*) ===${NC}"
 
-cat > /tmp/${PREFIX}-sfn-trust.json <<'EOF'
+cat > "$SEED_TMP"/${PREFIX}-sfn-trust.json <<'EOF'
 {
   "Version": "2012-10-17",
   "Statement": [{
@@ -111,7 +120,7 @@ cat > /tmp/${PREFIX}-sfn-trust.json <<'EOF'
 }
 EOF
 
-cat > /tmp/${PREFIX}-sfn-wild.json <<'EOF'
+cat > "$SEED_TMP"/${PREFIX}-sfn-wild.json <<'EOF'
 {
   "Version": "2012-10-17",
   "Statement": [{
@@ -124,14 +133,14 @@ EOF
 
 aws iam create-role \
     --role-name "$ROLE_NAME" \
-    --assume-role-policy-document file:///tmp/${PREFIX}-sfn-trust.json \
+    --assume-role-policy-document file://"$SEED_TMP"/${PREFIX}-sfn-trust.json \
     --description "SS simulation - intentionally overprivileged" \
     > /dev/null
 
 aws iam put-role-policy \
     --role-name "$ROLE_NAME" \
     --policy-name "${PREFIX}-wildcard" \
-    --policy-document file:///tmp/${PREFIX}-sfn-wild.json
+    --policy-document file://"$SEED_TMP"/${PREFIX}-sfn-wild.json
 
 ROLE_ARN="arn:aws:iam::${ACCOUNT_ID}:role/${ROLE_NAME}"
 log "IAM_ROLE:${ROLE_NAME}"
@@ -183,7 +192,7 @@ fi
 echo -e "\n${GREEN}=== Step 3: STANDARD state-machine definitions ===${NC}"
 
 # Standard/Express Phase 1 workflow: no TimeoutSeconds, no Retry/Catch on Tasks.
-cat > /tmp/${PREFIX}-sfn-std-def.json <<EOF
+cat > "$SEED_TMP"/${PREFIX}-sfn-std-def.json <<EOF
 {
   "Comment": "SS simulation: no timeout, no retry, no catch",
   "StartAt": "PublishOne",
@@ -210,8 +219,8 @@ cat > /tmp/${PREFIX}-sfn-std-def.json <<EOF
 }
 EOF
 
-cp /tmp/${PREFIX}-sfn-std-def.json /tmp/${PREFIX}-sfn-exp-def.json
-cp /tmp/${PREFIX}-sfn-std-def.json /tmp/${PREFIX}-sfn-log-def.json
+cp "$SEED_TMP"/${PREFIX}-sfn-std-def.json "$SEED_TMP"/${PREFIX}-sfn-exp-def.json
+cp "$SEED_TMP"/${PREFIX}-sfn-std-def.json "$SEED_TMP"/${PREFIX}-sfn-log-def.json
 
 ################################################################################
 # Step 4: STANDARD state machine (Phase 1 baseline — 11 FAILs)
@@ -221,7 +230,7 @@ echo -e "\n${GREEN}=== Step 4: STANDARD SM (Phase 1 baseline) ===${NC}"
 
 STD_JSON=$(aws stepfunctions create-state-machine \
     --name "$SM_STD_NAME" \
-    --definition file:///tmp/${PREFIX}-sfn-std-def.json \
+    --definition file://"$SEED_TMP"/${PREFIX}-sfn-std-def.json \
     --role-arn "$ROLE_ARN" \
     --type STANDARD \
     --logging-configuration '{"level":"OFF","includeExecutionData":false,"destinations":[]}' \
@@ -248,7 +257,7 @@ echo -e "\n${GREEN}=== Step 5: EXPRESS SM (logging OFF) ===${NC}"
 
 EXP_JSON=$(aws stepfunctions create-state-machine \
     --name "$SM_EXP_NAME" \
-    --definition file:///tmp/${PREFIX}-sfn-exp-def.json \
+    --definition file://"$SEED_TMP"/${PREFIX}-sfn-exp-def.json \
     --role-arn "$ROLE_ARN" \
     --type EXPRESS \
     --logging-configuration '{"level":"OFF","includeExecutionData":false,"destinations":[]}' \
@@ -285,7 +294,7 @@ EOF
 
 LOG_JSON=$(aws stepfunctions create-state-machine \
     --name "$SM_LOG_NAME" \
-    --definition file:///tmp/${PREFIX}-sfn-log-def.json \
+    --definition file://"$SEED_TMP"/${PREFIX}-sfn-log-def.json \
     --role-arn "$ROLE_ARN" \
     --type STANDARD \
     --logging-configuration "$LOGGING_CFG" \
@@ -314,7 +323,7 @@ echo -e "\n${GREEN}=== Step 7: HTTP-TASK SM (http:invoke over plain HTTP) ===${N
 if [ -z "${CONN_ARN:-}" ]; then
     echo -e "${YELLOW}⚠ Skipping HTTP SM — EventBridge connection was not created${NC}"
 else
-    cat > /tmp/${PREFIX}-sfn-http-def.json <<EOF
+    cat > "$SEED_TMP"/${PREFIX}-sfn-http-def.json <<EOF
 {
   "Comment": "SS simulation: http:invoke Task with dynamic ApiEndpoint.$ (INFO branch of check 28). Static http:// is rejected by SFN schema validation at create time.",
   "StartAt": "HttpCall",
@@ -337,7 +346,7 @@ EOF
 
     HTTP_JSON=$(aws stepfunctions create-state-machine \
         --name "$SM_HTTP_NAME" \
-        --definition file:///tmp/${PREFIX}-sfn-http-def.json \
+        --definition file://"$SEED_TMP"/${PREFIX}-sfn-http-def.json \
         --role-arn "$ROLE_ARN" \
         --type STANDARD \
         --logging-configuration '{"level":"OFF","includeExecutionData":false,"destinations":[]}' \
@@ -373,6 +382,6 @@ echo "  1. sleep 60   # IAM propagation"
 echo "  2. cd ../../.. && python3 main.py --regions $REGION --services stepfunctions --beta 1 --sequential 1"
 echo "  3. cd services/stepfunctions/simulation && ./cleanup_test_resources.sh"
 
-rm -f /tmp/${PREFIX}-sfn-trust.json /tmp/${PREFIX}-sfn-wild.json \
-      /tmp/${PREFIX}-sfn-std-def.json /tmp/${PREFIX}-sfn-exp-def.json \
-      /tmp/${PREFIX}-sfn-log-def.json /tmp/${PREFIX}-sfn-http-def.json
+rm -f "$SEED_TMP"/${PREFIX}-sfn-trust.json "$SEED_TMP"/${PREFIX}-sfn-wild.json \
+      "$SEED_TMP"/${PREFIX}-sfn-std-def.json "$SEED_TMP"/${PREFIX}-sfn-exp-def.json \
+      "$SEED_TMP"/${PREFIX}-sfn-log-def.json "$SEED_TMP"/${PREFIX}-sfn-http-def.json

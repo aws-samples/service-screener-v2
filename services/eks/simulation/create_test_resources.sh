@@ -27,6 +27,15 @@
 
 set -e
 set -u
+# Scratch files go in one private dir per run (honours TMPDIR), so two runs
+# never share a file. scripts/e2e-emulator.sh passes its run dir in
+# SEED_TMPDIR and removes it; run alone, this script removes its own on exit.
+if [ -n "${SEED_TMPDIR:-}" ]; then
+    SEED_TMP=$SEED_TMPDIR
+else
+    SEED_TMP=$(mktemp -d)
+    trap 'rm -rf "$SEED_TMP"' EXIT
+fi
 
 REGION="${AWS_REGION:-ap-southeast-1}"
 PREFIX="eks-sim"
@@ -94,7 +103,7 @@ echo "VPC: $VPC_ID | Subnets: $SUBNET_1, $SUBNET_2"
 echo -e "\n${GREEN}=== Step 1: Creating IAM Roles ===${NC}"
 
 # Cluster role
-cat > /tmp/eks-trust-policy.json <<EOF
+cat > "$SEED_TMP"/eks-trust-policy.json <<EOF
 {
   "Version": "2012-10-17",
   "Statement": [{
@@ -107,7 +116,7 @@ EOF
 
 aws iam create-role \
     --role-name "$ROLE_NAME" \
-    --assume-role-policy-document file:///tmp/eks-trust-policy.json > /dev/null
+    --assume-role-policy-document file://"$SEED_TMP"/eks-trust-policy.json > /dev/null
 
 aws iam attach-role-policy \
     --role-name "$ROLE_NAME" \
@@ -118,7 +127,7 @@ log_resource "IAM_ROLE:$ROLE_NAME"
 echo -e "${GREEN}✓ Cluster role: $ROLE_NAME${NC}"
 
 # Node group role
-cat > /tmp/eks-ng-trust-policy.json <<EOF
+cat > "$SEED_TMP"/eks-ng-trust-policy.json <<EOF
 {
   "Version": "2012-10-17",
   "Statement": [{
@@ -131,7 +140,7 @@ EOF
 
 aws iam create-role \
     --role-name "$NG_ROLE_NAME" \
-    --assume-role-policy-document file:///tmp/eks-ng-trust-policy.json > /dev/null
+    --assume-role-policy-document file://"$SEED_TMP"/eks-ng-trust-policy.json > /dev/null
 
 for POLICY in AmazonEKSWorkerNodePolicy AmazonEKS_CNI_Policy AmazonEC2ContainerRegistryReadOnly; do
     aws iam attach-role-policy \

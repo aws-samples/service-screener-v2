@@ -55,6 +55,15 @@
 ################################################################################
 
 set -u
+# Scratch files go in one private dir per run (honours TMPDIR), so two runs
+# never share a file. scripts/e2e-emulator.sh passes its run dir in
+# SEED_TMPDIR and removes it; run alone, this script removes its own on exit.
+if [ -n "${SEED_TMPDIR:-}" ]; then
+    SEED_TMP=$SEED_TMPDIR
+else
+    SEED_TMP=$(mktemp -d)
+    trap 'rm -rf "$SEED_TMP"' EXIT
+fi
 
 REGION="${AWS_REGION:-ap-southeast-1}"
 PREFIX="ss-test"
@@ -116,7 +125,7 @@ echo -e "  ${CYAN}-> ebBusNoEncryption, ebBusNoTags${NC}"
 
 echo -e "\n${GREEN}=== Step 2: Public bus policy (Principal:*, no Condition) ===${NC}"
 
-cat > "/tmp/${PREFIX}-eb-policy.json" <<EOF
+cat > "$SEED_TMP/${PREFIX}-eb-policy.json" <<EOF
 {
   "Version": "2012-10-17",
   "Statement": [
@@ -133,7 +142,7 @@ EOF
 
 if aws events put-permission \
     --event-bus-name "$BUS_NAME" \
-    --policy "$(tr -d '\n' < "/tmp/${PREFIX}-eb-policy.json")" \
+    --policy "$(tr -d '\n' < "$SEED_TMP/${PREFIX}-eb-policy.json")" \
     --region "$REGION" > /dev/null 2>&1; then
     echo -e "${GREEN}✓ Public policy applied${NC}"
     echo -e "  ${CYAN}-> ebBusPublicPolicy${NC}"
@@ -141,7 +150,7 @@ else
     echo -e "${YELLOW}⚠ put-permission rejected (likely an SCP)${NC}"
     echo -e "${YELLOW}  ebBusPublicPolicy will report PASS instead of FAIL.${NC}"
 fi
-rm -f "/tmp/${PREFIX}-eb-policy.json"
+rm -f "$SEED_TMP/${PREFIX}-eb-policy.json"
 
 ################################################################################
 # Step 3: Disabled rule with no targets and no description

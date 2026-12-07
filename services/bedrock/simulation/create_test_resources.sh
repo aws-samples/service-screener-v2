@@ -38,6 +38,15 @@
 # fail (e.g., action group without schema is often rejected by the API), and
 # we still want the rest of the script to run.
 set -u
+# Scratch files go in one private dir per run (honours TMPDIR), so two runs
+# never share a file. scripts/e2e-emulator.sh passes its run dir in
+# SEED_TMPDIR and removes it; run alone, this script removes its own on exit.
+if [ -n "${SEED_TMPDIR:-}" ]; then
+    SEED_TMP=$SEED_TMPDIR
+else
+    SEED_TMP=$(mktemp -d)
+    trap 'rm -rf "$SEED_TMP"' EXIT
+fi
 
 REGION="${AWS_REGION:-us-east-1}"
 PREFIX="ss-test"
@@ -100,7 +109,7 @@ echo ""
 
 echo -e "${GREEN}=== Step 1: IAM role (overprivileged) ===${NC}"
 
-cat > /tmp/${PREFIX}-trust-policy.json <<EOF
+cat > "$SEED_TMP"/${PREFIX}-trust-policy.json <<EOF
 {
   "Version": "2012-10-17",
   "Statement": [{
@@ -111,7 +120,7 @@ cat > /tmp/${PREFIX}-trust-policy.json <<EOF
 }
 EOF
 
-cat > /tmp/${PREFIX}-inline-policy.json <<EOF
+cat > "$SEED_TMP"/${PREFIX}-inline-policy.json <<EOF
 {
   "Version": "2012-10-17",
   "Statement": [{
@@ -124,14 +133,14 @@ EOF
 
 aws iam create-role \
     --role-name "$ROLE_NAME" \
-    --assume-role-policy-document file:///tmp/${PREFIX}-trust-policy.json \
+    --assume-role-policy-document file://"$SEED_TMP"/${PREFIX}-trust-policy.json \
     --description "Service Screener bedrock simulation - intentionally overprivileged" \
     > /dev/null
 
 aws iam put-role-policy \
     --role-name "$ROLE_NAME" \
     --policy-name "${PREFIX}-wildcard" \
-    --policy-document file:///tmp/${PREFIX}-inline-policy.json
+    --policy-document file://"$SEED_TMP"/${PREFIX}-inline-policy.json
 
 ROLE_ARN="arn:aws:iam::${ACCOUNT_ID}:role/${ROLE_NAME}"
 log_resource "IAM_ROLE:${ROLE_NAME}"
@@ -204,7 +213,7 @@ fi
 
 echo -e "\n${GREEN}=== Step 3: Guardrail A (word-only policy) ===${NC}"
 
-cat > /tmp/${PREFIX}-gr-min.json <<EOF
+cat > "$SEED_TMP"/${PREFIX}-gr-min.json <<EOF
 {
   "name": "${GR_MIN_NAME}",
   "description": "SS simulation: only a trivial word policy; all other policies absent",
@@ -219,7 +228,7 @@ cat > /tmp/${PREFIX}-gr-min.json <<EOF
 EOF
 
 GR_A_JSON=$(aws bedrock create-guardrail \
-    --cli-input-json file:///tmp/${PREFIX}-gr-min.json \
+    --cli-input-json file://"$SEED_TMP"/${PREFIX}-gr-min.json \
     --region "$REGION" \
     --output json 2>&1) || {
         echo -e "${RED}✗ Guardrail A creation failed${NC}"
@@ -245,7 +254,7 @@ fi
 
 echo -e "\n${GREEN}=== Step 4: Guardrail B (weak filters) ===${NC}"
 
-cat > /tmp/${PREFIX}-gr-weak.json <<EOF
+cat > "$SEED_TMP"/${PREFIX}-gr-weak.json <<EOF
 {
   "name": "${GR_WEAK_NAME}",
   "description": "SS simulation: weak content filter, output disabled",
@@ -266,7 +275,7 @@ cat > /tmp/${PREFIX}-gr-weak.json <<EOF
 EOF
 
 GR_B_JSON=$(aws bedrock create-guardrail \
-    --cli-input-json file:///tmp/${PREFIX}-gr-weak.json \
+    --cli-input-json file://"$SEED_TMP"/${PREFIX}-gr-weak.json \
     --region "$REGION" \
     --output json 2>&1) || {
         echo -e "${RED}✗ Guardrail B creation failed${NC}"
@@ -398,4 +407,4 @@ echo -e "${YELLOW}Cost impact: negligible for Bedrock resources themselves; Agen
 echo -e "${YELLOW}stores incur a small per-event charge. Clean up promptly.${NC}"
 
 # Cleanup temp files
-rm -f /tmp/${PREFIX}-trust-policy.json /tmp/${PREFIX}-inline-policy.json /tmp/${PREFIX}-gr-min.json /tmp/${PREFIX}-gr-weak.json
+rm -f "$SEED_TMP"/${PREFIX}-trust-policy.json "$SEED_TMP"/${PREFIX}-inline-policy.json "$SEED_TMP"/${PREFIX}-gr-min.json "$SEED_TMP"/${PREFIX}-gr-weak.json

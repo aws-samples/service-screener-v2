@@ -30,6 +30,15 @@
 
 set -e
 set -u
+# Scratch files go in one private dir per run (honours TMPDIR), so two runs
+# never share a file. scripts/e2e-emulator.sh passes its run dir in
+# SEED_TMPDIR and removes it; run alone, this script removes its own on exit.
+if [ -n "${SEED_TMPDIR:-}" ]; then
+    SEED_TMP=$SEED_TMPDIR
+else
+    SEED_TMP=$(mktemp -d)
+    trap 'rm -rf "$SEED_TMP"' EXIT
+fi
 
 REGION="${AWS_REGION:-us-east-1}"
 PREFIX="cf-sim"
@@ -72,9 +81,9 @@ log_resource "S3_BUCKET:$BUCKET_NAME"
 echo -e "${GREEN}✓ S3 bucket created: $BUCKET_NAME${NC}" >&2
 
 # Upload test content
-echo "<html><body><h1>Test</h1></body></html>" > /tmp/cf-sim-index.html
-aws s3 cp /tmp/cf-sim-index.html "s3://${BUCKET_NAME}/index.html" --region "$REGION" > /dev/null
-rm -f /tmp/cf-sim-index.html
+echo "<html><body><h1>Test</h1></body></html>" > "$SEED_TMP"/cf-sim-index.html
+aws s3 cp "$SEED_TMP"/cf-sim-index.html "s3://${BUCKET_NAME}/index.html" --region "$REGION" > /dev/null
+rm -f "$SEED_TMP"/cf-sim-index.html
 echo -e "${GREEN}✓ Test content uploaded${NC}" >&2
 
 ################################################################################
@@ -105,7 +114,7 @@ echo -e "${GREEN}✓ Test content uploaded${NC}" >&2
 
 echo -e "\n${CYAN}--- Step 2: Creating CloudFront distribution ---${NC}" >&2
 
-cat > /tmp/cf-sim-config.json <<EOF
+cat > "$SEED_TMP"/cf-sim-config.json <<EOF
 {
   "CallerReference": "${PREFIX}-${TIMESTAMP}",
   "Comment": "cf-sim test distribution",
@@ -187,10 +196,10 @@ cat > /tmp/cf-sim-config.json <<EOF
 EOF
 
 DISTRIBUTION_ID=$(aws cloudfront create-distribution \
-    --distribution-config file:///tmp/cf-sim-config.json \
+    --distribution-config file://"$SEED_TMP"/cf-sim-config.json \
     --query 'Distribution.Id' --output text)
 
-rm -f /tmp/cf-sim-config.json
+rm -f "$SEED_TMP"/cf-sim-config.json
 log_resource "DISTRIBUTION:$DISTRIBUTION_ID"
 echo -e "${GREEN}✓ Distribution created: $DISTRIBUTION_ID${NC}" >&2
 

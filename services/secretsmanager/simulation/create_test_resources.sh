@@ -50,6 +50,15 @@
 ################################################################################
 
 set -u
+# Scratch files go in one private dir per run (honours TMPDIR), so two runs
+# never share a file. scripts/e2e-emulator.sh passes its run dir in
+# SEED_TMPDIR and removes it; run alone, this script removes its own on exit.
+if [ -n "${SEED_TMPDIR:-}" ]; then
+    SEED_TMP=$SEED_TMPDIR
+else
+    SEED_TMP=$(mktemp -d)
+    trap 'rm -rf "$SEED_TMP"' EXIT
+fi
 
 REGION="${AWS_REGION:-ap-southeast-1}"
 PREFIX="ss-test"
@@ -134,7 +143,7 @@ log "SECRET:${ARN_POLICY}"
 # grant that account genuine read access to a secret, which is not something a
 # test fixture should do. The check therefore needs a second account under the
 # same ownership to exercise.
-cat > "/tmp/${PREFIX}-sm-policy.json" <<EOF
+cat > "$SEED_TMP/${PREFIX}-sm-policy.json" <<EOF
 {
   "Version": "2012-10-17",
   "Statement": [
@@ -151,7 +160,7 @@ EOF
 
 if aws secretsmanager put-resource-policy \
     --secret-id "$ARN_POLICY" \
-    --resource-policy "$(tr -d '\n' < "/tmp/${PREFIX}-sm-policy.json")" \
+    --resource-policy "$(tr -d '\n' < "$SEED_TMP/${PREFIX}-sm-policy.json")" \
     --region "$REGION" > /dev/null 2>&1; then
     echo -e "${GREEN}✓ ${SECRET_POLICY} (public policy applied)${NC}"
     echo -e "  ${CYAN}-> smResourcePolicyPublicAccess, smResourcePolicyCrossAccount${NC}"
@@ -160,7 +169,7 @@ else
     echo -e "${YELLOW}  An SCP or the account's block-public-policy setting refused${NC}"
     echo -e "${YELLOW}  the wildcard principal. smResourcePolicy* will report INFO.${NC}"
 fi
-rm -f "/tmp/${PREFIX}-sm-policy.json"
+rm -f "$SEED_TMP/${PREFIX}-sm-policy.json"
 
 ################################################################################
 # Step 3: Secret scheduled for deletion

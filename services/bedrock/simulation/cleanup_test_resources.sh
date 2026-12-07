@@ -28,6 +28,15 @@
 
 # NOTE: no 'set -e' — cleanup must proceed even when individual deletes fail.
 set -u
+# Scratch files go in one private dir per run (honours TMPDIR), so two runs
+# never share a file. scripts/e2e-emulator.sh passes its run dir in
+# SEED_TMPDIR and removes it; run alone, this script removes its own on exit.
+if [ -n "${SEED_TMPDIR:-}" ]; then
+    SEED_TMP=$SEED_TMPDIR
+else
+    SEED_TMP=$(mktemp -d)
+    trap 'rm -rf "$SEED_TMP"' EXIT
+fi
 
 REGION="${AWS_REGION:-us-east-1}"
 FORCE=false
@@ -198,13 +207,13 @@ PY
 )
     if [ -n "$LOG_CFG_JSON" ]; then
         echo "Restoring prior logging configuration from $backup_file"
-        echo "$LOG_CFG_JSON" > /tmp/ss-test-logging-restore.json
+        echo "$LOG_CFG_JSON" > "$SEED_TMP"/ss-test-logging-restore.json
         aws bedrock put-model-invocation-logging-configuration \
-            --logging-config file:///tmp/ss-test-logging-restore.json \
+            --logging-config file://"$SEED_TMP"/ss-test-logging-restore.json \
             --region "$REGION" > /dev/null 2>&1 \
             && echo -e "${GREEN}  ✓ restored${NC}" \
             || echo -e "${YELLOW}  ⚠ restore failed (previous config may reference deleted resources)${NC}"
-        rm -f /tmp/ss-test-logging-restore.json
+        rm -f "$SEED_TMP"/ss-test-logging-restore.json
     else
         echo "  (backup file present but contained no loggingConfig — nothing to restore)"
     fi

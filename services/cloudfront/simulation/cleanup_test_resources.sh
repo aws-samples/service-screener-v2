@@ -18,6 +18,15 @@
 
 set -e
 set -u
+# Scratch files go in one private dir per run (honours TMPDIR), so two runs
+# never share a file. scripts/e2e-emulator.sh passes its run dir in
+# SEED_TMPDIR and removes it; run alone, this script removes its own on exit.
+if [ -n "${SEED_TMPDIR:-}" ]; then
+    SEED_TMP=$SEED_TMPDIR
+else
+    SEED_TMP=$(mktemp -d)
+    trap 'rm -rf "$SEED_TMP"' EXIT
+fi
 
 REGION="${AWS_REGION:-us-east-1}"
 FORCE=false
@@ -114,14 +123,14 @@ import sys, json
 d = json.load(sys.stdin)
 c = d['DistributionConfig']
 c['Enabled'] = False
-json.dump(c, open('/tmp/cf-sim-disable.json','w'))
+json.dump(c, open('$SEED_TMP/cf-sim-disable.json','w'))
 "
             NEW_ETAG=$(aws cloudfront update-distribution \
                 --id "$ID" \
-                --distribution-config file:///tmp/cf-sim-disable.json \
+                --distribution-config file://"$SEED_TMP"/cf-sim-disable.json \
                 --if-match "$ETAG" \
                 --query 'ETag' --output text)
-            rm -f /tmp/cf-sim-disable.json
+            rm -f "$SEED_TMP"/cf-sim-disable.json
             echo -e "${GREEN}  ✓ Disabled${NC}"
         fi
 

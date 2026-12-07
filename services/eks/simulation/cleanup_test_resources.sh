@@ -283,8 +283,10 @@ echo -e "${GREEN}✓ All IAM roles deleted${NC}"
 
 echo -e "\n${GREEN}=== Step 4: Cleaning up temporary files ===${NC}"
 
+# create_test_resources.sh now keeps its policy files in a per-run temp dir and
+# removes it. These are the fixed names older versions left in /tmp.
 rm -f /tmp/eks-trust-policy.json
-rm -f /tmp/ng-trust-policy.json
+rm -f /tmp/eks-ng-trust-policy.json
 
 echo -e "${GREEN}✓ Temporary files cleaned up${NC}"
 

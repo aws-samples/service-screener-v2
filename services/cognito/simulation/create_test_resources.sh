@@ -53,6 +53,15 @@
 ################################################################################
 
 set -u
+# Scratch files go in one private dir per run (honours TMPDIR), so two runs
+# never share a file. scripts/e2e-emulator.sh passes its run dir in
+# SEED_TMPDIR and removes it; run alone, this script removes its own on exit.
+if [ -n "${SEED_TMPDIR:-}" ]; then
+    SEED_TMP=$SEED_TMPDIR
+else
+    SEED_TMP=$(mktemp -d)
+    trap 'rm -rf "$SEED_TMP"' EXIT
+fi
 
 REGION="${AWS_REGION:-us-east-1}"
 PREFIX="ss-test"
@@ -138,7 +147,7 @@ fi
 
 echo -e "\n${GREEN}=== Step 2: Lambda IAM role + function (Pool 2 custom-auth trigger) ===${NC}"
 
-cat > /tmp/${PREFIX}-cognito-lambda-trust.json <<'EOF'
+cat > "$SEED_TMP"/${PREFIX}-cognito-lambda-trust.json <<'EOF'
 {
   "Version": "2012-10-17",
   "Statement": [{
@@ -151,7 +160,7 @@ EOF
 
 aws iam create-role \
     --role-name "$LAMBDA_ROLE_NAME" \
-    --assume-role-policy-document file:///tmp/${PREFIX}-cognito-lambda-trust.json \
+    --assume-role-policy-document file://"$SEED_TMP"/${PREFIX}-cognito-lambda-trust.json \
     --description "SS simulation - Lambda execution for Cognito custom auth" \
     > /dev/null
 aws iam attach-role-policy \
@@ -165,15 +174,15 @@ echo -e "${YELLOW}Sleeping 15s for IAM role propagation...${NC}"
 sleep 15
 
 # Minimal Lambda handler
-cat > /tmp/${PREFIX}-cognito-lambda-src.py <<'EOF'
+cat > "$SEED_TMP"/${PREFIX}-cognito-lambda-src.py <<'EOF'
 def handler(event, context):
     # SS simulation stub — never invoked because Cognito flows aren't exercised.
     return event
 EOF
 
 # Zip in a subdirectory to keep the archive minimal
-LAMBDA_ZIP=/tmp/${PREFIX}-cognito-lambda.zip
-(cd /tmp && cp ${PREFIX}-cognito-lambda-src.py index.py && zip -q "$LAMBDA_ZIP" index.py && rm -f index.py)
+LAMBDA_ZIP="$SEED_TMP"/${PREFIX}-cognito-lambda.zip
+(cd "$SEED_TMP" && cp ${PREFIX}-cognito-lambda-src.py index.py && zip -q "$LAMBDA_ZIP" index.py && rm -f index.py)
 
 LAMBDA_JSON=$(aws lambda create-function \
     --function-name "$LAMBDA_FN_NAME" \
@@ -202,7 +211,7 @@ fi
 
 echo -e "\n${GREEN}=== Step 3: Cognito-group IAM role (Action:*/Resource:*) ===${NC}"
 
-cat > /tmp/${PREFIX}-cognito-group-wild.json <<'EOF'
+cat > "$SEED_TMP"/${PREFIX}-cognito-group-wild.json <<'EOF'
 {
   "Version": "2012-10-17",
   "Statement": [{
@@ -213,7 +222,7 @@ cat > /tmp/${PREFIX}-cognito-group-wild.json <<'EOF'
 }
 EOF
 
-cat > /tmp/${PREFIX}-cognito-group-trust.json <<'EOF'
+cat > "$SEED_TMP"/${PREFIX}-cognito-group-trust.json <<'EOF'
 {
   "Version": "2012-10-17",
   "Statement": [{
@@ -234,7 +243,7 @@ EOF
 
 aws iam create-role \
     --role-name "$GROUP_ROLE_NAME" \
-    --assume-role-policy-document file:///tmp/${PREFIX}-cognito-group-trust.json \
+    --assume-role-policy-document file://"$SEED_TMP"/${PREFIX}-cognito-group-trust.json \
     --description "SS simulation - intentionally overprivileged group role" \
     > /dev/null 2>&1
 if ! aws iam get-role --role-name "$GROUP_ROLE_NAME" > /dev/null 2>&1; then
@@ -244,7 +253,7 @@ else
     aws iam put-role-policy \
         --role-name "$GROUP_ROLE_NAME" \
         --policy-name "${PREFIX}-cognito-group-wildcard" \
-        --policy-document file:///tmp/${PREFIX}-cognito-group-wild.json
+        --policy-document file://"$SEED_TMP"/${PREFIX}-cognito-group-wild.json
     GROUP_ROLE_ARN="arn:aws:iam::${ACCOUNT_ID}:role/${GROUP_ROLE_NAME}"
     log "IAM_ROLE:${GROUP_ROLE_NAME}"
     echo -e "${GREEN}✓ Group role: ${GROUP_ROLE_NAME}${NC}"
@@ -463,6 +472,6 @@ echo "  1. sleep 30   # eventual consistency for IAM + Cognito"
 echo "  2. cd ../../.. && python3 main.py --regions $REGION --services cognito --beta 1 --sequential 1"
 echo "  3. cd services/cognito/simulation && ./cleanup_test_resources.sh"
 
-rm -f /tmp/${PREFIX}-cognito-lambda-trust.json /tmp/${PREFIX}-cognito-lambda-src.py \
-      /tmp/${PREFIX}-cognito-group-trust.json /tmp/${PREFIX}-cognito-group-wild.json \
+rm -f "$SEED_TMP"/${PREFIX}-cognito-lambda-trust.json "$SEED_TMP"/${PREFIX}-cognito-lambda-src.py \
+      "$SEED_TMP"/${PREFIX}-cognito-group-trust.json "$SEED_TMP"/${PREFIX}-cognito-group-wild.json \
       "$LAMBDA_ZIP"
