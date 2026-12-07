@@ -1,19 +1,49 @@
 version: 2
 updates:
   - package-ecosystem: "pip"
-    directory: "/"
+    directories:
+      - "/"
+      - "/usecases/scheduler/src/infra"
+      - "/usecases/scheduler/src/lambda/ssv2_resultProcesser"
+      - "/usecases/mcp/mcp_server"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 5
+    groups:
+      pip-minor-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      # botocore requires python-dateutil<3; revisit when botocore lifts it.
+      - dependency-name: "python-dateutil"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "npm"
     directory: "/cloudscape-ui"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 5
+    groups:
+      # Listed first so it wins: a dependency joins the first group it matches.
+      # All @cloudscape-design/* packages, majors included, move in one PR so
+      # components and component-toolkit never drift apart (upstream #284).
+      cloudscape:
+        patterns: ["@cloudscape-design/*"]
+      npm-minor-patch:
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 3
+    groups:
+      actions-minor-patch:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "docker"
+    directories:
+      - "/tests/emulator"
+      - "/usecases/scheduler/docker"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 2
