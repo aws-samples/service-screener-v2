@@ -54,7 +54,8 @@
             ],
             "ACCT.09": [],
             "ACCT.10": [
-                "iam.enableCostBudget"
+                "iam.enableCostBudget",
+                "bedrock.bedrockNoAiBudget"
             ],
             "ACCT.11": [
                 "iam.enableGuardDuty",
@@ -106,7 +107,9 @@
                 "codebuild.cbReportGroupExportNotEncrypted"
             ],
             "WKLD.09": [],
-            "WKLD.10": [],
+            "WKLD.10": [
+                "eks.eksWorkersInPublicSubnets"
+            ],
             "WKLD.11": [
                 "ec2.SGSensitivePortOpenToAll",
                 "ec2.SGAllTCPOpen",

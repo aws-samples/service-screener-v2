@@ -15,11 +15,13 @@ on:
   pull_request:
     paths:
       - 'frameworks/**/map.json'
+      - 'frameworks/not_mappable.json'
       - 'services/**/*.reporter.json'
       - 'scripts/validate_frameworks.py'
   push:
     paths:
       - 'frameworks/**/map.json'
+      - 'frameworks/not_mappable.json'
       - 'services/**/*.reporter.json'
       - 'scripts/validate_frameworks.py'
 

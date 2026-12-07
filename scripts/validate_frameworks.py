@@ -27,17 +27,24 @@ WHAT IT CHECKS
 3. map.json is structurally sound: 'metadata' and 'mapping' present, sections
    are dicts of lists of strings.
 4. No duplicate entries within a single best-practice section.
+5. WARNING only (never fails): every check in services/*/*.reporter.json is
+   mapped in at least one framework or listed in frameworks/not_mappable.json
+   with a reason. A new rule that is neither shows up here, so it does not
+   silently stay out of every framework report. Entries in not_mappable.json
+   that are now mapped, or whose check no longer exists, are warned about too.
 
 USAGE
 -----
     python3 scripts/validate_frameworks.py                    # all frameworks
     python3 scripts/validate_frameworks.py frameworks/SOC2/map.json ...
     python3 scripts/validate_frameworks.py --list-unmapped    # coverage report
+    python3 scripts/validate_frameworks.py --list-unmapped-rules  # every unmapped check
 
 Exit status is 1 when any dangling entry is found, so it is CI-usable.
 """
 import argparse
 import json
+import os
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -57,6 +64,9 @@ LENGTH_SENTINEL = '$length'
 
 ## Not a framework, and has no map.json.
 NON_FRAMEWORK_DIRS = {'helper', '__pycache__'}
+
+## Checks reviewed and left out of every framework on purpose: {"svc.check": "reason"}.
+NOT_MAPPABLE_PATH = FRAMEWORKS_DIR / 'not_mappable.json'
 
 
 def loadCheckUniverse():
@@ -193,6 +203,79 @@ def suggest(check, candidates):
     return best if bestScore >= 6 else None
 
 
+def collectMappedEntries():
+    """Return the set of every string entry in every framework map.json."""
+    mapped = set()
+    for mapPath in frameworkMapPaths():
+        try:
+            mapping = json.loads(mapPath.read_text()).get('mapping', {})
+        except json.JSONDecodeError:
+            continue
+        for sections in mapping.values():
+            if not isinstance(sections, dict):
+                continue
+            for entries in sections.values():
+                if isinstance(entries, list):
+                    mapped.update(e for e in entries if isinstance(e, str))
+    return mapped
+
+
+def unmappedRules(universe, mapped):
+    """Every '<service>.<check>' in the scan that no framework maps, sorted."""
+    return sorted(f"{service}.{check}"
+                  for service, checks in universe.items()
+                  for check in checks
+                  if f"{service}.{check}" not in mapped)
+
+
+def loadNotMappable():
+    """Return ({entry: reason}, error message or None)."""
+    if not NOT_MAPPABLE_PATH.exists():
+        return {}, None
+    try:
+        data = json.loads(NOT_MAPPABLE_PATH.read_text())
+    except json.JSONDecodeError as e:
+        return {}, f"{NOT_MAPPABLE_PATH.name} is not valid JSON: {e}"
+    if not isinstance(data, dict):
+        return {}, f"{NOT_MAPPABLE_PATH.name} must be an object of entry -> reason"
+    return data, None
+
+
+def unmappedRuleWarnings(universe):
+    """
+    Warnings for checks no framework maps and not_mappable.json does not
+    explain, and for not_mappable.json entries that are stale.
+    """
+    mapped = collectMappedEntries()
+    notMappable, error = loadNotMappable()
+    warnings = [error] if error else []
+
+    for entry in unmappedRules(universe, mapped):
+        if entry not in notMappable:
+            warnings.append(f"'{entry}' is not mapped in any framework; map it, "
+                            f"or add it with a reason to {NOT_MAPPABLE_PATH.name}")
+
+    for entry in sorted(notMappable):
+        service, _, check = entry.partition('.')
+        if entry in mapped:
+            warnings.append(f"'{entry}' is mapped now; remove it from "
+                            f"{NOT_MAPPABLE_PATH.name}")
+        elif check not in universe.get(service, ()):
+            warnings.append(f"'{entry}' in {NOT_MAPPABLE_PATH.name} is not a "
+                            f"check any more; remove it")
+    return warnings
+
+
+def reportUnmappedRules(universe):
+    """Print every check that no framework maps, with its not_mappable reason."""
+    notMappable, _ = loadNotMappable()
+    rules = unmappedRules(universe, collectMappedEntries())
+    for entry in rules:
+        print(f"{entry}\t{notMappable.get(entry, 'NO REASON RECORDED')}")
+    total = sum(len(c) for c in universe.values())
+    print(f"\n{len(rules)} of {total} checks are not mapped in any framework.")
+
+
 def reportUnmapped(universe):
     """Print which services appear in which frameworks — a coverage matrix."""
     coverage = defaultdict(set)
@@ -234,8 +317,12 @@ def main():
                         help='Specific map.json files (default: all)')
     parser.add_argument('--list-unmapped', action='store_true',
                         help='Print a service-vs-framework coverage matrix')
+    parser.add_argument('--list-unmapped-rules', action='store_true',
+                        help='Print every check no framework maps, with its '
+                             'not_mappable.json reason')
     parser.add_argument('--strict', action='store_true',
-                        help='Treat warnings (duplicates) as failures too')
+                        help='Treat warnings (duplicates) as failures too; '
+                             'unmapped-rule warnings never fail')
     args = parser.parse_args()
 
     universe = loadCheckUniverse()
@@ -245,6 +332,10 @@ def main():
 
     if args.list_unmapped:
         reportUnmapped(universe)
+        return 0
+
+    if args.list_unmapped_rules:
+        reportUnmappedRules(universe)
         return 0
 
     if args.files:
@@ -297,6 +388,18 @@ def main():
 
     if args.strict and totalWarnings:
         exitCode = 1
+
+    ## Coverage is a whole-repo question, so only check it on a full run.
+    if not args.files:
+        coverageWarnings = unmappedRuleWarnings(universe)
+        if coverageWarnings:
+            print(f"\n⚠  {len(coverageWarnings)} framework coverage warning(s) "
+                  f"(not a failure):")
+        inActions = os.environ.get('GITHUB_ACTIONS') == 'true'
+        for message in coverageWarnings:
+            print(f"     warning: {message}")
+            if inActions:
+                print(f"::warning file=frameworks/{NOT_MAPPABLE_PATH.name}::{message}")
 
     return exitCode
 
