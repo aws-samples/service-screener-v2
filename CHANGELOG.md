@@ -63,6 +63,7 @@ The EKS checks need only `ec2:DescribeFlowLogs` and `ec2:DescribeRouteTables`, b
 - S3 `PublicAccessDocumentation` works out access on its own, so its result no longer depends on check order. ([#76](https://github.com/kuettai/service-screener-v2/pull/76))
 - IAM: a policy version with no document no longer stops the scan. ([#72](https://github.com/kuettai/service-screener-v2/pull/72))
 - RDS `LatestInstanceGeneration`: gives the same answer on every run, and compares generations as numbers. ([#81](https://github.com/kuettai/service-screener-v2/pull/81))
+- `WAFS2027` framework: the scan now writes `api-raw.json` on the normal output path, so best practices whose checks passed are marked as passed. Before, `--frameworks WAFS2027` warned it could not read the results and marked nothing as passed. ([#86](https://github.com/kuettai/service-screener-v2/pull/86))
 
 ### Security fixes
 
@@ -92,3 +93,4 @@ The EKS checks need only `ec2:DescribeFlowLogs` and `ec2:DescribeRouteTables`, b
 - Fixed flaky tests. ([#70](https://github.com/kuettai/service-screener-v2/pull/70))
 - Seed scripts use their own temp folder per run, so two runs do not clash. ([#81](https://github.com/kuettai/service-screener-v2/pull/81))
 - The framework validator warns, without failing, on a rule with no mapping that is not in `frameworks/not_mappable.json`. ([#83](https://github.com/kuettai/service-screener-v2/pull/83))
+- New `AGENTS.md` files tell coding agents how to run the tool and each use case; `docs/dev-agents.md` covers changing the code and replaces `q-dev/`. `.gitignore` no longer hides new test files. ([#86](https://github.com/kuettai/service-screener-v2/pull/86))

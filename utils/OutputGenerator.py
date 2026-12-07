@@ -57,6 +57,9 @@ class OutputGenerator:
         sts_info = Config.get('stsInfo')
         self.account_id = sts_info['Account']
         self.html_folder = Config.get('HTML_ACCOUNT_FOLDER_FULLPATH')
+
+        # Frameworks (WAFS2027) read every check result from api-raw.json.
+        self._write_raw_results()
         
         # Always generate legacy HTML (for backward compatibility)
         _info("Generating AdminLTE HTML output...")
@@ -74,6 +77,15 @@ class OutputGenerator:
             except Exception as e:
                 _warn(f"Cloudscape generation failed: {e}. Only AdminLTE HTML is available.")
         
+    def _write_raw_results(self):
+        """Write all scan results to api-raw.json, as Screener.generateScreenerOutput does."""
+        try:
+            os.makedirs(self.html_folder, exist_ok=True)
+            with open(os.path.join(self.html_folder, 'api-raw.json'), 'w') as f:
+                json.dump(self.contexts, f, default=str)
+        except (OSError, TypeError, ValueError) as e:
+            _warn(f"Unable to write api-raw.json: {e}")
+
     def _generate_legacy(self):
         """
         Generate AdminLTE HTML using existing PageBuilder.

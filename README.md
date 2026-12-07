@@ -4,6 +4,8 @@ An open source guidance tool for the AWS environment. Click [here](https://d3si6
 
 ***Important note***: *The generated report has to be hosted locally and MUST NOT be internet accessible*
 
+Using a coding agent? It reads [AGENTS.md](AGENTS.md) to run the tool and [docs/dev-agents.md](docs/dev-agents.md) to change the code.
+
 This version of Service Screener may not compatible with the Greater China region. Our community folks have made it work [here](https://github.com/lijh-aws-tools/service-screener-cn). 
 
 ## 🎉 NEW: Enhanced Beta Features (v2.5.0-beta)
