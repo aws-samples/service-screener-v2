@@ -14,7 +14,26 @@ From left to right
 7. EventBridge - Email: Based on S3 event of uploaded *.zip, it will trigger Lambda to process the findings.
 8. Lambda - resultProcessor: Identifies high findings and compare with the previous run to identify changes, new findings or what has been resolved.
 9. SNS: Sends the summary of findings to the email recipients. 
-![architecture diagram](./screener-architecture.png)
+10. CodeBuild and ECR (deploy time only): `cdk deploy` runs CodeBuild, which builds the scan image from this repository's source at the deployed commit and pushes it to a private ECR repository. AWS Batch pulls the image from there. See [Scan image](#scan-image).
+
+```mermaid
+flowchart LR
+    subgraph deploy["At cdk deploy"]
+        GH["GitHub source<br/>(deployed commit)"] --> CB["CodeBuild<br/>(image build)"] --> ECR["ECR<br/>(private repo)"]
+    end
+
+    DDB[("DynamoDB<br/>configs")] -. "Update (Stream)" .-> CU["Lambda<br/>ConfigUpdater"]
+    CU -. Update .-> EBS["EventBridge<br/>Scheduler"]
+    CU -. Update .-> SNS["SNS<br/>email"]
+    EBS --> BATCH["AWS Batch"]
+    ECR -- "scan image" --> BATCH
+    BATCH --> FG["ECS Fargate<br/>runs Screener"]
+    FG --> S3[("S3 bucket<br/>results")]
+    S3 -. "access logs" .-> LOG[("S3 bucket<br/>access logs, 90 days")]
+    S3 --> EBE["EventBridge<br/>Email"]
+    EBE --> RP["Lambda<br/>resultProcessor"]
+    RP --> SNS
+```
 
 ### Costs 
 The actual cost incurred will depend on the frequency of execution, the number of configurations, amount of resources and number of accounts you are scanning. You may refer to [cost calculator here](https://calculator.aws/#/estimate?id=bae7c90fbe563768fd4c5d2726f3a8476ed190a0) for exact calculations. Following are some estimates based on different scenarios:
