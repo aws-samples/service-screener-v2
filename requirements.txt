@@ -8,7 +8,7 @@ multiprocess>=0.70
 simple-term-menu>=1.6.4
 feedparser>=6.0.0
 bleach>=6.0.0
-python-dateutil>=2.8.0
+python-dateutil>=4.0.0
 hypothesis>=6.0.0
 beautifulsoup4==4.15.0  # imported by utils/ContentEnrichment tests; without it pytest collection fails
 -e .
