@@ -17,8 +17,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-# Base directory of service-screener-v2
-BASE_DIR = Path(__file__).parent.parent
+# Repo root of service-screener-v2 (this file is usecases/mcp/mcp_server/cache.py)
+BASE_DIR = Path(__file__).resolve().parents[3]
 FORK_DIR = BASE_DIR / "__fork"
 ADMINLTE_DIR = BASE_DIR / "adminlte" / "aws"
 CACHE_DIR = BASE_DIR / ".mcp_cache"

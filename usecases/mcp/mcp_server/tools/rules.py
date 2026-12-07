@@ -9,7 +9,8 @@ import json
 from pathlib import Path
 from mcp.types import Tool, TextContent, ToolAnnotations
 
-BASE_DIR = Path(__file__).parent.parent.parent
+# Repo root (this file is usecases/mcp/mcp_server/tools/rules.py)
+BASE_DIR = Path(__file__).resolve().parents[4]
 SERVICES_DIR = BASE_DIR / "services"
 
 # Category code → Well-Architected pillar mapping

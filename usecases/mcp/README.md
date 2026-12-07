@@ -14,7 +14,7 @@ Unlike security-only scanners, Service Screener MCP provides **deterministic fin
 | **Protocol** | MCP 2024-11-05 |
 | **Tools** | 14 (13 read-only, 1 write) |
 | **Auth** | AWS credentials (inherited from environment) |
-| **Dependencies** | Python 3.12+, `mcp>=1.28.0` |
+| **Dependencies** | Python 3.12+, `mcp>=1.28.0,<2` (mcp 2.x is not supported yet) |
 
 ## Tools
 
@@ -73,7 +73,7 @@ source .venv/bin/activate  # Linux/Mac
 
 # Install dependencies
 pip install -r requirements.txt
-pip install mcp>=1.28.0
+pip install -r usecases/mcp/mcp_server/requirements.txt
 ```
 
 **Windows (PowerShell):**
@@ -82,7 +82,7 @@ cd service-screener-v2
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-pip install mcp>=1.28.0
+pip install -r usecases/mcp/mcp_server/requirements.txt
 ```
 
 ## Configuration
@@ -97,7 +97,7 @@ Add to your MCP client configuration (`claude_desktop_config.json`):
   "mcpServers": {
     "service-screener": {
       "command": ".venv/bin/python",
-      "args": ["mcp_server/server.py"],
+      "args": ["usecases/mcp/mcp_server/server.py"],
       "env": {
         "AWS_PROFILE": "your-profile",
         "AWS_DEFAULT_REGION": "ap-southeast-1"
@@ -113,7 +113,7 @@ Add to your MCP client configuration (`claude_desktop_config.json`):
   "mcpServers": {
     "service-screener": {
       "command": ".venv\\Scripts\\python.exe",
-      "args": ["mcp_server\\server.py"],
+      "args": ["usecases\\mcp\\mcp_server\\server.py"],
       "env": {
         "AWS_PROFILE": "your-profile",
         "AWS_DEFAULT_REGION": "ap-southeast-1"
@@ -131,7 +131,7 @@ Paste in **Settings → Capabilities → MCP → Add Server**:
 {
   "name": "service-screener",
   "command": ".venv/bin/python",
-  "args": ["mcp_server/server.py"],
+  "args": ["usecases/mcp/mcp_server/server.py"],
   "cwd": "/path/to/service-screener-v2"
 }
 ```
@@ -148,7 +148,7 @@ Create `.kiro/settings/mcp.json` in the `service-screener-v2` project root.
   "mcpServers": {
     "service-screener": {
       "command": ".venv/bin/python",
-      "args": ["mcp_server/server.py"]
+      "args": ["usecases/mcp/mcp_server/server.py"]
     }
   }
 }
@@ -160,7 +160,7 @@ Create `.kiro/settings/mcp.json` in the `service-screener-v2` project root.
   "mcpServers": {
     "service-screener": {
       "command": ".venv\\Scripts\\python.exe",
-      "args": ["mcp_server\\server.py"]
+      "args": ["usecases\\mcp\\mcp_server\\server.py"]
     }
   }
 }
@@ -273,7 +273,7 @@ ls frameworks/        # Each directory = a supported framework
 |---------|-------|-----|
 | Timeout on `run_scan` | Full scan takes 3-5 min | Scan is async — use `get_scan_status` to poll |
 | `ModuleNotFoundError: multiprocess` | Missing SS dependencies | `pip install -r requirements.txt` |
-| `FileNotFoundError: adminlte/aws` | Wrong working directory | Server auto-resolves paths; ensure `mcp_server/server.py` path is correct |
+| `FileNotFoundError: adminlte/aws` | Wrong working directory | Server auto-resolves paths; ensure the `usecases/mcp/mcp_server/server.py` path is correct |
 | 0 findings returned | Cache path mismatch | Ensure scan completed — check `adminlte/aws/{account_id}/api-full.json` exists |
 | `InvalidClientTokenId` | No/wrong AWS credentials | Set `AWS_PROFILE` or configure `~/.aws/credentials` |
 

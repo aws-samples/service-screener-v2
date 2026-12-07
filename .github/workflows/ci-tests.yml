@@ -35,6 +35,8 @@ jobs:
           pip install -r requirements.txt pytest==9.2.0
           # IaC tests: tests/test_scheduler_stack_iam.py and tests/test_cross_account_template.py
           pip install -r usecases/scheduler/src/infra/requirements.txt pyyaml==6.0.4
+          # MCP server tests: tests/test_mcp_server.py
+          pip install -r usecases/mcp/mcp_server/requirements.txt
 
       # tests/emulator needs a running AWS Emulator; scripts/e2e-emulator.sh covers that locally.
       - name: Run pytest

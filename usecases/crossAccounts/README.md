@@ -31,15 +31,15 @@ When running Service Screener across the targeted accounts, follow these steps t
     5. In the **Set deployment options** page, select **us-east-1** for region to be deployed to
     6. Review all the information, and check the acknowledgement box. Press **Submit**
 
-Now that the cross-account role is created, you will include the account numbers in the crossAccounts.json file. For an example of how the json look like, please look at [crossAccounts.sample.json](https://github.com/aws-samples/service-screener-v2/blob/main/crossAccounts.sample.json)
+Now that the cross-account role is created, you will include the account numbers in the crossAccounts.json file. For an example of how the json look like, please look at [crossAccounts.sample.json](../../docs/crossAccounts.sample.json)
 
 1. Create the file with the name - crossAccounts.json
 2. The following parameters are included in the json:
     1. **“general”** — This pertains to the account that you are running Service Screener from
         1. ***IncludeThisAccount*** — Set to “true” if you would like Service Screener to run on the particular account that you run it from
-        2. ***ExternalId***
-        3. ***RoleName***
-    2. **“accountLists”** — List the AWS accounts that you wish to run Service Screener on
+        2. ***ExternalId*** — The ExternalID you gave the stack (16 or more letters or digits)
+        3. ***RoleName*** — The role to assume. If no RoleName is set, Service Screener uses *ServiceScreenerAssumeRole*, the template default
+    2. **“accountLists”** — List the AWS accounts that you wish to run Service Screener on. A key set under one account overrides the same key in “general” for that account
 3. Configure the crossAccounts.json file with the relevant information and add this file to the CloudShell. You can do so by going to the Actions and select Upload file and upload crossAccounts.json
 
 ![CloudShell Console Image](/usecases/crossAccounts/static/images/p2-cloudshell.png)

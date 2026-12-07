@@ -331,7 +331,7 @@ def main():
         if _cli_options['regions'] == None:
             print("--regions option is not present. Generating region list...")
         
-            regions = AwsRegionSelector.prompt_for_region(flagSkipPromptForRegionConfirmation)
+            regions = AwsRegionSelector.prompt_for_region()
             if not regions or len(regions.split(',')) == 0:
                 print("No valid region(s) selected. Exiting.")
                 exit()

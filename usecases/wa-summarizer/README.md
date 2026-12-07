@@ -74,6 +74,8 @@ The AWS Service Screener Summarizer Tools translate Service Screener output data
    kiro-cli --version
    ```
 
+   The scripts run `kiro-cli chat --model claude-sonnet-4.5 --trust-tools=fs_read`. The model is set for that run only, so your Kiro CLI settings do not change. Only file reads are trusted. Kiro asks before it writes the report, and before each shell command (such as `jq` or `grep`). This is on purpose: the scan results go into the prompt, and resource names or tags in them can hold text that tries to steer the model, so you confirm every write and command. Some Kiro CLI versions may also ask before reading files; answer the prompts to go on.
+
 ### Service Screener Results
 
 You must have completed Service Screener scan results with the following structure:

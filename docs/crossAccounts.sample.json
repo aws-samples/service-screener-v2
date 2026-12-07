@@ -1,20 +1,20 @@
 {
     "general":{
         "IncludeThisAccount": true,
-        "ExternalId":"abc123",
+        "ExternalId":"0123456789abcdef0123456789abcdef",
         "RoleName":"ServiceScreenerAssumeRole"
     },
     "accountLists":{
-        "123456":{
-            "ExternalId":"zzz"
+        "111122223333":{
+            "ExternalId":"fedcba9876543210fedcba9876543210"
         },
-        "234567":{
+        "222233334444":{
             "RoleName":"MyReadOnlyRole"
         },
-        "345678":{
+        "333344445555":{
             "ExternalId": ""
         },
-        "456789":{
+        "444455556666":{
             
         }
     }

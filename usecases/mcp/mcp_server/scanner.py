@@ -14,7 +14,8 @@ import threading
 from sys import platform
 from pathlib import Path
 
-BASE_DIR = Path(__file__).parent.parent
+# Repo root (this file is usecases/mcp/mcp_server/scanner.py)
+BASE_DIR = Path(__file__).resolve().parents[3]
 MAIN_PY = BASE_DIR / "main.py"
 FORK_DIR = BASE_DIR / "__fork"
 
@@ -35,6 +36,26 @@ class ScanError(Exception):
     pass
 
 
+def _default_region(profile: str = None) -> str:
+    """
+    The region of the current AWS setup (AWS_REGION, AWS_DEFAULT_REGION, or the
+    profile's region in ~/.aws/config). Without --regions, main.py asks on stdin,
+    which an MCP server has no way to answer.
+    """
+    import boto3
+
+    try:
+        region = boto3.session.Session(profile_name=profile).region_name
+    except Exception as e:
+        raise ScanError(f"Cannot read the AWS region: {e}")
+    if not region:
+        raise ScanError(
+            "No region given and no default region set. Pass regions, "
+            "e.g. ['us-east-1'], or set AWS_DEFAULT_REGION."
+        )
+    return region
+
+
 def _build_scan_cmd(
     regions: list[str] = None,
     services: list[str] = None,
@@ -44,8 +65,13 @@ def _build_scan_cmd(
     """Build the scan command list."""
     cmd = [sys.executable, str(MAIN_PY)]
 
-    if regions:
-        cmd.extend(["--regions", ",".join(regions)])
+    if not regions:
+        regions = [_default_region(profile)]
+    cmd.extend(["--regions", ",".join(regions)])
+    # main.py keeps its checkpoint after a scan, so the next scan of the same
+    # scope asks "Resume?" on stdin. The MCP client cannot answer that, so
+    # always start fresh.
+    cmd.extend(["--resume", "0"])
     if services:
         cmd.extend(["--services", ",".join(services)])
     if frameworks:
@@ -92,6 +118,7 @@ def run_scan(
         result = subprocess.run(
             cmd,
             cwd=str(BASE_DIR),
+            stdin=subprocess.DEVNULL,  # a prompt fails fast instead of hanging
             capture_output=True,
             text=True,
             timeout=timeout,
@@ -147,6 +174,7 @@ def run_scan_async(
     process = subprocess.Popen(
         cmd,
         cwd=str(BASE_DIR),
+        stdin=subprocess.DEVNULL,  # a prompt fails fast instead of hanging
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,

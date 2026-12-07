@@ -187,7 +187,7 @@ screener --regions us-east-1 --services ec2,iam,s3 --disable-custom-pages 1 --be
 
 If a scan crashes partway through (e.g. a CloudShell credential hiccup, a network blip), you don't have to restart from scratch. Service Screener checkpoints completed resources to disk as it goes.
 
-Just re-run the same command. If Service Screener finds an incomplete scan matching the same `--services`/`--regions`/`--filters`/accounts, it will ask:
+Just re-run the same command. If Service Screener finds an incomplete scan matching the same `--services`/`--regions`/`--tags`/accounts, it will ask:
 ``` text
 Found an incomplete scan matching this request:
   services: sagemaker
@@ -217,7 +217,7 @@ For the remaining services, either their list call already returns full detail i
 ## Other parameters
 
 ### Suppression File
-To suppress specific findings, create a JSON file with the suppressions and use the `--suppress-file` parameter:
+To suppress specific findings, create a JSON file with the suppressions and use the `--suppress_file` parameter (short form `-u`):
 
 ```json
 {

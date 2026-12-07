@@ -105,11 +105,14 @@ async def handle_tool(name: str, arguments: dict) -> list[TextContent]:
 
 
 async def _handle_run_scan(args: dict) -> list[TextContent]:
-    result = run_scan_async(
-        regions=args.get("regions"),
-        services=args.get("services"),
-        frameworks=args.get("frameworks"),
-    )
+    try:
+        result = run_scan_async(
+            regions=args.get("regions"),
+            services=args.get("services"),
+            frameworks=args.get("frameworks"),
+        )
+    except ScanError as e:
+        result = {"status": "error", "error": str(e)}
     return [TextContent(type="text", text=json.dumps(result, indent=2))]
 
 
