@@ -113,7 +113,8 @@ Checked by `scripts/validate_reporter.py`:
 | `remediation_risk` | yes (key) | `low`, `medium`, `high`; `null` when `remediation` is `null`. |
 | `remediation_doc` | yes (key) | `null` or a `https://docs.aws.amazon.com/` URL. |
 
-`docs/reporter.md` does not list the three `remediation*` keys yet. The validator requires them.
+[reporter.md](reporter.md) has one section per key, the three `remediation*` keys included.
+`tests/test_reporter_docs.py` fails when a key used in any `reporter.json` has no section.
 
 Criticality guide: `H` for a real security or data-loss risk, `M` for an important best
 practice, `L` for a minor gain, `I` for information only.
@@ -143,6 +144,7 @@ Use a venv one folder above the clone (as in `../AGENTS.md`). Run from the repo 
 ```bash
 pip install -r requirements.txt pytest==9.2.0
 pip install -r usecases/scheduler/src/infra/requirements.txt pyyaml==6.0.4
+pip install -r usecases/mcp/mcp_server/requirements.txt   # tests/test_mcp_server.py
 env -u AWS_PROFILE SSV2_REQUIRE_IAC_TESTS=1 pytest -q -rs --ignore=tests/emulator
 ```
 
@@ -288,8 +290,9 @@ Workflows: `.github/workflows/`.
 - One PR per change, branched from the latest `main`. No stacked PRs.
 - Keep the diff to the change. No drive-by reformatting.
 - Resolve every review thread, bot threads included, before merge.
-- Update `CHANGELOG.md` under `## [Unreleased]`, in the right section (New checks, Updated
-  checks, Security fixes, Dependencies, CI and testing, Upgrade notes). Short plain lines.
+- Update `CHANGELOG.md` under `## [Unreleased]`, in the right section (Upgrade notes and
+  behaviour changes, New checks, Updated checks, Security fixes, Dependencies, CI and
+  testing). Short plain lines.
   Link the PR number.
 - Public repo: a security fix PR says what changed and why it is safer. No exploit steps,
   payloads or affected customer details. Report vulnerabilities through

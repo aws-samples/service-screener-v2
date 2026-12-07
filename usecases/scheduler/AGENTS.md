@@ -7,31 +7,62 @@ Human guide: [README.md](README.md). Root guide: [../../AGENTS.md](../../AGENTS.
 Deploy a CDK stack (`ServiceScreenerAutomationStack`) that runs Service Screener on a cron
 schedule in AWS Batch on Fargate, stores results in S3, and emails a summary through SNS.
 
-Deploy, image build and redeploy were checked in a real account (us-east-1, commit
-`2a21a60`). The scan, the config Lambda, the email and the cleanup were not.
-Lines marked `<!-- verify after real deploy -->` are from code only.
+What was run in a real account (us-east-1, VPC Block Public Access `block-ingress`):
 
-## Stop first: VPC Block Public Access
+- Deploy, CodeBuild image build and a no-change redeploy (commit `2a21a60`).
+- In NAT mode (the code merged in #87): a scan, the DynamoDB -> ConfigUpdater ->
+  Scheduler -> Batch -> S3 -> resultProcessor -> SNS email flow, two configs at once, and
+  config delete. A move to `SUBNET_IDS` and back to the default mode.
 
-Scans FAIL today in any account or region with VPC Block Public Access (BPA) turned on.
-The stack builds a VPC with public subnets only and no NAT gateway. Under BPA the Fargate
-task cannot reach ECR, and the Batch job fails with:
+Not run in a real account: `deploy.sh` (the tests put DynamoDB items directly; `deploy.sh`
+was run on the AWS Emulator), a successful scan in `SUBNET_IDS` mode, and `cdk destroy`.
 
-```text
-ResourceInitializationError: unable to pull secrets or registry auth: ... ECR: GetAuthorizationToken ... dial tcp ...:443: i/o timeout
-```
+## Stop first: pick the network mode
 
-Check before you deploy:
+The scan task must reach Amazon ECR, Amazon S3 and the AWS APIs it scans. The default mode
+gives the task a public IP in public subnets. VPC Block Public Access (BPA) blocks that, and
+every scan fails. Check BPA before you deploy:
 
 ```bash
 aws ec2 describe-vpc-block-public-access-options --region "$AWS_REGION" \
   --query 'VpcBlockPublicAccessOptions.InternetGatewayBlockMode' --output text
 ```
 
-- `off`: go on.
-- `block-ingress` or `block-bidirectional`: the stack deploys, but every scan fails. Tell the
-  user and stop. Never change BPA settings or add a BPA exclusion yourself; that is a
-  security control the account owner set.
+| BPA mode | Network mode | Set before `cdk deploy` |
+|---|---|---|
+| `off` | Public (default) | nothing |
+| `block-ingress` | NAT | `SSV2_NETWORK=nat` |
+| `block-bidirectional` | Your subnets | `SUBNET_IDS=subnet-a,subnet-b` and `VPC_ID=vpc-...` |
+
+- NAT mode: the stack adds 2 private subnets, 1 NAT gateway and a free S3 gateway endpoint.
+  The task gets no public IP. The NAT gateway costs money all month (see Cost). Ask the user
+  before you turn it on.
+- `block-bidirectional` blocks NAT gateway traffic too, so NAT mode fails there. Use your
+  own private subnets whose internet route BPA allows, for example through a central egress
+  VPC that is excluded from BPA. The stack makes no VPC, subnets or NAT in this mode, only
+  the task security group in `VPC_ID`. The subnets must be in `VPC_ID`. The stack does not
+  check their routes. If the user has no such subnets, tell them and stop.
+- `cdk deploy` stops with a `ValueError` if `SSV2_NETWORK` is not `public` or `nat`, if
+  both `SSV2_NETWORK` and `SUBNET_IDS` are set, if a `SUBNET_IDS` entry is not a
+  `subnet-` ID, or if `SUBNET_IDS` and `VPC_ID` are not set together.
+- Never change BPA settings or add a BPA exclusion yourself. That is a security control the
+  account owner set.
+
+A wrong mode shows up only when a job runs. The Batch job sits in `STARTING` about 5
+minutes and then fails with:
+
+```text
+ResourceInitializationError: unable to pull secrets or registry auth: ... ECR: GetAuthorizationToken ... dial tcp ...:443: i/o timeout
+```
+
+Fix it by redeploying with the mode from the table. In `SUBNET_IDS` mode, the same error
+means the subnets have no route to ECR.
+
+Changing the mode of a deployed stack replaces the Batch compute environment and its
+security group; the job queue moves to the new one. Do it when no scan is running.
+Moving to `SUBNET_IDS` deletes the VPC the stack made (and its NAT gateway). Moving back
+creates a new VPC with new IDs. Moving from NAT back to the default deletes the NAT gateway
+and stops its charge.
 
 ## Prerequisites
 
@@ -50,22 +81,25 @@ Read by `cdk deploy` (`service_screener_automation_stack.py`):
 
 | Variable | Required | Default | Notes |
 |---|---|---|---|
-| `AWS_REGION` | yes | profile region | Set it. CDK used the profile region when only `AWS_DEFAULT_REGION` was set. |
+| `AWS_REGION` | yes | profile region | Set it. With only `AWS_DEFAULT_REGION` set, CDK used the profile's region and failed with `SSM parameter /cdk-bootstrap/hnb659fds/version not found in aws://<account>/<other region>`. |
 | `BUCKET_NAME` | yes | none | Used as the bucket's construct ID. The real bucket name is generated. |
+| `SSV2_NETWORK` | no | `public` | `public` or `nat`. See "Stop first". |
+| `SUBNET_IDS` | no | not set | Comma list of `subnet-` IDs. Needs `VPC_ID`. Not with `SSV2_NETWORK`. |
+| `VPC_ID` | with `SUBNET_IDS` | not set | The VPC that holds `SUBNET_IDS`. |
 | `CROSS_ACCOUNT_ROLE_NAMES` | no | `ServiceScreenerAutomationRole,ServiceScreenerAssumeRole,OrganizationAccountAccessRole` | Role names the job may assume. Setting it replaces the list. |
 | `SSV2_REF` | no | `git rev-parse HEAD` | Full 40-character SHA to build. |
 | `SSV2_REPO` | no | your `origin` if it is GitHub, else `https://github.com/aws-samples/service-screener-v2.git` | Public `https://github.com/<owner>/<repo>` only. |
 | `SCREENER_IMAGE` | no | not set | Ready-made image, pinned by digest or fixed tag (`latest` is refused). Skips ECR and CodeBuild. |
 | `JSII_RUNTIME_PACKAGE_CACHE` | no | on | Set `disabled` if CDK fails with `Cannot use the jsii package cache`. |
 
-Read by `deploy.sh` (the first schedule config): <!-- verify after real deploy -->
+Read by `src/infra/deploy.sh` (the first schedule config):
 
 | Variable | Required | Example | Notes |
 |---|---|---|---|
 | `NAME` | yes | `scheduler-sample` | Config ID, DynamoDB key. |
-| `EMAIL_LIST` | yes | `ops@example.com` | Comma list. |
-| `SERVICES` | must be set, may be empty | `ec2,rds` | Empty = all services. |
-| `REGIONS` | must be set | `ap-southeast-1,us-east-1` or `ALL` | |
+| `EMAIL_LIST` | yes | `ops@example.com` | Comma list, no spaces. |
+| `SERVICES` | must be set, may be empty | `ec2,rds` | Empty = all services. No spaces. |
+| `REGIONS` | must be set, may be empty | `ap-southeast-1,us-east-1` or `ALL` | Empty = `ALL`. No spaces after the commas (see below). |
 | `FREQUENCY` | must be set | `cron(30 0 ? * 1 *)` | EventBridge cron, UTC. Day of week as a number, 1 = Sunday: `deploy.sh` refuses day names such as `SUN`. |
 | `CROSSACCOUNTS` | yes (may be empty) | `'{"general": {...}, "accountLists": {...}}'` | Same shape as `crossAccounts.json`. |
 
@@ -73,6 +107,11 @@ Read by `deploy.sh` (the first schedule config): <!-- verify after real deploy -
 `REGIONS` against `aws ec2 describe-regions`. A Service Screener name with no Service
 Quotas code of the same word is refused. Not tested against real Service Quotas codes;
 check a refused name with that command.
+
+`deploy.sh` stores each list entry as typed. `REGIONS="ap-southeast-1, us-east-1"` (the
+README example) stores `" us-east-1"` with its space. ConfigUpdater joins the set in any
+order, so the job can get `--regions ap-southeast-1, us-east-1`, and the shell then splits
+it into two arguments. Write lists without spaces.
 
 ## Steps
 
@@ -82,6 +121,7 @@ From the repo root, in a venv with `pip install -r requirements.txt` done:
 export AWS_REGION=us-east-1 AWS_DEFAULT_REGION=us-east-1
 aws sts get-caller-identity --query Account --output text   # confirm with the user
 export BUCKET_NAME=screener-results
+# export SSV2_NETWORK=nat                                   # only per "Stop first"
 
 cd usecases/scheduler/src/infra
 pip install -r requirements.txt
@@ -91,11 +131,23 @@ cdk bootstrap                         # only if CDKToolkit is missing in this re
 cdk deploy --require-approval never
 ```
 
-Measured: `cdk deploy` took about 4 minutes (251 s) the first time, 70 resources. The
-CodeBuild image build inside it took 48 s. A redeploy at the same commit took 26 s, printed
-`(no changes)`, and did not rebuild.
+Do not skip the `ssv2_resultProcesser` install. Without it the deploy works, but the result
+Lambda fails on every scan with `No module named 'openpyxl'` and no email is sent.
 
-Add the first schedule config: <!-- verify after real deploy -->
+Running the repo's tests writes `__pycache__` into the Lambda folders. That changes the
+asset hash, so `cdk diff` shows Lambda updates you did not make. Delete those folders first.
+
+Measured (us-east-1):
+
+| Deploy | Time |
+|---|---|
+| First deploy, default mode (70 resources, CodeBuild 48 s inside it) | 251 s |
+| Redeploy at the same commit: `(no changes)`, no rebuild | 26 s |
+| Default -> NAT | 136 to 165 s |
+| NAT -> default (NAT gateway deleted) | 97 s |
+| Default deploy at a new commit (new image build) | 166 s |
+
+Add the first schedule config:
 
 ```bash
 export NAME=scheduler-sample EMAIL_LIST=ops@example.com
@@ -104,9 +156,12 @@ export CROSSACCOUNTS=''
 bash ./deploy.sh
 ```
 
-The ConfigUpdater Lambda then creates schedule `ScreenerScheduler-<NAME>` in group
-`ScreenerScheduleGroup` and SNS topic `Screener-<NAME>`. Each address in `EMAIL_LIST` gets
-an SNS confirmation email. A person must click it; an agent cannot.
+It prints `Initial item inserted successfully`. The ConfigUpdater Lambda then creates
+schedule `ScreenerScheduler-<NAME>` in group `ScreenerScheduleGroup` and SNS topic
+`Screener-<NAME>`, and the job gets `PARAMS=--regions us-east-1 --services ec2,rds` (list
+order can change: DynamoDB stores the lists as sets). Each
+address in `EMAIL_LIST` gets an SNS confirmation email. A person must click it; an agent
+cannot.
 
 To change a config later, edit its DynamoDB item. To add one, put an item with a new `name`.
 
@@ -125,12 +180,15 @@ in the form `<account>.dkr.ecr.<region>.amazonaws.com/servicescreenerautomations
 aws scheduler get-schedule --group-name ScreenerScheduleGroup --name ScreenerScheduler-$NAME \
   --query '[State,ScheduleExpression]' --output text
 aws sns list-topics --query "Topics[?contains(TopicArn, ':Screener-$NAME')]" --output text
+aws sns list-subscriptions-by-topic --topic-arn <topic arn> \
+  --query 'Subscriptions[].[Endpoint,SubscriptionArn]' --output text
 ```
 
-Expect `ENABLED` and your cron, and one topic ARN. <!-- verify after real deploy -->
+Expect `ENABLED` and your cron, one topic ARN, and each email with `PendingConfirmation`
+until the person confirms it.
 
 Run one scan now. The schedule target holds the exact Batch `SubmitJob` request; submit it
-by hand. Do this only when BPA is `off`.
+by hand. Do this only when the network mode fits BPA (see "Stop first").
 
 ```bash
 aws scheduler get-schedule --group-name ScreenerScheduleGroup --name ScreenerScheduler-$NAME \
@@ -147,11 +205,12 @@ aws batch describe-jobs --jobs "$JOB" --query 'jobs[0].[status,statusReason]' --
 rm -f job-in.json job.json
 ```
 
-Poll until `SUCCEEDED`. The job goes `RUNNABLE`, `STARTING`, `RUNNING`. A job that sits in
-`STARTING` about 5 minutes and then shows `FAILED` with `ResourceInitializationError` is
-the BPA case above.
+Poll until `SUCCEEDED`. The job goes `RUNNABLE`, `STARTING`, `RUNNING`. Measured for a
+3-service, 1-region scan: about 3 minutes from submit to `SUCCEEDED`, of which the scan
+itself took 30 to 51 s. A job that sits in `STARTING` about 5 minutes and then shows
+`FAILED` with `ResourceInitializationError` is the network case in "Stop first".
 
-Find the results: <!-- verify after real deploy -->
+Find the results:
 
 ```bash
 aws cloudformation describe-stack-resources --stack-name $STACK \
@@ -161,21 +220,26 @@ aws s3 ls "s3://<results bucket>/$NAME/" --recursive
 
 A finished job writes `<NAME>/<YYYYMMDD>/<account-id>/workItem.xlsx` and
 `<NAME>/<YYYYMMDD>/<YYYYMMDD>.output.zip`. The zip upload triggers the result Lambda, which
-emails confirmed subscribers.
+emails confirmed subscribers. Its logs are in the stack-owned log group
+`ServiceScreenerAutomationStack-ScreenerResultsProcessorLogs*`.
 
 ## Clean up
 
 Ask the user before you delete. The buckets hold scan results.
 
 1. Delete every config item first, so the Lambda removes the schedule and SNS topic it made
-   outside the stack: <!-- verify after real deploy -->
+   outside the stack. It matches the topic by exact name, so deleting `a` leaves `ab`.
 
 ```bash
 TABLE=$(aws cloudformation describe-stacks --stack-name $STACK \
   --query "Stacks[0].Outputs[?OutputKey=='DynamoDBTableName'].OutputValue" --output text)
 aws dynamodb delete-item --table-name "$TABLE" --key "{\"name\": {\"S\": \"$NAME\"}}"
-aws sns list-topics --query "Topics[?contains(TopicArn, ':Screener-')]" --output text   # expect nothing
+aws scheduler list-schedules --group-name ScreenerScheduleGroup --query 'Schedules[].Name' --output text   # expect nothing
+aws sns list-topics --query "Topics[?contains(TopicArn, ':Screener-')]" --output text                      # expect nothing
 ```
+
+   If the schedule was already gone, the Lambda stops before it deletes the topic. Delete a
+   leftover topic with `aws sns delete-topic --topic-arn <arn>`.
 
 2. Note the kept resource names (from `describe-stack-resources`), then delete the stack:
 
@@ -183,6 +247,11 @@ aws sns list-topics --query "Topics[?contains(TopicArn, ':Screener-')]" --output
 cd usecases/scheduler/src/infra
 cdk destroy --force
 ```
+
+   `cdk destroy` synthesizes the app first, so keep `BUCKET_NAME` set and the network
+   variables valid (for example, `VPC_ID` alone fails). The NAT gateway, its Elastic IP and
+   the VPC are part of the stack and go with it. `cdk destroy` has not been run in a real
+   account yet, so always check step 4.
 
 3. Delete what the stack leaves behind:
 
@@ -192,12 +261,15 @@ cdk destroy --force
 | Access log S3 bucket (versioned) | `RemovalPolicy.RETAIN` | Same. Logs can still arrive for a while after a scan |
 | DynamoDB config table | `TableV2` default is retain | `aws dynamodb delete-table --table-name "$TABLE"` |
 | ECR repository `servicescreenerautomationstack-screenerimagerepo*` | `ecr.Repository` default is retain | `aws ecr delete-repository --repository-name <repo> --force` |
-| Lambda log groups `/aws/lambda/ServiceScreenerAutomation-*` (6 seen) | made by Lambda, not by the stack | `aws logs delete-log-group --log-group-name <name>` for each |
+| Log groups `/aws/lambda/ServiceScreenerAutomation-BucketNotificationsHandl*` and `-CustomVpcRestrictDefault*` | helper functions CDK adds; made by Lambda, not by the stack | `aws logs delete-log-group --log-group-name <name>` for each |
+| Older `/aws/lambda/ServiceScreenerAutomation-*` log groups | stacks deployed before #87; the stack's own functions now log to stack-owned groups | Same |
 | `/aws/batch/job` log group | made by Batch, shared by all Batch jobs in the region | Delete only if nothing else in the region uses Batch |
+| Empty `ssv2-<id>` CloudFormation stacks | each scan makes one marker stack in the first region of its `--regions` (see the root `AGENTS.md`) | `aws cloudformation delete-stack --stack-name ssv2-<id>` |
 | SNS topics `Screener-<name>`, schedules | only if a config was not deleted in step 1 | `aws sns delete-topic`, `aws scheduler delete-schedule` |
 | `CDKToolkit` stack and its bucket | shared by every CDK app in the account and region | Leave it |
 
-The CodeBuild log group is deleted with the stack (`RemovalPolicy.DESTROY`).
+The stack's own log groups (5 Lambda groups and the CodeBuild group, 30-day retention) are
+deleted with the stack (`RemovalPolicy.DESTROY`).
 
 4. Check nothing is left:
 
@@ -205,30 +277,41 @@ The CodeBuild log group is deleted with the stack (`RemovalPolicy.DESTROY`).
 aws cloudformation describe-stacks --stack-name $STACK     # expect "does not exist"
 aws resourcegroupstaggingapi get-resources --tag-filters Key=Application,Values=Screener \
   --query 'ResourceTagMappingList[].ResourceARN'          # expect []
+aws ec2 describe-nat-gateways --filter Name=state,Values=pending,available \
+  --query 'NatGateways[].NatGatewayId'                     # expect [] (NAT mode)
 ```
 
 ## Cost
 
+- Default and `SUBNET_IDS` modes, idle: about $0.02 a month (ECR storage). No running
+  tasks, DynamoDB on demand.
+- NAT mode adds, from the README (us-east-1): about $32 a month for the NAT gateway, plus
+  $0.045 per GB it processes (S3 traffic skips it through the endpoint), plus about $3.60 a
+  month for its public IPv4 address. It runs all month, not only during scans. Measured:
+  two NAT test runs of about 19 minutes each cost about $0.05 in total.
+- From the README: about $0.10 a month for one weekly config, $0.42 a month for five
+  (default mode).
+- Each new image build: under $0.01 measured (48 to 81 s on a small CodeBuild instance).
 - Test deploy plus one failed job: under $0.02.
-- Idle stack: about $0.02 a month (ECR storage). No NAT gateway, no running tasks, DynamoDB
-  on demand.
-- From the README: about $0.10 a month for one weekly config, $0.42 a month for five.
-- Each new image build: under $0.01 measured (48 s on a small CodeBuild instance).
 - Kept buckets and log groups cost a little storage until you delete them.
 
 ## Safety
 
 - Deploy only to the account and region the user names. Check
   `aws sts get-caller-identity` and `AWS_REGION` first.
-- Never change VPC Block Public Access or add exclusions to make scans work.
+- Never change VPC Block Public Access or add exclusions to make scans work. Pick the
+  network mode instead.
 - The job role has `ReadOnlyAccess`, `s3:PutObject` on the results bucket, `sts:AssumeRole`
   on the `CROSS_ACCOUNT_ROLE_NAMES` roles, `iam:SetSecurityTokenServicePreferences`, and
   create/delete on `ssv2-*` stacks. Keep `CROSS_ACCOUNT_ROLE_NAMES` to the names you use.
 - Both buckets block all public access and require TLS. Do not add a bucket policy or
-  website hosting that makes results public. The stack has no public endpoint and the task
-  security group has no ingress rules.
-- The built image's basic ECR scan showed HIGH OS-package CVEs (openssl, util-linux) at the
-  tested commit. Check `aws ecr describe-image-scan-findings` before you rely on it.
+  website hosting that makes results public. The stack has no public endpoint, and the task
+  security group has no ingress rules in any network mode. In NAT and `SUBNET_IDS` modes the
+  task has no public IP. The NAT-mode S3 endpoint keeps its default allow-all policy: the
+  scan reads every bucket, so do not narrow it.
+- The image runs `apt-get upgrade` on its digest-pinned base. A build at the #87 commit
+  still showed 4 HIGH OS CVEs (util-linux, no Debian fix yet). Check
+  `aws ecr describe-image-scan-findings` before you rely on it.
 - Do not put secrets in `CROSSACCOUNTS`. It is stored in plain text in DynamoDB and in the
   Batch job environment.
 - `cdk deploy --require-approval never` skips the IAM change prompt. Run `cdk diff` first

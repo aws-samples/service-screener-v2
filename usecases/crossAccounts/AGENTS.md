@@ -72,10 +72,13 @@ The file name and place are fixed (`utils/CrossAccountsValidator.py` reads
 
 - `general` values apply to every account. A key under one account overrides them.
 - `IncludeThisAccount: true` also scans the exec account.
-- Always set `RoleName` in `general`. The code removes `RoleName` from each merged entry, so
-  a run with no `RoleName` anywhere fails. Its fallback name, `ServiceScreenerAutomationRole`,
-  is not the template default either.
-- The sample's `ExternalId` "abc123" is too short for the template. Use 16+ characters.
+- `RoleName` defaults to `ServiceScreenerAssumeRole`, the template default, when neither
+  `general` nor the account sets it (`DEFAULT_ROLENAME` in `utils/CrossAccountsValidator.py`).
+  Set it anyway when you used another `RoleName` in step 1.
+- An empty value (`""`) under an account drops that key for the account, even when
+  `general` sets it. `"ExternalId": ""` sends no external ID; `"RoleName": ""` uses the
+  default role name.
+- The sample's `ExternalId` values are 32-character placeholders. Use the ID from step 1.
 
 ### 3. Scan
 

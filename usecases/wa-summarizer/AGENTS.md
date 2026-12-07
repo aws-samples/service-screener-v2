@@ -37,10 +37,11 @@ cd usecases/wa-summarizer
 
 Without `--report`, the script shows a menu. An agent must always pass `--report`.
 
-Each script then runs `kiro-cli chat --trust-all-tools @<prompt>`. That opens a Kiro chat
-session: it is not fully unattended. It also runs
-`kiro-cli settings chat.defaultModel claude-sonnet-4.5`, which changes your global Kiro
-CLI default model.
+Each script then runs `kiro-cli chat --model claude-sonnet-4.5 --trust-tools=fs_read @<prompt>`.
+That opens a Kiro chat session, so it is not unattended. The model is set for that run
+only; your Kiro CLI settings do not change. Only file reads are trusted: Kiro asks before
+it writes the report and before each shell command (`jq`, `grep`). A person must answer
+those prompts. Some Kiro CLI versions also ask before file reads.
 
 ## Verify
 
@@ -56,7 +57,6 @@ Expect one new file: `wa_summary_report_<YYYYMMDD_HHMMSS>.html` for `wa` and `wa
 
 ```bash
 rm -rf ./output
-kiro-cli settings chat.defaultModel <your previous model>   # if you had one
 ```
 
 The scripts copy their prompt to `~/.kiro/prompts/summarizer-*-prompt-<timestamp>.md` and
@@ -69,8 +69,11 @@ No AWS cost. Kiro CLI usage counts against your Kiro plan.
 
 ## Safety
 
-- `--trust-all-tools` lets the model run any tool, AWS CLI included, without asking. Run the
-  scripts only with read-only AWS credentials, so no tool call can change the account.
+- Scan results go into the prompt, and resource names or tags can hold text that tries to
+  steer the model. That is why only `fs_read` is trusted. Read each write and shell command
+  Kiro asks to run before you allow it. Do not add `--trust-all-tools` or more trusted tools.
+- Run the scripts with read-only AWS credentials, so no allowed command can change the
+  account.
 - The report quotes resource names and findings. Keep it local. Do not host it publicly.
 - Reports can include suggested AWS CLI fixes. Do not run them unless the user asks for
   that exact change.
