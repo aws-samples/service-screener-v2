@@ -76,7 +76,7 @@ Security of the build:
 - The CodeBuild role can push and pull only this repository. The two Lambda functions that start and watch the build can only call `codebuild:StartBuild` and `codebuild:BatchGetBuilds` on this project.
 - Build logs go to a CloudWatch log group kept for 30 days.
 
-The ECR repository is kept when you delete the stack. Delete it in the ECR console if you no longer need it.
+The ECR repository is kept when you delete the stack. See [Deleting the stack](#deleting-the-stack).
 
 ### Upgrade note: scan image
 
@@ -100,6 +100,29 @@ export SCREENER_IMAGE="yingtingaws/screener-scheduler@sha256:8c93f4a62f9829f1b73
 | Reproducible | Asset hash | Commit SHA = tag | Digest, but lags the code |
 
 B needs no local tools beyond what this guide already uses and keeps users on current code. A breaks on machines without Docker or disk space. C leaves users on old code until someone publishes.
+
+## Network
+
+The scan task must reach Amazon ECR (to pull the image), Amazon S3 and the AWS APIs it scans. Choose how with these variables, read by `cdk deploy`:
+
+| Mode | Set | What the stack creates | Task public IP | Extra cost |
+|---|---|---|---|---|
+| Public (default) | nothing | VPC with 2 public subnets, no NAT | Yes | None |
+| NAT | `SSV2_NETWORK=nat` | VPC with 2 public subnets (for the NAT only), 2 private subnets, 1 NAT gateway, a free S3 gateway endpoint | No | About $32/month for the NAT gateway in us-east-1, plus $0.045 per GB it processes (S3 traffic skips it), plus about $3.60/month for its public IPv4 address |
+| Your subnets | `SUBNET_IDS=subnet-a,subnet-b` and `VPC_ID=vpc-...` | No VPC, subnets or NAT; only the task security group in your VPC | No | Whatever your network already costs |
+
+When to use each:
+- Public: the account has no [VPC Block Public Access](https://docs.aws.amazon.com/vpc/latest/userguide/security-vpc-bpa.html) (BPA) and allows public IPs on tasks. The security group has no inbound rules.
+- NAT: the account turns on VPC BPA in ingress-only mode (`block-ingress`), or tasks must not have public IPs. The cost runs all month, not only during scans. In bidirectional mode (`block-bidirectional`) BPA blocks NAT gateway traffic too, so this mode alone does not work there; use your own subnets whose internet route is allowed (for example through a central egress VPC that is excluded from BPA).
+- Your subnets: you already have private subnets with a route to the internet (NAT gateway, Transit Gateway or a central egress VPC). The subnets must be in `VPC_ID`. The stack does not check their routes; if they cannot reach ECR, the job fails as described in [Troubleshooting](#scan-job-fails-with-resourceinitializationerror).
+
+`cdk deploy` stops with an error if `SSV2_NETWORK` is not `public` or `nat`, if you set both `SSV2_NETWORK` and `SUBNET_IDS`, if `SUBNET_IDS` has no valid `subnet-` IDs, or if `SUBNET_IDS` and `VPC_ID` are not set together.
+
+### Upgrade note: network
+
+Existing stacks keep the default public mode, so `cdk deploy` with no new variables keeps the same VPC, subnets and compute environment. Moving a deployed stack to `SSV2_NETWORK=nat` keeps the VPC and its public subnets, and adds private subnets, the NAT gateway and the endpoint. Moving back (deploy without `SSV2_NETWORK`) removes them and stops the NAT charge. Moving to `SUBNET_IDS` deletes the VPC the stack made (with its NAT gateway, if any). Moving back from `SUBNET_IDS` creates a new VPC with new IDs. Changing `SUBNET_IDS` only moves the compute environment.
+
+Each network change replaces the Batch compute environment and its security group, because AWS Batch cannot move a Fargate compute environment to other subnets in place. The job queue moves to the new one. Run the change when no scan is running.
 
 ## Deployment Guide (Recommended to run in Cloudshell)
 ### Prerequisite - Permission 
@@ -156,6 +179,11 @@ export BUCKET_NAME="<insert name>"
 ## Scan image. Default: built from this checkout's commit in CodeBuild (see "Scan image" above).
 ## To run a ready-made image instead, pin it by digest or a fixed version tag (latest is refused).
 # export SCREENER_IMAGE="<image>@sha256:<digest>"
+## Network. Default: public subnets, no NAT. Needed when VPC Block Public Access is on (see "Network" above).
+# export SSV2_NETWORK="nat"
+## Or run in your own private subnets (no VPC or NAT created):
+# export SUBNET_IDS="subnet-aaaa,subnet-bbbb"
+# export VPC_ID="vpc-cccc"
 
 ### Example
 export NAME="scheduler-sample" 
@@ -190,6 +218,9 @@ cron(15 23 * * ? *)
 
 ```
 ## Prepare the architecture
+## Set both: cdk reads AWS_REGION (it can ignore AWS_DEFAULT_REGION when your
+## AWS profile has a region); the aws CLI in deploy.sh reads either.
+export AWS_REGION=<YOUR_REGION>
 export AWS_DEFAULT_REGION=<YOUR_REGION>
 cd usecases/scheduler/src/infra
 pip install -r requirements.txt
@@ -222,13 +253,32 @@ The configuration setup is to be done in DynamoDB, a table called: <TODO>
 - services (stringset, optional): leave it empty to scan all supported services, else you can refers to [list of valid services here](https://github.com/aws-samples/service-screener-v2/tree/main/services)
 - crossAccounts (string, optional): need to upload a valid crossAccounts.json here. You can refers to [this sample](https://github.com/aws-samples/service-screener-v2/blob/main/crossAccounts.sample.json) or [follows this](https://github.com/aws-samples/service-screener-v2/tree/main/usecases/accountsWithinOrganization) to generate the json if the list of accounts are within the same Organization.
 
+## Deleting the stack
+
+First delete every configuration item from the DynamoDB table. Each delete makes the ConfigUpdater Lambda remove that configuration's EventBridge schedule and its `Screener-<name>` SNS topic. Those are not part of the stack, so deleting the stack does not remove them.
+
+Then run `cdk destroy`. These resources are kept on purpose, so you do not lose scan history by accident. Delete them yourself when you no longer need them:
+
+| Resource | Why it is kept | How to delete |
+|---|---|---|
+| Results S3 bucket (logical ID starts with your `BUCKET_NAME`) | Holds every scan's `output.zip` and `workItem.xlsx` | Versioned: delete all object versions, then the bucket |
+| Access-log S3 bucket (`AccessLogBucket`) | Server access logs of the results bucket (expire after 90 days) | Same as above |
+| ECR repository (`ScreenerImageRepo`) | The scan images | `aws ecr delete-repository --force` |
+| DynamoDB table (`screener-scheduler`) | Your configurations | `aws dynamodb delete-table` |
+
+Not created by the stack, so also left behind:
+- `/aws/lambda/...-BucketNotificationsHandl...` and `/aws/lambda/...-CustomVpcRestrictDefault...`: log groups of two helper functions that CDK adds. They keep logs forever unless you set a retention.
+- `/aws/batch/job`: the account's default AWS Batch log group, which Batch creates on the first job if it is missing. Other Batch jobs in the Region may use it; delete it only if nothing else does.
+- Stacks deployed before this version: the old `/aws/lambda/ServiceScreenerAutomation...` log groups of the stack's own functions. Since this version, those functions log to log groups owned by the stack (kept 30 days, deleted with the stack).
+
 ## Troubleshooting
 ### CDK Bootstrap Failed
 1. Go to CloudFormation console and search for "CDKToolKit", if the account previously has failed deployment on this, you have to remove it first and rerun "CDK bootstrap". 
 1. Please make sure the IAM role has the permission to perform `iam:CreateRole` action
 
 ### CDK Deploy Failed
-1. Make sure your CDK bootstrap `region` is same as the one used for CDK deploy. You can either 1/ export AWS_DEFAULT_REGION=<YOUR_REGION>, or 2/ cdk deploy --profile <YOUR_PROFILE>
+1. Make sure your CDK bootstrap `region` is same as the one used for CDK deploy. You can either 1/ export AWS_REGION=<YOUR_REGION> (and AWS_DEFAULT_REGION for the aws CLI), or 2/ cdk deploy --profile <YOUR_PROFILE>
+1. `SSM parameter /cdk-bootstrap/hnb659fds/version not found in aws://<account>/<other region>`: cdk used your profile's region, not the one you exported. `AWS_DEFAULT_REGION` alone is not enough; `export AWS_REGION=<YOUR_REGION>` and run `cdk deploy` again.
 
 
 ### Scan image build failed
@@ -236,6 +286,17 @@ The configuration setup is to be done in DynamoDB, a table called: <TODO>
 1. `SSV2_REF must be a full 40-character commit SHA`: run `cdk deploy` from inside your git checkout, or set `SSV2_REF`.
 1. `git checkout` fails in the build log: the commit is not on GitHub. Push it, or set `SSV2_REPO` to the repository that has it.
 1. `is older than building the scheduler image from source`: `SSV2_REF` points to a commit from before this feature. Use a newer commit, or set `SCREENER_IMAGE`.
+
+### Scan job fails with ResourceInitializationError
+The Batch job fails before the container starts, with a reason like:
+```
+ResourceInitializationError: unable to pull secrets or registry auth: The task cannot pull registry auth from Amazon ECR: There is a connection issue between the task and Amazon ECR. ... dial tcp ...:443: i/o timeout
+```
+The task cannot reach ECR. In the default public mode this almost always means the account has VPC Block Public Access turned on. Check it:
+```
+aws ec2 describe-vpc-block-public-access-options --query VpcBlockPublicAccessOptions.InternetGatewayBlockMode
+```
+`block-ingress` or `block-bidirectional` blocks the task's direct internet route. Do not turn BPA off for this. With `block-ingress`, redeploy with `SSV2_NETWORK=nat`. With `block-bidirectional`, NAT gateway traffic is blocked as well, so redeploy with `SUBNET_IDS` and `VPC_ID` for private subnets whose internet route BPA allows (see [Network](#network)). With your own subnets, check their route to a NAT or Transit Gateway.
 
 ### Invalid Cron
 1. Check logs in cloudwatch in the configUpdater lambda to identify error

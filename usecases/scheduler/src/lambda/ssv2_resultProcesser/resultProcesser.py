@@ -19,13 +19,12 @@ successResp = {
     'body': 'success'
 }
 
-currentResults = {}
-previousResults = {}
-accounts = {}
-
 SHEETS_TO_SKIP = ['Info', 'Appendix']
 
+# No per-run state at module level: a warm Lambda reuses the module, so state kept
+# here would mix one run's accounts and findings into the next run's email.
 def lambda_handler(event, context):
+    accounts = {}
     record = event['detail']
     region = event['region']
     targetBucket = record['bucket']['name']
@@ -63,7 +62,7 @@ def lambda_handler(event, context):
                 if acct in accounts and accounts[acct].get('previousRun') == None and info[1] != currentDate:
                     accounts[acct]['previousRun'] = info[1]
 
-        if checkIfPreviousScanFound() == True:
+        if checkIfPreviousScanFound(accounts) == True:
             break
 
     html = []
@@ -87,22 +86,25 @@ def processXlsx(s3, targetBucket, configId, acct, info):
         latestObjname = "{}/{}/{}/workItem.xlsx".format(configId, info['currentRun'], acct)
         s3.download_file(targetBucket, latestObjname, currentPath)
 
-        loadXlsx(currentPath, isCurrent=True)
+        currentResults = loadXlsx(currentPath)
 
         hasPreviousObj = False
+        previousResults = {}
         if 'previousRun' in info:
             hasPreviousObj = True
             previousPath = os.path.join(tmpdir, 'previous.xlsx')
             previousObjname = "{}/{}/{}/workItem.xlsx".format(configId, info['previousRun'], acct)
             s3.download_file(targetBucket, previousObjname, previousPath)
-            loadXlsx(previousPath, isCurrent=False)
+            previousResults = loadXlsx(previousPath)
 
-        compared = compareXlsx(hasPreviousObj)
+        compared = compareXlsx(currentResults, previousResults, hasPreviousObj)
         return formatCompared(compared, hasPreviousObj)
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
 
-def loadXlsx(filename, isCurrent):
+def loadXlsx(filename):
+    """{sheet: {'obj': [finding rows], 'High': n, 'Total': n}} for one workItem.xlsx."""
+    loaded = {}
     wb = openpyxl.load_workbook(filename)
     for sheetName in wb.sheetnames:
         if sheetName in SHEETS_TO_SKIP:
@@ -125,13 +127,13 @@ def loadXlsx(filename, isCurrent):
             tcnt = tcnt + 1
 
             results.append('::'.join(_row))
-            
-        if isCurrent:
-            currentResults[sheetName] = {'obj': results, 'High': hcnt, 'Total': tcnt}
-        else:
-            previousResults[sheetName] = {'obj': results, 'High': hcnt, 'Total': tcnt}
 
-def compareXlsx(hasPreviousObj):
+        loaded[sheetName] = {'obj': results, 'High': hcnt, 'Total': tcnt}
+    return loaded
+
+NO_RESULTS = {'obj': [], 'High': 0, 'Total': 0}
+
+def compareXlsx(currentResults, previousResults, hasPreviousObj):
     data = []
     for sheets in currentResults:
         newFindings = []
@@ -139,14 +141,16 @@ def compareXlsx(hasPreviousObj):
         diffHigh = 0
         diffTotal = 0
         if hasPreviousObj:
-            diff = list(set(currentResults[sheets]['obj']) - set(previousResults[sheets]['obj']))
+            # A service scanned now but not last time has no previous sheet
+            previous = previousResults.get(sheets, NO_RESULTS)
+            diff = list(set(currentResults[sheets]['obj']) - set(previous['obj']))
             newFindings = diff
             
-            diff = list(set(previousResults[sheets]['obj']) - set(currentResults[sheets]['obj']))
+            diff = list(set(previous['obj']) - set(currentResults[sheets]['obj']))
             resolvedItems = diff
 
-            diffHigh = currentResults[sheets]['High'] - previousResults[sheets]['High']
-            diffTotal = currentResults[sheets]['Total'] - previousResults[sheets]['Total']
+            diffHigh = currentResults[sheets]['High'] - previous['High']
+            diffTotal = currentResults[sheets]['Total'] - previous['Total']
         
         nf = ""
         ri = ""
@@ -232,24 +236,32 @@ def formatComparedHTML(compared, hasPreviousObj):
     tbodyHTML = ''.join(tbodyHTML)
     return template.format(theadHTML, tbodyHTML)
 
-def checkIfPreviousScanFound():
+def checkIfPreviousScanFound(accounts):
     for acct, info in accounts.items():
         if not info.get('previousRun'):
             return False
 
     return True
-    pass
+
+def findTopicArn(sns, topic):
+    """ARN of the topic named exactly `topic`, or None. Reads every page of list_topics."""
+    for page in sns.get_paginator('list_topics').paginate():
+        for tp in page.get('Topics', []):
+            # arn:aws:sns:<region>:<account>:<name>; a substring match would let
+            # config "a" pick up config "ab"'s topic
+            if tp['TopicArn'].rsplit(':', 1)[-1] == topic:
+                return tp['TopicArn']
+    return None
 
 def sendSnsEmail(sns, configId, html):
     topic = snsPrefix + '-' + configId
-    rrr = sns.list_topics()
-    topicArn = [tp['TopicArn'] for tp in sns.list_topics()['Topics'] if topic in tp['TopicArn']]
+    topicArn = findTopicArn(sns, topic)
 
-    if len(topicArn) == 0:
+    if topicArn is None:
         return [False, 'No SNS topic found']
 
     sns.publish(
-        TopicArn=topicArn[0],
+        TopicArn=topicArn,
         Message= SnsEmailBodyPrefix + ''.join(html),
         Subject= SnsEmailSubject
     )

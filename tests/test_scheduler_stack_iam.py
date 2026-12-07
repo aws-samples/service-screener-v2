@@ -210,3 +210,35 @@ def test_synth_results_bucket_has_access_logging(monkeypatch):
     assert buckets[log_id]['DeletionPolicy'] == 'Retain'
     sts = _bucket_policy_statements(tpl, log_id)
     assert any(s['Effect'] == 'Deny' and s.get('Condition', {}).get('Bool', {}).get('aws:SecureTransport') == 'false' for s in sts)
+
+
+# Helper functions CDK adds itself; they have no log group setting (see README "Deleting the stack")
+CDK_HELPER_FUNCTIONS = ('CustomVpcRestrictDefaultSG', 'BucketNotificationsHandler')
+
+
+@pytest.mark.parametrize('env', [{}, {'SCREENER_IMAGE': 'yingtingaws/screener-scheduler@sha256:' + 'a' * 64}])
+def test_synth_functions_log_to_stack_owned_groups(monkeypatch, env):
+    # Otherwise Lambda creates /aws/lambda/<fn> itself: no retention, kept after stack delete
+    tpl = _template(monkeypatch, **env)
+    res = tpl['Resources']
+    fns = {k: r for k, r in res.items() if r['Type'] == 'AWS::Lambda::Function'}
+    ours = {k: r for k, r in fns.items() if not k.startswith(CDK_HELPER_FUNCTIONS)}
+    assert any(k.startswith('ScreenerUpdate') for k in ours) and any(k.startswith('ScreenerResultsProcessor') for k in ours)
+    for k, r in ours.items():
+        ref = r['Properties'].get('LoggingConfig', {}).get('LogGroup', {}).get('Ref')
+        assert ref, k
+        group = res[ref]
+        assert group['Type'] == 'AWS::Logs::LogGroup', k
+        assert group['Properties']['RetentionInDays'] == 30, k
+        assert group['DeletionPolicy'] == 'Delete', k
+
+
+def test_synth_retained_resources_are_listed_in_readme(monkeypatch):
+    # README "Deleting the stack" names every resource the stack keeps on delete
+    tpl = _template(monkeypatch)
+    kept = sorted(r['Type'] for r in tpl['Resources'].values() if r.get('DeletionPolicy') == 'Retain')
+    assert kept == ['AWS::DynamoDB::GlobalTable', 'AWS::ECR::Repository', 'AWS::S3::Bucket', 'AWS::S3::Bucket'], kept
+    readme = open(os.path.join(INFRA, '..', '..', 'README.md')).read()
+    section = readme.split('## Deleting the stack', 1)[1].split('\n## ', 1)[0]
+    for name in ('Results S3 bucket', 'Access-log S3 bucket', 'ECR repository', 'DynamoDB table'):
+        assert name in section, name

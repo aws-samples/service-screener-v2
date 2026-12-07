@@ -202,7 +202,8 @@ def deleteSnsRecipient(ssv2configId):
     # Find the topic with the specified name
     topic_arn = None
     for topic in topics:
-        if topic_name in topic['TopicArn']:
+        # Exact name: a substring match would delete config "ab"'s topic when "a" is removed
+        if topic['TopicArn'].rsplit(':', 1)[-1] == topic_name:
             topic_arn = topic['TopicArn']
             break
     

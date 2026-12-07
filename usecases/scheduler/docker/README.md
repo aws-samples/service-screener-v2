@@ -15,7 +15,9 @@ docker build -f usecases/scheduler/docker/Dockerfile -t screener-scheduler:local
 docker run --rm --entrypoint python -w /home/screener/service-screener-v2 screener-scheduler:local main.py --help
 ```
 
-On an Arm machine (for example Apple silicon), the Dockerfile already sets `--platform=linux/amd64`, which the Batch job needs.
+On an Arm machine (for example Apple silicon), the Dockerfile already builds `linux/amd64` (build argument `SCAN_PLATFORM`), which the Batch job needs.
+
+The image runs `apt-get upgrade` on top of the pinned base, so each build takes the Debian security fixes released since the pin. The base digest still decides the Python version.
 
 To run your own image in the scheduler, push it to a registry and set `SCREENER_IMAGE` before `cdk deploy`. Use the digest form, or a fixed version tag. A `latest` tag, or no tag, is refused at synth time.
 ```
