@@ -1,0 +1,18 @@
+# Used by BuildKit for usecases/scheduler/docker/Dockerfile (context: repository root).
+# Keep local state, secrets and build output out of the image.
+.git
+**/.venv
+**/venv
+**/__pycache__
+**/*.pyc
+**/*.egg-info
+**/node_modules
+**/cdk.out
+cloudscape-ui/dist
+adminlte/aws/*
+!adminlte/aws/res
+output.zip
+crossAccounts.json
+suppressions.json
+.aws
+**/.env

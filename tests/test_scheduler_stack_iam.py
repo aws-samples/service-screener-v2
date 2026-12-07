@@ -23,10 +23,15 @@ sys.path.insert(0, INFRA)
 from service_screener_automation import service_screener_automation_stack as ssa  # noqa: E402
 
 
+SHA = '0123456789abcdef0123456789abcdef01234567'
+
+
 def _template(monkeypatch, **env):
     monkeypatch.setenv('BUCKET_NAME', 'unit-test-bucket')
-    for k in ('SCREENER_IMAGE', 'CROSS_ACCOUNT_ROLE_NAMES'):
+    for k in ('SCREENER_IMAGE', 'CROSS_ACCOUNT_ROLE_NAMES', 'SSV2_REPO'):
         monkeypatch.delenv(k, raising=False)
+    # Fixed source commit, so the template does not depend on this checkout's HEAD
+    monkeypatch.setenv('SSV2_REF', SHA)
     for k, v in env.items():
         monkeypatch.setenv(k, v)
     app = cdk.App()
@@ -71,9 +76,9 @@ def test_screener_image_refuses_mutable(monkeypatch, image):
         ssa.screenerImage()
 
 
-def test_default_image_is_digest(monkeypatch):
+def test_no_override_builds_from_source(monkeypatch):
     monkeypatch.delenv('SCREENER_IMAGE', raising=False)
-    assert '@sha256:' in ssa.screenerImage()
+    assert ssa.screenerImage() is None
 
 
 @pytest.mark.parametrize('names', ['*', 'Role*', 'a b', ' , '])
@@ -114,9 +119,21 @@ def test_role_names_build_arns(monkeypatch):
     ]
 
 
-def test_synth_job_image_pinned(monkeypatch):
+def test_synth_job_image_override(monkeypatch):
+    image = 'yingtingaws/screener-scheduler@sha256:' + 'a' * 64
+    tpl = _template(monkeypatch, SCREENER_IMAGE=image)
+    assert _image(tpl) == image
+    types = {r['Type'] for r in tpl['Resources'].values()}
+    assert 'AWS::ECR::Repository' not in types and 'AWS::CodeBuild::Project' not in types
+
+
+def test_synth_job_image_built_from_source(monkeypatch):
+    # Default: the job runs this stack's ECR image, tagged with the source commit
     tpl = _template(monkeypatch)
-    assert _image(tpl) == ssa.DEFAULT_SCREENER_IMAGE
+    parts = _image(tpl)['Fn::Join'][1]
+    assert parts[-1] == ':' + SHA
+    repo_id = next(k for k, r in tpl['Resources'].items() if r['Type'] == 'AWS::ECR::Repository')
+    assert {'Ref': repo_id} in parts
 
 
 def test_synth_assume_role_scoped(monkeypatch):
@@ -135,13 +152,14 @@ def test_synth_no_service_wildcard_actions(monkeypatch):
 
 
 def test_synth_only_expected_star_resources(monkeypatch):
-    # Only an action with no resource-level permissions is on "*". The CDK-owned
+    # Only actions with no resource-level permissions are on "*". The CDK-owned
     # custom resource behind event_bridge_enabled may also put
     # s3:PutBucketNotification on "*"; newer aws-cdk-lib scopes it to the bucket.
+    # ecr:GetAuthorizationToken: the image build and the Batch image pull.
     tpl = _template(monkeypatch)
     star = {a for _, acts, rs in _statements(tpl) if '*' in rs for a in acts}
     assert 'iam:SetSecurityTokenServicePreferences' in star, star
-    assert star - {'s3:PutBucketNotification'} == {'iam:SetSecurityTokenServicePreferences'}, star
+    assert star - {'s3:PutBucketNotification'} == {'iam:SetSecurityTokenServicePreferences', 'ecr:GetAuthorizationToken'}, star
 
 
 def test_synth_removed_actions(monkeypatch):
