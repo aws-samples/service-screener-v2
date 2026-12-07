@@ -23,6 +23,8 @@ class Bedrock(Service):
         + list_data_sources + list_ingestion_jobs
       - Account-level model invocation logging (bedrock client)
       - Service quotas (service-quotas client, ServiceCode='bedrock')
+      - AI cost budgets (budgets: describe_budgets with Metrics) gated on
+        Bedrock use (cloudwatch: get_metric_data on AWS/Bedrock Invocations)
     """
 
     # Cap to avoid pathological costs on accounts with very large agent fleets.
@@ -40,6 +42,9 @@ class Bedrock(Service):
         self.serviceQuotaClient = ssBoto.client('service-quotas', config=self.bConfig)
         # iam: role policy analysis (regional caller, IAM is global)
         self.iamClient = ssBoto.client('iam', config=self.bConfig)
+        # budgets (global) + cloudwatch: bedrockNoAiBudget
+        self.budgetClient = ssBoto.client('budgets', config=self.bConfig)
+        self.cwClient = ssBoto.client('cloudwatch', config=self.bConfig)
 
         # bedrock-agentcore-control: AgentCore runtimes, gateways, memory, policy, identity, evaluators
         # Constructed best-effort; the region may not support AgentCore yet.
@@ -511,7 +516,9 @@ class Bedrock(Service):
                 resources['agents'],
                 resources['guardrails'],
                 resources['loggingConfig'],
-                self.bedrockClient
+                self.bedrockClient,
+                self.budgetClient,
+                self.cwClient
             )
             obj.run(self.__class__)
             objs['Bedrock::Account'] = obj.getInfo()

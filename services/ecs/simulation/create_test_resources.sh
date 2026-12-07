@@ -55,6 +55,15 @@
 ################################################################################
 
 set -u
+# Scratch files go in one private dir per run (honours TMPDIR), so two runs
+# never share a file. scripts/e2e-emulator.sh passes its run dir in
+# SEED_TMPDIR and removes it; run alone, this script removes its own on exit.
+if [ -n "${SEED_TMPDIR:-}" ]; then
+    SEED_TMP=$SEED_TMPDIR
+else
+    SEED_TMP=$(mktemp -d)
+    trap 'rm -rf "$SEED_TMP"' EXIT
+fi
 
 REGION="${AWS_REGION:-us-east-1}"
 PREFIX="ss-test-ecs"
@@ -139,7 +148,7 @@ echo -e "${GREEN}✓ Default SG: $DEFAULT_SG${NC}"
 
 echo -e "\n${GREEN}=== Step 2: IAM role (wildcard, execution=task) ===${NC}"
 
-cat > /tmp/${PREFIX}-trust.json <<'EOF'
+cat > "$SEED_TMP"/${PREFIX}-trust.json <<'EOF'
 {
   "Version": "2012-10-17",
   "Statement": [{
@@ -150,7 +159,7 @@ cat > /tmp/${PREFIX}-trust.json <<'EOF'
 }
 EOF
 
-cat > /tmp/${PREFIX}-wild.json <<'EOF'
+cat > "$SEED_TMP"/${PREFIX}-wild.json <<'EOF'
 {
   "Version": "2012-10-17",
   "Statement": [{
@@ -163,14 +172,14 @@ EOF
 
 aws iam create-role \
     --role-name "$ROLE_NAME" \
-    --assume-role-policy-document file:///tmp/${PREFIX}-trust.json \
+    --assume-role-policy-document file://"$SEED_TMP"/${PREFIX}-trust.json \
     --description "SS simulation - intentionally wildcard, reused as execution+task role" \
     --region "$REGION" > /dev/null
 
 aws iam put-role-policy \
     --role-name "$ROLE_NAME" \
     --policy-name "${PREFIX}-wildcard" \
-    --policy-document file:///tmp/${PREFIX}-wild.json > /dev/null
+    --policy-document file://"$SEED_TMP"/${PREFIX}-wild.json > /dev/null
 
 ROLE_ARN="arn:aws:iam::${ACCOUNT_ID}:role/${ROLE_NAME}"
 log "IAM_ROLE:${ROLE_NAME}"
@@ -213,7 +222,7 @@ echo -e "${YELLOW}   Fires: #1 (containerInsights off), #4 (no CMK), #5 (no cap 
 
 echo -e "\n${GREEN}=== Step 5: Task definition (insecure container) ===${NC}"
 
-cat > /tmp/${PREFIX}-td.json <<EOF
+cat > "$SEED_TMP"/${PREFIX}-td.json <<EOF
 {
   "family": "${TD_FAMILY}",
   "networkMode": "awsvpc",
@@ -252,7 +261,7 @@ cat > /tmp/${PREFIX}-td.json <<EOF
 EOF
 
 TD_JSON=$(aws ecs register-task-definition \
-    --cli-input-json file:///tmp/${PREFIX}-td.json \
+    --cli-input-json file://"$SEED_TMP"/${PREFIX}-td.json \
     --region "$REGION" \
     --output json 2>&1) || {
         echo -e "${RED}✗ Task-definition register failed${NC}"
@@ -332,4 +341,4 @@ echo "  3. cd services/ecs/simulation && ./cleanup_test_resources.sh"
 echo ""
 echo -e "${CYAN}Manifest saved to: ${OUTPUT_FILE}${NC}"
 
-rm -f /tmp/${PREFIX}-trust.json /tmp/${PREFIX}-wild.json /tmp/${PREFIX}-td.json
+rm -f "$SEED_TMP"/${PREFIX}-trust.json "$SEED_TMP"/${PREFIX}-wild.json "$SEED_TMP"/${PREFIX}-td.json

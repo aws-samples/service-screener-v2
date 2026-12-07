@@ -44,6 +44,15 @@
 ################################################################################
 
 set -u
+# Scratch files go in one private dir per run (honours TMPDIR), so two runs
+# never share a file. scripts/e2e-emulator.sh passes its run dir in
+# SEED_TMPDIR and removes it; run alone, this script removes its own on exit.
+if [ -n "${SEED_TMPDIR:-}" ]; then
+    SEED_TMP=$SEED_TMPDIR
+else
+    SEED_TMP=$(mktemp -d)
+    trap 'rm -rf "$SEED_TMP"' EXIT
+fi
 
 REGION="${AWS_REGION:-ap-southeast-1}"
 PREFIX="ss-test-ecr"
@@ -103,7 +112,7 @@ echo -e "${GREEN}✓ Standard repo: ${STANDARD_REPO}${NC}"
 
 echo -e "\n${GREEN}=== Step 2: Set wildcard-Principal repo policy ===${NC}"
 
-cat > /tmp/${PREFIX}-repo-policy.json <<EOF
+cat > "$SEED_TMP"/${PREFIX}-repo-policy.json <<EOF
 {
   "Version": "2012-10-17",
   "Statement": [
@@ -123,7 +132,7 @@ EOF
 
 aws ecr set-repository-policy \
     --repository-name "$STANDARD_REPO" \
-    --policy-text file:///tmp/${PREFIX}-repo-policy.json \
+    --policy-text file://"$SEED_TMP"/${PREFIX}-repo-policy.json \
     --region "$REGION" > /dev/null \
     && echo -e "${GREEN}✓ Public-Principal repo policy attached${NC}" \
     || echo -e "${YELLOW}⚠ Policy attach failed (permissions?)${NC}"
@@ -160,10 +169,13 @@ EOF
         docker login --username AWS --password-stdin "$REGISTRY" > /dev/null 2>&1 \
         || echo -e "${YELLOW}⚠ ECR login failed${NC}"
 
-    if docker build --quiet -t "${IMAGE_URI}:v1" "$BUILD_DIR" > /tmp/${PREFIX}-build.log 2>&1; then
-        docker push "${IMAGE_URI}:v1" > /tmp/${PREFIX}-push.log 2>&1 \
-            && echo -e "${GREEN}✓ Pushed ${IMAGE_URI}:v1 (CVE bait)${NC}" \
-            || echo -e "${YELLOW}⚠ Push failed — see /tmp/${PREFIX}-push.log${NC}"
+    if docker build --quiet -t "${IMAGE_URI}:v1" "$BUILD_DIR" > "$SEED_TMP"/${PREFIX}-build.log 2>&1; then
+        if docker push "${IMAGE_URI}:v1" > "$SEED_TMP"/${PREFIX}-push.log 2>&1; then
+            echo -e "${GREEN}✓ Pushed ${IMAGE_URI}:v1 (CVE bait)${NC}"
+        else
+            echo -e "${YELLOW}⚠ Push failed:${NC}"
+            tail -5 "$SEED_TMP/${PREFIX}-push.log"
+        fi
 
         # Second tag on the SAME digest, then delete the second tag →
         # produces an untagged image layer (the digest stays but with no tag).
@@ -177,7 +189,8 @@ EOF
             --region "$REGION" > /dev/null 2>&1 \
             && echo -e "${GREEN}✓ Untagged image sibling produced${NC}"
     else
-        echo -e "${YELLOW}⚠ Docker build failed — see /tmp/${PREFIX}-build.log${NC}"
+        echo -e "${YELLOW}⚠ Docker build failed:${NC}"
+        tail -5 "$SEED_TMP/${PREFIX}-build.log"
     fi
 
     rm -rf "$BUILD_DIR"
@@ -206,7 +219,7 @@ echo -e "${GREEN}✓ Hardened repo: ${HARDENED_REPO}${NC}"
 
 # Lifecycle policy WITH only a tag-count rule (no untagged, no age-based) —
 # this trips #19 ecrLifecyclePolicyEffectiveness while passing #3.
-cat > /tmp/${PREFIX}-lifecycle.json <<EOF
+cat > "$SEED_TMP"/${PREFIX}-lifecycle.json <<EOF
 {
   "rules": [
     {
@@ -226,7 +239,7 @@ EOF
 
 aws ecr put-lifecycle-policy \
     --repository-name "$HARDENED_REPO" \
-    --lifecycle-policy-text file:///tmp/${PREFIX}-lifecycle.json \
+    --lifecycle-policy-text file://"$SEED_TMP"/${PREFIX}-lifecycle.json \
     --region "$REGION" > /dev/null \
     && echo -e "${GREEN}✓ Lifecycle policy attached to hardened repo (intentionally missing untagged + age rules)${NC}"
 

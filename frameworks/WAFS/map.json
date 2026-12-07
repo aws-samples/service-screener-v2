@@ -278,7 +278,8 @@
                 "appsync.appsyncFieldLevelLogging",
                 "appsync.appsyncCloudWatchLogsNotEnabled",
                 "athena.athenaPublishMetricsDisabled",
-                "emr.emrLoggingDisabled"
+                "emr.emrLoggingDisabled",
+                "eks.eksVpcFlowLogsDisabled"
             ],
             "BP02": [
                 "cloudwatch.missingCloudWatchDashboards",
@@ -341,7 +342,8 @@
                 "appsync.appsyncIntrospectionEnabled",
                 "emr.emrPubliclyAccessible",
                 "emr.emrBlockPublicAccessDisabled",
-                "codebuild.cbNoVpcConfig"
+                "codebuild.cbNoVpcConfig",
+                "eks.eksWorkersInPublicSubnets"
             ],
             "BP02": [
                 "ec2.SGSensitivePortOpenToAll",

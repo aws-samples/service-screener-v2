@@ -178,7 +178,13 @@
             "A1.2 - Maintains redundancy, data backup, and disaster recovery": [
                 "rds.MultiAZ",
                 "ec2.EBSUpToDateSnapshot",
-                "backup.backupPlanNotAssigned"
+                "backup.backupPlanNotAssigned",
+                "ec2.EBSMultiAZCandidate",
+                "efs.IsSingleAZ",
+                "opensearch.AvailabilityZones",
+                "rds.Subnets3Az",
+                "rds.MSSQL__EngineHasMultiAZSupport",
+                "rds.Aurora__ClusterSize"
             ],
             "A1.3 - Maintains recovery plan": [
                 "backup.backupPlanNotAssigned"

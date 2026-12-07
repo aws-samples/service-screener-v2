@@ -344,5 +344,40 @@
 		"remediation": "aws eks update-nodegroup-version --cluster-name {ResourceName} --nodegroup-name <nodegroup-name>",
 		"remediation_risk": "medium",
 		"remediation_doc": "https://docs.aws.amazon.com/eks/latest/userguide/update-managed-node-group.html"
+	},
+	"eksVpcFlowLogsDisabled": {
+		"category": "S",
+		"^description": "EKS cluster VPC without flow logs: {$COUNT} of your clusters run in a VPC that has no VPC flow log recording rejected traffic (TrafficType ALL or REJECT). Without flow logs you cannot investigate node and pod network traffic, such as connections to unexpected destinations after a compromise. Enable a VPC flow log on the cluster VPC.",
+		"shortDesc": "Enable VPC flow logs on the cluster VPC",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 0,
+		"ref": [
+			"[Logging IP traffic using VPC Flow Logs]<https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs.html>",
+			"[EKS Best Practices - Auditing and logging]<https://docs.aws.amazon.com/eks/latest/best-practices/auditing-and-logging.html>"
+		],
+		"remediation": "aws ec2 create-flow-logs --resource-type VPC --resource-ids <cluster-vpc-id> --traffic-type ALL --log-destination-type s3 --log-destination arn:aws:s3:::<bucket-name>",
+		"remediation_risk": "low",
+		"remediation_doc": "https://docs.aws.amazon.com/vpc/latest/userguide/working-with-flow-logs.html"
+	},
+	"eksWorkersInPublicSubnets": {
+		"category": "S",
+		"^description": "EKS worker nodes in public subnets: {$COUNT} of your clusters have managed node groups in public subnets (the route table sends 0.0.0.0/0 or ::/0 to an internet gateway, or MapPublicIpOnLaunch is true). Public cluster subnets alone are shown for review only, because internet-facing load balancers may need them. Worker nodes there can get public IP addresses and are one security group change away from internet exposure. Run node groups in private subnets and reach the internet through NAT gateways or VPC endpoints; keep only internet-facing load balancers in public subnets.",
+		"shortDesc": "Run worker nodes in private subnets",
+		"criticality": "M",
+		"downtime": 1,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 1,
+		"ref": [
+			"[EKS Best Practices - VPC and subnet considerations]<https://docs.aws.amazon.com/eks/latest/best-practices/subnets.html>",
+			"[Amazon EKS networking requirements for VPC and subnets]<https://docs.aws.amazon.com/eks/latest/userguide/network-reqs.html>",
+			"[EKS Best Practices - Network security]<https://docs.aws.amazon.com/eks/latest/best-practices/network-security.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/eks/latest/userguide/create-managed-node-group.html"
 	}
 }

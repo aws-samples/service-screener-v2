@@ -26,7 +26,7 @@ When running Service Screener across the targeted accounts, follow these steps t
         1. For **StackSet name**, enter a name that you can identify with and a description in the next box
         2. For the **Parameters**,
             1. ***ExecAccountNo*** - This indicates the AWS 12-digit account number for the account you are running the Service Screener from
-            2. ***ExternalID*** - This indicates the unique identifier that third parties use to access a customer’s account. This is used to grant access from one AWS role to another.
+            2. ***ExternalID*** - This indicates the unique identifier that third parties use to access a customer’s account. This is used to grant access from one AWS role to another. Use at least 16 letters or digits, for example the output of `openssl rand -hex 16`.
             3. ***RoleName*** - This indicates the name of role created by the CloudFormation template. You can keep this as default (*ServiceScreenerAssumeRole*)
     5. In the **Set deployment options** page, select **us-east-1** for region to be deployed to
     6. Review all the information, and check the acknowledgement box. Press **Submit**

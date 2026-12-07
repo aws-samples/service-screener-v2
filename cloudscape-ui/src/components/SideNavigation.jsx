@@ -1,6 +1,6 @@
 import React from 'react';
 import SideNavigation from '@cloudscape-design/components/side-navigation';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router';
 import { formatServiceName } from '../utils/formatters';
 
 /**

@@ -2,10 +2,22 @@ import uuid
 import random
 import os
 import json
+import re
+from html import escape
+from urllib.parse import quote
 
 from utils.Config import Config
 from utils.Tools import _warn
 import constants as _C
+
+# Finding messages are built with a few intentional tags; the rest is AWS data.
+_ALLOWED_VALUE_TAGS = re.compile(r'&lt;(/?)(br|b)\s*/?&gt;', re.IGNORECASE)
+
+
+def escapeFindingValue(value):
+    """HTML-escape a finding message, keeping only bare <br> and <b>/</b>."""
+    return _ALLOWED_VALUE_TAGS.sub(r'<\1\2>', escape(str(value)))
+
 
 class PageBuilder:
     serviceIcon = {
@@ -273,9 +285,10 @@ $(document).ready(function() {
         resHtml = []
         for region, resource in resources.items():
             items = []
-            resHtml.append(f"<dd class='detail-regions'>{region}: ")
+            resHtml.append(f"<dd class='detail-regions'>{escape(str(region))}: ")
             for identifier in resource:
-                items.append(f"<a href='#{self.service}-{identifier}'>{identifier}</a>")
+                href = escape(quote(f"{self.service}-{identifier}", safe=':/@'))
+                items.append(f"<a href='#{href}'>{escape(str(identifier))}</a>")
             resHtml.append(" | ".join(items))
             resHtml.append("</dd>")
 
@@ -449,7 +462,7 @@ $(document).ready(function() {
 
             output.append("<tr>")
             output.append("<td>{}{}</td>".format(checkPrefix, check))
-            output.append("<td>{}</td>".format(attr['value']))
+            output.append("<td>{}</td>".format(escapeFindingValue(attr['value'])))
             output.append("<td>{}</td>".format(attr['shortDesc']))
             output.append("</tr>")
 
@@ -1037,7 +1050,7 @@ $('#genai-savequery').click(function(){
         previousCategory = ""
         for region, lists in details.items():
             items = []
-            output.append("<h6 class='mt-4 mb-2'>{}</h6>".format(region))
+            output.append("<h6 class='mt-4 mb-2'>{}</h6>".format(escape(f"{region}")))
             for identifierx, attrs in lists.items():
                 tab = []
                 identifier = identifierx
@@ -1058,7 +1071,7 @@ $('#genai-savequery').click(function(){
                 if previousCategory != category and category != '' and count % 2 == 0:
                     items.append([])
 
-                item = self.generateCard(pid=self.getHtmlId(identifierx), html=tab, cardClass='warning', title=self.generateTitleWithCategory(count, identifier, category), titleBadge='', collapse=False, noPadding=True)
+                item = self.generateCard(pid=escape(self.getHtmlId(identifierx)), html=tab, cardClass='warning', title=self.generateTitleWithCategory(count, escape(identifier), escape(category)), titleBadge='', collapse=False, noPadding=True)
                 items.append([item, ''])
 
                 previousCategory = category
@@ -1069,7 +1082,7 @@ $('#genai-savequery').click(function(){
         str = """
 $('span.detailCategory').each(function(){
   var t = $(this);
-  t.parent().parent().append("<span class='badge badge-info' style='float:right; line-height:15px'>"+t.data('span-category')+"</span>");
+  t.parent().parent().append($("<span class='badge badge-info' style='float:right; line-height:15px'></span>").text(t.data('span-category')));
 })
 """
         self.addJS(str)

@@ -193,7 +193,21 @@
                 "dynamodb.resourcesWithoutTags",
                 "ec2.EC2HasTag",
                 "eks.eksClusterNoTags",
-                "rds.DBInstanceWithoutTags"
+                "rds.DBInstanceWithoutTags",
+                "appsync.appsyncNoTags",
+                "athena.athenaNoTags",
+                "cloudwatch.cloudwatchResourcesWithoutTags",
+                "codebuild.cbNoTags",
+                "cognito.cognitoResourcesWithoutTags",
+                "ecr.ecrPublicRepoTagging",
+                "emr.emrNoTags",
+                "eventbridge.ebBusNoTags",
+                "firehose.firehoseNoTags",
+                "kinesis.kinesisNoTags",
+                "sns.snsResourcesWithoutTags",
+                "sqs.TaggingStrategy",
+                "stepfunctions.sfnResourcesWithoutTags",
+                "wafv2.wafv2ResourcesWithoutTags"
             ],
             "FND04-BP02 Establish an organization view of cloud inventory and dependencies": [
                 "config.configAggregatorMissing",
@@ -209,7 +223,11 @@
             "FND04-BP05 Establish service quota management": [
                 "cloudwatch.missingServiceQuotaAlarms",
                 "ec2.EC2ServiceQuotas",
-                "lambda.lambdaQuotasNotMonitored"
+                "lambda.lambdaQuotasNotMonitored",
+                "dynamodb.serviceLimitMaxGSIPerTable",
+                "dynamodb.serviceLimitMaxTablePerRegion",
+                "wafv2.wafv2HighCapacityUsage",
+                "kinesis.kinesisShardUtilizationHigh"
             ],
             "FND04-BP06 Establish centralized backup standards and mechanisms": [
                 "backup.backupCriticalResourcesUnprotected",
@@ -808,7 +826,8 @@
                 "wafv2.wafv2LoggingFilterAllDrop",
                 "wafv2.wafv2LoggingFilterDropsBlocked",
                 "wafv2.wafv2LoggingMissingRedactedFields",
-                "wafv2.wafv2LoggingNotConfigured"
+                "wafv2.wafv2LoggingNotConfigured",
+                "eks.eksVpcFlowLogsDisabled"
             ],
             "SEC04-BP02 Prepare metrics, alarms, and dashboards": [
                 "apigateway.CloudWatchAlarms",
@@ -876,7 +895,8 @@
                 "sagemaker.ModelVpcSettings",
                 "sagemaker.NotebookVpcSettings",
                 "sagemaker.TrainingVpcSettings",
-                "cloudfront.$length"
+                "cloudfront.$length",
+                "eks.eksWorkersInPublicSubnets"
             ],
             "SEC05-BP02 Control traffic flow within your network layers": [
                 "apigateway.ResourcePolicy",
@@ -1484,7 +1504,8 @@
                 "rds.Backup",
                 "rds.BackupTooLow",
                 "redshift.AutomaticSnapshots",
-                "s3.BucketVersioning"
+                "s3.BucketVersioning",
+                "sns.snsFifoNoArchivePolicy"
             ],
             "REL09-BP02 Secure and encrypt backups": [
                 "backup.backupRecoveryPointNoCMK",

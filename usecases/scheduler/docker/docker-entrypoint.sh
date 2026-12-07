@@ -1,7 +1,7 @@
 #!/bin/sh
 
-# Source .bashrc to ensure environment variables are available
-. ~/.bashrc
+# Source .bashrc if the image has one (the non-root image does not; Batch passes env vars)
+if [ -f ~/.bashrc ]; then . ~/.bashrc; fi
 
 # Change to the service-screener-v2 directory
 cd service-screener-v2

@@ -1,5 +1,6 @@
 import json
 import os
+from html import escape
 from utils.CustomPage.CustomPageBuilder import CustomPageBuilder
 from utils.Config import Config
 import openpyxl
@@ -82,7 +83,7 @@ class FindingsPageBuilder(CustomPageBuilder):
             return ''
 
         for title in columnTitles:
-            tableHTMLList.append("<th>" + title + "</th>")
+            tableHTMLList.append("<th>" + escape(str(title)) + "</th>")
         tableHTMLList.append("</tr></thead>")
         
         tableHTMLList.append("<tbody>")
@@ -102,9 +103,9 @@ class FindingsPageBuilder(CustomPageBuilder):
                         elif not filter_suppressed and is_suppressed:
                             continue  # Skip suppressed when showing non-suppressed only
                     
-                    tableHTMLList.append("<tr><td>" + sheetName + "</td>")
+                    tableHTMLList.append("<tr><td>" + escape(str(sheetName)) + "</td>")
                     for j in range (1, ws.max_column + 1):
-                        tableHTMLList.append("<td>" + ws.cell(row=i, column=j).value + "</td>")
+                        tableHTMLList.append("<td>" + escape(str(ws.cell(row=i, column=j).value)) + "</td>")
                     tableHTMLList.append("</tr>")
         
         tableHTMLList.append("</tbody></table>")

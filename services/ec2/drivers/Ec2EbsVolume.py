@@ -50,9 +50,14 @@ class Ec2EbsVolume(Evaluator):
     def _checkEBSIops(self):
         volume_id = self.ebsVolumeData['VolumeId']
         volume_type = self.ebsVolumeData['VolumeType']
-        if volume_type not in ('io1', 'io2', 'gp3'): # gp2 is under new gen check hence ignore
+        # gp2 is under new gen check hence ignore. gp3a / io2a are the Adaptive
+        # Volume types (re:Invent 2026): io2a is checked like io2; gp3a has no
+        # 3000 IOPS baseline, so any provisioned IOPS can be right-sized.
+        if volume_type not in ('io1', 'io2', 'io2a', 'gp3', 'gp3a'):
             return
-        provisioned_iops = self.ebsVolumeData['Iops']
+        provisioned_iops = self.ebsVolumeData.get('Iops')
+        if not provisioned_iops:
+            return
         # print(f"Checking IOPS for volume: {volume_id} (Type: {volume_type}) with provisioned IOPS ({iops})")
 
         metrics = ['VolumeReadOps', 'VolumeWriteOps']
@@ -92,6 +97,11 @@ class Ec2EbsVolume(Evaluator):
             if provisioned_iops > 3000: # baseline, can't further right size
                 if max_iops < provisioned_iops * 0.5:
                     self.results['EBSRightSizing'] = [-1, '']
+            return
+
+        if volume_type == 'gp3a':
+            if max_iops < provisioned_iops * 0.5:
+                self.results['EBSRightSizing'] = [-1, '']
             return
         
         return
@@ -252,6 +262,88 @@ class Ec2EbsVolume(Evaluator):
         
         #if read nor write exit due to decent utilization, then flag this
         self.results['EBSLowUtilization'] = [-1, '']
+        return
+
+    # Adaptive Volumes (re:Invent 2026). AWS guidance: use io2a in place of io2;
+    # use gp3a for a general purpose volume with more than 250 GB unused. The
+    # used space is not visible without the OS, so only large gp3 volumes are
+    # named, as a "consider".
+    GP3A_MIN_SIZE_GIB = 500
+
+    def _modelHasVolumeField(self, field):
+        """True when this botocore's ec2 model has Volume.<field>. Older models
+        (botocore < 1.44.16) drop the field from describe_volumes silently, so
+        a missing value would otherwise read as 'not configured'."""
+        try:
+            return field in self.ec2Client.meta.service_model.shape_for('Volume').members
+        except Exception:
+            return False
+
+    def _attachedInstance(self):
+        """The one instance this volume is attached to (dict from
+        instancesById), or None when unattached, multi-attached or unknown."""
+        attachments = self.ebsVolumeData.get('Attachments') or []
+        if len(attachments) != 1:
+            return None, None
+        return self.instancesById.get(attachments[0].get('InstanceId')), attachments[0]
+
+    def _checkEBSAdaptiveVolume(self):
+        volumeType = self.ebsVolumeData.get('VolumeType')
+        size = self.ebsVolumeData.get('Size') or 0
+        # Multi-AZ volumes are offered for gp3 and io2 only, and io2a
+        # Multi-Attach is not documented: moving these could drop a feature.
+        if self.ebsVolumeData.get('MultiAvailabilityZoneConfiguration') or self.ebsVolumeData.get('MultiAttachEnabled'):
+            return
+        if volumeType in ('gp3a', 'io2a'):
+            self.results['EBSAdaptiveVolume'] = [1, volumeType]
+        elif volumeType == 'io2':
+            self.results['EBSAdaptiveVolume'] = [-1, 'io2 -> io2a: same durability and performance, lower storage cost']
+        elif volumeType == 'gp3' and size >= self.GP3A_MIN_SIZE_GIB:
+            self.results['EBSAdaptiveVolume'] = [-1, f'gp3 {size} GiB -> consider gp3a if more than 250 GB is unused']
+        return
+
+    def _checkEBSTrimDisabled(self):
+        """TRIM off on a volume that has snapshots: deleted blocks are still
+        copied into every new snapshot. Changing TrimOnAttach takes effect on
+        the next attach, and TRIM needs a Nitro instance."""
+        if not self._modelHasVolumeField('TrimOnAttach'):
+            return
+        trim = self.ebsVolumeData.get('TrimOnAttach')
+        if trim is None:
+            return
+        if trim == 'enabled':
+            self.results['EBSTrimDisabled'] = [1, 'enabled']
+            return
+        # TRIM works only on Nitro instances; a Xen instance (t2, m4...) cannot use it.
+        for attachment in self.ebsVolumeData.get('Attachments') or []:
+            instance = self.instancesById.get(attachment.get('InstanceId')) or {}
+            if instance.get('Hypervisor') == 'xen':
+                return
+        snapshots = volumeSnapshots(self, self.ec2Client, self.ebsVolumeData['VolumeId']).get('Snapshots') or []
+        if snapshots:
+            self.results['EBSTrimDisabled'] = [-1, f'TrimOnAttach {trim}, {len(snapshots)} snapshot(s)']
+        return
+
+    def _checkEBSMultiAZCandidate(self):
+        """Info: a gp3/io2 data volume on one stand-alone instance has no copy
+        in another AZ. A multi-AZ volume gives RPO 0 in the Region, at extra
+        cost and with a standby AZ to choose."""
+        if self.ebsVolumeData.get('VolumeType') not in ('gp3', 'io2'):
+            return
+        if not self._modelHasVolumeField('MultiAvailabilityZoneConfiguration'):
+            return
+        if self.ebsVolumeData.get('MultiAvailabilityZoneConfiguration'):
+            self.results['EBSMultiAZCandidate'] = [1, 'multi-AZ']
+            return
+        instance, attachment = self._attachedInstance()
+        if not instance:
+            return
+        if attachment.get('Device') and attachment.get('Device') == instance.get('RootDeviceName'):
+            return
+        tagKeys = {t.get('Key') for t in instance.get('Tags') or []}
+        if 'aws:autoscaling:groupName' in tagKeys:
+            return
+        self.results['EBSMultiAZCandidate'] = [-1, f"data volume on {instance.get('InstanceId')}, single AZ"]
         return
 
     def _checkEBSVolumeDataClassification(self):

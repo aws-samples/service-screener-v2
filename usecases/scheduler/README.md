@@ -10,11 +10,30 @@ From left to right
 3. EventBridge - Scheduler: This is the main component for performing the scheduled event. Based on the Scheduler setting, EventBridge triggers AWS Batch to run Screener
 4. AWS Batch: It consists of job definition, job queue and jobs that will create use ECS Fargate to run Screener, and will be shut down after each complete run. For container compute allocation, it will first utilise Spot instances. If not available, then it will fall back on On Demand instances.
 5. ECS Fargate: This will be created by AWS Batch to run Screener commands and upload the results to S3.
-6. S3 bucket: Stores the output.zip summary and excel findings for each account
+6. S3 bucket: Stores the output.zip summary and excel findings for each account. Its server access logs go to a second, private bucket (AccessLogBucket) and expire after 90 days; this adds only S3 storage cost for a few small log files per run.
 7. EventBridge - Email: Based on S3 event of uploaded *.zip, it will trigger Lambda to process the findings.
 8. Lambda - resultProcessor: Identifies high findings and compare with the previous run to identify changes, new findings or what has been resolved.
 9. SNS: Sends the summary of findings to the email recipients. 
-![architecture diagram](./screener-architecture.png)
+10. CodeBuild and ECR (deploy time only): `cdk deploy` runs CodeBuild, which builds the scan image from this repository's source at the deployed commit and pushes it to a private ECR repository. AWS Batch pulls the image from there. See [Scan image](#scan-image).
+
+```mermaid
+flowchart LR
+    subgraph deploy["At cdk deploy"]
+        GH["GitHub source<br/>(deployed commit)"] --> CB["CodeBuild<br/>(image build)"] --> ECR["ECR<br/>(private repo)"]
+    end
+
+    DDB[("DynamoDB<br/>configs")] -. "Update (Stream)" .-> CU["Lambda<br/>ConfigUpdater"]
+    CU -. Update .-> EBS["EventBridge<br/>Scheduler"]
+    CU -. Update .-> SNS["SNS<br/>email"]
+    EBS --> BATCH["AWS Batch"]
+    ECR -- "scan image" --> BATCH
+    BATCH --> FG["ECS Fargate<br/>runs Screener"]
+    FG --> S3[("S3 bucket<br/>results")]
+    S3 -. "access logs" .-> LOG[("S3 bucket<br/>access logs, 90 days")]
+    S3 --> EBE["EventBridge<br/>Email"]
+    EBE --> RP["Lambda<br/>resultProcessor"]
+    RP --> SNS
+```
 
 ### Costs 
 The actual cost incurred will depend on the frequency of execution, the number of configurations, amount of resources and number of accounts you are scanning. You may refer to [cost calculator here](https://calculator.aws/#/estimate?id=bae7c90fbe563768fd4c5d2726f3a8476ed190a0) for exact calculations. Following are some estimates based on different scenarios:
@@ -22,6 +41,65 @@ The actual cost incurred will depend on the frequency of execution, the number o
 - Configs: 5, Schedule: Weekly. $0.42/Month or $5/Year. 
 - Configs: 1, Schedule: Weekly. $0.1/Month or $1.2/Year
 - Configs: 1, Schedule: Monthly. $0.025/Month or $0.3/Year
+
+Building the scan image (see [Scan image](#scan-image)) adds about $0.03 per build, and a build only runs when you deploy a new commit. CodeBuild's free tier covers 100 build minutes a month. The image in Amazon ECR adds about $0.02 to $0.10 a month of storage.
+
+## Scan image
+
+`cdk deploy` builds the scan image from this repository's source, so every deploy runs the code you cloned. You do not need Docker.
+
+How it works:
+1. The stack creates a private Amazon ECR repository and an AWS CodeBuild project.
+2. During `cdk deploy`, CodeBuild clones the public GitHub repository at your commit, builds `docker/Dockerfile`, and pushes the image to ECR. The deploy waits for the build (about 5 minutes the first time).
+3. The image tag is the commit SHA, and tags cannot be overwritten. The Batch job runs exactly that tag.
+4. A redeploy at the same commit skips the build. A failed build fails the deploy, and CloudFormation keeps the previous image.
+
+To update the scanner later, pull and redeploy:
+```
+cd service-screener-v2 && git pull
+cd usecases/scheduler/src/infra && cdk deploy
+```
+
+Optional settings, read by `cdk deploy`:
+
+| Variable | Default | Use |
+|---|---|---|
+| `SSV2_REF` | `git rev-parse HEAD` of your checkout | Full 40-character commit SHA to build |
+| `SSV2_REPO` | your checkout's GitHub `origin`, else `https://github.com/aws-samples/service-screener-v2.git` | Public `https://github.com/<owner>/<repo>` to clone, for example your fork |
+| `SCREENER_IMAGE` | not set | A ready-made image (digest or fixed tag). Skips the ECR repository and the build |
+
+CodeBuild clones from public GitHub, so the commit must be pushed there. Local changes you have not pushed are not in the image. No GitHub token or connection is needed.
+
+Security of the build:
+- The base image is pinned by digest, and the image runs as a non-root user (uid 10001).
+- The ECR repository has immutable tags, scan on push (basic scanning), AES-256 encryption, and keeps the 10 newest images.
+- The CodeBuild role can push and pull only this repository. The two Lambda functions that start and watch the build can only call `codebuild:StartBuild` and `codebuild:BatchGetBuilds` on this project.
+- Build logs go to a CloudWatch log group kept for 30 days.
+
+The ECR repository is kept when you delete the stack. Delete it in the ECR console if you no longer need it.
+
+### Upgrade note: scan image
+
+Older versions ran the published image `yingtingaws/screener-scheduler`, pinned to a 2024-10-14 push that holds code from 2024-09-19. After you pull this version and run `cdk deploy`, the stack builds the image from your checkout, and the next scan runs current code. This adds an ECR repository, a CodeBuild project, two small Lambda functions and a Step Functions state machine (used by CDK to wait for the build) to the stack.
+
+To keep running the old image, set it before `cdk deploy`:
+```
+export SCREENER_IMAGE="yingtingaws/screener-scheduler@sha256:8c93f4a62f9829f1b739522c4156e561ce28fc035c6bf5dab63f58087435b6f6"
+```
+
+### Why CodeBuild
+
+| | A: CDK Docker asset | B: CodeBuild in the stack (chosen) | C: Published image + CI |
+|---|---|---|---|
+| Extra user setup | Docker running, enough disk | None | None |
+| CloudShell | Docker works in some Regions, with little disk space; not in VPC environments | Works | Works |
+| Arm laptops (Apple silicon) | Must cross-build for x86_64 | Builds on x86_64 | Not affected |
+| Runs current code | Yes, the local checkout | Yes, the pushed commit | Only after a maintainer publishes |
+| Cost | Free build; ECR storage | About $0.03 per new commit; ECR storage | Registry costs for the maintainer |
+| Security | CDK bootstrap ECR repo (mutable tags) | Own repo: immutable tags, scan on push, scoped roles | Needs registry credentials in CI |
+| Reproducible | Asset hash | Commit SHA = tag | Digest, but lags the code |
+
+B needs no local tools beyond what this guide already uses and keeps users on current code. A breaks on machines without Docker or disk space. C leaves users on old code until someone publishes.
 
 ## Deployment Guide (Recommended to run in Cloudshell)
 ### Prerequisite - Permission 
@@ -34,16 +112,19 @@ The actual cost incurred will depend on the frequency of execution, the number o
 1. eventbridge:Create*
 1. scheduler:Create*
 1. lambda:Create*
+1. ecr:CreateRepository, codebuild:CreateProject, states:CreateStateMachine (for the scan image build)
 
 
 ### Prereqsuite - running in your own environment 
 Note: All the following is already preinstalled for you in  your Cloudshell environment
 1. Python3.12 & pip3
 1. awscli & awscdk
-1. Docker
+1. git
+
+Docker is not needed. The scan image is built in AWS CodeBuild (see [Scan image](#scan-image)).
 
 ### Cloudshell
-The deployment requires 1/ CDK, 2/ git, 3/ docker and 4/ aws-cli. Using AWS Cloudshell is the cleanest and easiest way to deploy.
+The deployment requires 1/ CDK, 2/ git and 3/ aws-cli. Using AWS Cloudshell is the cleanest and easiest way to deploy.
 1. Login to AWS Console
 1. Access Cloudshell
 1. Run the following commands
@@ -67,6 +148,15 @@ export FREQUENCY="<insert cron expression>"
 export CROSSACCOUNTS="<ProperCrossAccountsJSON or empty>"
 export BUCKET_NAME="<insert name>" 
 
+## Optional, read by cdk deploy
+## Role names the scan job may assume in other accounts. Must match the RoleName values in CROSSACCOUNTS.
+## Comma separated. Default: ServiceScreenerAutomationRole,ServiceScreenerAssumeRole,OrganizationAccountAccessRole
+## Setting it replaces the default list.
+# export CROSS_ACCOUNT_ROLE_NAMES="<insert role names>"
+## Scan image. Default: built from this checkout's commit in CodeBuild (see "Scan image" above).
+## To run a ready-made image instead, pin it by digest or a fixed version tag (latest is refused).
+# export SCREENER_IMAGE="<image>@sha256:<digest>"
+
 ### Example
 export NAME="scheduler-sample" 
 export EMAIL_LIST="scheduler@amazon.com"
@@ -75,7 +165,16 @@ export REGIONS="ap-southeast-1, us-east-1"
 export FREQUENCY="cron(1 9 * * ? *)" 
 export CROSSACCOUNTS='{"general": {"IncludeThisAccount": true,"RoleName": "OrganizationAccountAccessRole","ExternalId": ""},"accountLists": {"123456789": {}}}'
 export BUCKET_NAME="example-scheduler"
+export CROSS_ACCOUNT_ROLE_NAMES="OrganizationAccountAccessRole"
 ```
+
+The scan job can only assume the roles named in `CROSS_ACCOUNT_ROLE_NAMES`, in any account. If you add a config whose `RoleName` is not in that list, add it and run `cdk deploy` again.
+
+### Upgrade note: cross-account role names
+
+Older versions of this stack let the scan job assume any role (`sts:AssumeRole` on `*`). It now assumes only the role names in `CROSS_ACCOUNT_ROLE_NAMES`. The default list is `ServiceScreenerAutomationRole`, `ServiceScreenerAssumeRole` and `OrganizationAccountAccessRole`, so setups that use one of these keep working after `cdk deploy` with no change.
+
+If any `RoleName` in your `CROSSACCOUNTS` is another name, set `CROSS_ACCOUNT_ROLE_NAMES` to every name you use before you redeploy. Otherwise the scan fails at run time, and the Batch job log shows `Cross Account Roles failed`. To allow fewer roles than the default, set `CROSS_ACCOUNT_ROLE_NAMES` to just those names.
 
 Here are some example on FREQUENCY format
 ```
@@ -131,6 +230,12 @@ The configuration setup is to be done in DynamoDB, a table called: <TODO>
 ### CDK Deploy Failed
 1. Make sure your CDK bootstrap `region` is same as the one used for CDK deploy. You can either 1/ export AWS_DEFAULT_REGION=<YOUR_REGION>, or 2/ cdk deploy --profile <YOUR_PROFILE>
 
+
+### Scan image build failed
+1. The deploy error names the CodeBuild build and links to its log. You can also open CodeBuild => Build projects => the project starting with `ScreenerImageBuild`.
+1. `SSV2_REF must be a full 40-character commit SHA`: run `cdk deploy` from inside your git checkout, or set `SSV2_REF`.
+1. `git checkout` fails in the build log: the commit is not on GitHub. Push it, or set `SSV2_REPO` to the repository that has it.
+1. `is older than building the scheduler image from source`: `SSV2_REF` points to a commit from before this feature. Use a newer commit, or set `SCREENER_IMAGE`.
 
 ### Invalid Cron
 1. Check logs in cloudwatch in the configUpdater lambda to identify error

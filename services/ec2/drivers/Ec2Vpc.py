@@ -23,6 +23,16 @@ def _errCode(e):
     return type(e).__name__
 
 
+def vpcHasFlowLog(flowLogs, vpcId):
+    """True when a VPC-level flow log on vpcId captures rejected traffic
+    (TrafficType ALL or REJECT). An ACCEPT-only flow log does not count.
+    Shared by ec2.VPCFlowLogEnabled and eks.eksVpcFlowLogsDisabled."""
+    for flowLog in flowLogs or []:
+        if flowLog.get('ResourceId') == vpcId and flowLog.get('TrafficType') != 'ACCEPT':
+            return True
+    return False
+
+
 def _vpcCidrs(info):
     """IPv4 + IPv6 CIDR strings of a VPC dict or a peering Requester/AccepterVpcInfo."""
     out = [c.get('CidrBlock') for c in (info.get('CidrBlockSet') or info.get('CidrBlockAssociationSet') or [])
@@ -188,10 +198,9 @@ class Ec2Vpc(Evaluator):
         
     def _checkVpcFlowLogEnabled(self):
         vpcId = self.vpc['VpcId']
-        for flowLog in self.flowLogs:
-            if flowLog['ResourceId'] == vpcId and flowLog['TrafficType'] != 'ACCEPT':
-                return
-                
+        if vpcHasFlowLog(self.flowLogs, vpcId):
+            return
+
         self.results['VPCFlowLogEnabled'] = [-1, self.vpc['VpcId']]
         return
     

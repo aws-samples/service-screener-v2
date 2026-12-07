@@ -1,3 +1,4 @@
+from html import escape
 import os
 import json
 
@@ -149,7 +150,7 @@ class Framework():
             if "r" in v:
                 tmp = ['<ul>']
                 for _reg, _affected in v['r'].items():
-                    tmp.append("<li><b>[" + _reg + "]</b>" + ", ".join(_affected) + "</li>")
+                    tmp.append("<li><b>[" + escape(str(_reg)) + "]</b>" + ", ".join(escape(str(r)) for r in _affected) + "</li>")
                 
                 tmp.append("</ul>")
                     

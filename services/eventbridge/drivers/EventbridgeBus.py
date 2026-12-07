@@ -1,6 +1,7 @@
 import json
 
 from services.Evaluator import Evaluator
+from utils import PolicyPrincipal
 
 
 class EventbridgeBus(Evaluator):
@@ -25,19 +26,6 @@ class EventbridgeBus(Evaluator):
     Status contract (services/Evaluator.py): -1 = FAIL, 1 = PASS, 0 = INFO /
     not applicable. Only -1 surfaces as a finding.
     """
-
-    ## Condition keys that adequately constrain a cross-account or wildcard
-    ## principal. aws:PrincipalOrgID is the canonical one; the others bound the
-    ## caller to a known account, org path or source.
-    SCOPING_CONDITION_KEYS = frozenset([
-        'aws:principalorgid',
-        'aws:principalorgpaths',
-        'aws:sourcearn',
-        'aws:sourceaccount',
-        'aws:sourceowner',
-        'aws:principalaccount',
-        'aws:principalarn',
-    ])
 
     MAX_NAMES_IN_MESSAGE = 5
 
@@ -101,14 +89,10 @@ class EventbridgeBus(Evaluator):
 
         offending = []
         for stmt in self._statements(self.policyDoc):
-            if stmt.get('Effect') != 'Allow':
-                continue
-            if not self._hasWildcardPrincipal(stmt.get('Principal')):
-                continue
             ## A wildcard principal that is scoped by a condition (org ID,
             ## source ARN) is the documented pattern for org-wide buses and is
             ## not public.
-            if self._hasScopingCondition(stmt.get('Condition')):
+            if not PolicyPrincipal.statementIsPublic(stmt):
                 continue
             offending.append(stmt.get('Sid') or '(unnamed statement)')
 
@@ -226,33 +210,11 @@ class EventbridgeBus(Evaluator):
             return [s for s in statements if isinstance(s, dict)]
         return []
 
-    def _hasWildcardPrincipal(self, principal):
-        if principal == '*':
-            return True
-        if isinstance(principal, dict):
-            for value in principal.values():
-                if value == '*':
-                    return True
-                if isinstance(value, list) and '*' in value:
-                    return True
-        return False
-
-    def _hasScopingCondition(self, condition):
-        if not isinstance(condition, dict):
-            return False
-        for operatorBlock in condition.values():
-            if not isinstance(operatorBlock, dict):
-                continue
-            for key in operatorBlock:
-                if str(key).lower() in self.SCOPING_CONDITION_KEYS:
-                    return True
-        return False
-
     def _anyStatementScoped(self, policyDoc):
         for stmt in self._statements(policyDoc):
             if stmt.get('Effect') != 'Allow':
                 continue
-            if self._hasScopingCondition(stmt.get('Condition')):
+            if PolicyPrincipal.conditionScopes(stmt.get('Condition')):
                 return True
         return False
 

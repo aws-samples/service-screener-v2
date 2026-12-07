@@ -73,6 +73,22 @@ Enhanced EKS service with 14 new checks across Security, Reliability, and Cost O
     - Compares each managed node group releaseVersion with the latest EKS-optimized AMI release in the public SSM parameters for its Kubernetes version and amiType (AL2, AL2023, Bottlerocket)
     - CUSTOM and Windows node groups are not evaluated; unreadable parameters give "Unable to evaluate"
 
+**AWS-side cluster checks (from aws-samples/hardeneks cluster-wide rules, AWS APIs only, no Kubernetes API)**:
+
+16. **eksVpcFlowLogsDisabled** (Security - Medium)
+    - FAIL when the cluster VPC (`resourcesVpcConfig.vpcId`) has no VPC flow log with TrafficType ALL or REJECT
+    - Same rule as `ec2.VPCFlowLogEnabled` (shared `vpcHasFlowLog` in `services/ec2/drivers/Ec2Vpc.py`), named per cluster
+    - API: `ec2:DescribeFlowLogs` (filtered by resource-id, read once per VPC per scan)
+
+17. **eksWorkersInPublicSubnets** (Security - Medium)
+    - FAIL when a managed node group subnet routes 0.0.0.0/0 or ::/0 to an internet gateway, or has MapPublicIpOnLaunch=true
+    - Public cluster subnets with private node groups give 0 (review): internet-facing load balancers may need them
+    - Uses the shared subnet routing from `services/ec2/drivers/Ec2NetworkInterface.getSubnetRouting` (read once per region per scan)
+    - Fargate profiles and self-managed nodes are not evaluated; a subnet whose route table is not visible (shared VPC) gives "Unable to evaluate"
+    - APIs: `eks:ListNodegroups`, `eks:DescribeNodegroup`, `ec2:DescribeRouteTables`, `ec2:DescribeSubnets`
+
+Not added because they duplicate existing checks: ECR mutable tags (`ecr.ecrTagImmutability`) and Inspector EC2/ECR scanning (`inspector.inspectorNotEnabled`, `inspectorEc2ScanningDisabled`, `inspectorEcrScanningDisabled`).
+
 ### Coverage Improvement
 
 | Metric | Before | After | Change |
@@ -116,7 +132,9 @@ Enhanced EKS service with 14 new checks across Security, Reliability, and Cost O
         "eks:ListNodegroups",
         "eks:DescribeNodegroup",
         "eks:ListAddons",
-        "ec2:DescribeSubnets"
+        "ec2:DescribeSubnets",
+        "ec2:DescribeRouteTables",
+        "ec2:DescribeFlowLogs"
       ],
       "Resource": "*"
     }

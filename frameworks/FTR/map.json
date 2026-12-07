@@ -171,7 +171,8 @@
                 "redshift.VpcDeployment",
                 "glue.PublicAccessibility",
                 "apigateway.VPCEndpointAssociation",
-                "bedrock.bedrockACRuntimeNoVPC"
+                "bedrock.bedrockACRuntimeNoVPC",
+                "eks.eksWorkersInPublicSubnets"
             ]
         },
         "Backups and recovery": {

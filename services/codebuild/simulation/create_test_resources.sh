@@ -46,6 +46,15 @@
 ################################################################################
 
 set -u
+# Scratch files go in one private dir per run (honours TMPDIR), so two runs
+# never share a file. scripts/e2e-emulator.sh passes its run dir in
+# SEED_TMPDIR and removes it; run alone, this script removes its own on exit.
+if [ -n "${SEED_TMPDIR:-}" ]; then
+    SEED_TMP=$SEED_TMPDIR
+else
+    SEED_TMP=$(mktemp -d)
+    trap 'rm -rf "$SEED_TMP"' EXIT
+fi
 
 REGION="${AWS_REGION:-ap-southeast-1}"
 PREFIX="ss-test"
@@ -90,7 +99,7 @@ echo ""
 
 echo -e "${GREEN}=== Step 1: Minimal CodeBuild service role ===${NC}"
 
-cat > "/tmp/${PREFIX}-cb-trust.json" <<'EOF'
+cat > "$SEED_TMP/${PREFIX}-cb-trust.json" <<'EOF'
 {
   "Version": "2012-10-17",
   "Statement": [{
@@ -103,13 +112,13 @@ EOF
 
 ROLE_ARN=$(aws iam create-role \
     --role-name "$ROLE_NAME" \
-    --assume-role-policy-document "file:///tmp/${PREFIX}-cb-trust.json" \
+    --assume-role-policy-document "file://$SEED_TMP/${PREFIX}-cb-trust.json" \
     --description "ss-test CodeBuild simulation role - safe to delete" \
     --query 'Role.Arn' --output text 2>&1) || {
         echo -e "${RED}✗ create-role failed${NC}"; echo "$ROLE_ARN" | head -3; exit 1;
     }
 log "ROLE:${ROLE_NAME}"
-rm -f "/tmp/${PREFIX}-cb-trust.json"
+rm -f "$SEED_TMP/${PREFIX}-cb-trust.json"
 echo -e "${GREEN}✓ ${ROLE_NAME}${NC}"
 
 # IAM role propagation to CodeBuild is not immediate.
@@ -147,7 +156,7 @@ echo -e "\n${GREEN}=== Step 3: Insecure project ===${NC}"
 # privilegedMode + encryptionDisabled + PLAINTEXT credential-named env vars.
 # NO_SOURCE avoids needing a real repository; insecureSsl is set anyway so the
 # field is present for the check to read.
-cat > "/tmp/${PREFIX}-cb-src.json" <<EOF
+cat > "$SEED_TMP/${PREFIX}-cb-src.json" <<EOF
 {
   "type": "NO_SOURCE",
   "buildspec": "version: 0.2\nphases:\n  build:\n    commands:\n      - echo ss-test\n",
@@ -155,7 +164,7 @@ cat > "/tmp/${PREFIX}-cb-src.json" <<EOF
 }
 EOF
 
-cat > "/tmp/${PREFIX}-cb-env.json" <<'EOF'
+cat > "$SEED_TMP/${PREFIX}-cb-env.json" <<'EOF'
 {
   "type": "LINUX_CONTAINER",
   "image": "aws/codebuild/standard:5.0",
@@ -176,9 +185,9 @@ fi
 
 if aws codebuild create-project \
     --name "$PROJECT_INSECURE" \
-    --source "file:///tmp/${PREFIX}-cb-src.json" \
+    --source "file://$SEED_TMP/${PREFIX}-cb-src.json" \
     --artifacts "$ARTIFACTS" \
-    --environment "file:///tmp/${PREFIX}-cb-env.json" \
+    --environment "file://$SEED_TMP/${PREFIX}-cb-env.json" \
     --service-role "$ROLE_ARN" \
     --logs-config '{"cloudWatchLogs":{"status":"DISABLED"},"s3Logs":{"status":"DISABLED"}}' \
     --region "$REGION" > /dev/null 2>&1; then
@@ -191,8 +200,8 @@ if aws codebuild create-project \
 else
     echo -e "${RED}✗ create-project failed${NC}"
     aws codebuild create-project --name "$PROJECT_INSECURE" \
-        --source "file:///tmp/${PREFIX}-cb-src.json" --artifacts "$ARTIFACTS" \
-        --environment "file:///tmp/${PREFIX}-cb-env.json" \
+        --source "file://$SEED_TMP/${PREFIX}-cb-src.json" --artifacts "$ARTIFACTS" \
+        --environment "file://$SEED_TMP/${PREFIX}-cb-env.json" \
         --service-role "$ROLE_ARN" --region "$REGION" 2>&1 | head -3
 fi
 
@@ -204,9 +213,9 @@ if [ -n "$BUCKET" ]; then
     echo -e "\n${GREEN}=== Step 4: Project with unencrypted S3 build logs ===${NC}"
     if aws codebuild create-project \
         --name "$PROJECT_S3LOGS" \
-        --source "file:///tmp/${PREFIX}-cb-src.json" \
+        --source "file://$SEED_TMP/${PREFIX}-cb-src.json" \
         --artifacts '{"type":"NO_ARTIFACTS"}' \
-        --environment "file:///tmp/${PREFIX}-cb-env.json" \
+        --environment "file://$SEED_TMP/${PREFIX}-cb-env.json" \
         --service-role "$ROLE_ARN" \
         --logs-config "{\"cloudWatchLogs\":{\"status\":\"ENABLED\"},\"s3Logs\":{\"status\":\"ENABLED\",\"location\":\"${BUCKET}/buildlogs\",\"encryptionDisabled\":true}}" \
         --region "$REGION" > /dev/null 2>&1; then
@@ -218,7 +227,7 @@ if [ -n "$BUCKET" ]; then
     fi
 fi
 
-rm -f "/tmp/${PREFIX}-cb-src.json" "/tmp/${PREFIX}-cb-env.json"
+rm -f "$SEED_TMP/${PREFIX}-cb-src.json" "$SEED_TMP/${PREFIX}-cb-env.json"
 
 ################################################################################
 # Step 5: Report group exporting to S3 without encryption

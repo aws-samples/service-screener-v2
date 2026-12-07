@@ -127,7 +127,8 @@
                 "ec2.SGDefaultDisallowTraffic"
             ],
             "6": [
-                "ec2.VPCFlowLogEnabled"
+                "ec2.VPCFlowLogEnabled",
+                "eks.eksVpcFlowLogsDisabled"
             ],
             "7": [
                 "ec2.EBSEncrypted",

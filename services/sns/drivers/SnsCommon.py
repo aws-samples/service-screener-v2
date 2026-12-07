@@ -1,6 +1,7 @@
 import json
 
 from services.Evaluator import Evaluator
+from utils import PolicyPrincipal
 
 
 class SnsCommon(Evaluator):
@@ -18,13 +19,6 @@ class SnsCommon(Evaluator):
     AWS_MANAGED_KMS_ALIAS = 'alias/aws/sns'
     DLQ_ELIGIBLE_PROTOCOLS = {'sqs', 'lambda', 'firehose'}
     INSECURE_HTTP_PROTOCOL = 'http'
-
-    # Conditions that legitimately scope a Principal:* statement.
-    SCOPING_CONDITION_KEYS = {
-        'aws:SourceAccount', 'aws:SourceArn', 'aws:SourceOwner',
-        'aws:PrincipalOrgID', 'aws:PrincipalOrgPaths',
-        'aws:PrincipalAccount', 'aws:PrincipalArn',
-    }
 
     # Feedback-role attribute names — presence of any indicates delivery-status logging is on.
     DELIVERY_FEEDBACK_KEYS = (
@@ -93,11 +87,7 @@ class SnsCommon(Evaluator):
 
         offending = []
         for i, stmt in enumerate(self._policyStatements()):
-            if stmt.get('Effect') != 'Allow':
-                continue
-            if not self._principalIsWildcard(stmt.get('Principal')):
-                continue
-            if self._conditionScopes(stmt.get('Condition')):
+            if not PolicyPrincipal.statementIsPublic(stmt):
                 continue
             sid = stmt.get('Sid', f"stmt{i}")
             offending.append(sid)
@@ -319,7 +309,7 @@ class SnsCommon(Evaluator):
                 continue
 
             # Skip wildcard-principal Allow (handled by snsPublicAccess).
-            if self._principalIsWildcard(stmt.get('Principal')):
+            if PolicyPrincipal.principalIsWildcard(stmt.get('Principal')):
                 continue
 
             # Extract external account IDs referenced by this Allow statement.
@@ -330,7 +320,8 @@ class SnsCommon(Evaluator):
                 continue
 
             # A PrincipalOrgID condition is the specific requirement.
-            if self._hasPrincipalOrgIDCondition(stmt.get('Condition')):
+            if PolicyPrincipal.conditionScopes(stmt.get('Condition'),
+                                               onlyKeys=['aws:PrincipalOrgID']):
                 continue
 
             sid = stmt.get('Sid', f"stmt{i}")
@@ -419,15 +410,6 @@ class SnsCommon(Evaluator):
                             accts.add(a)
         return accts
 
-    @staticmethod
-    def _hasPrincipalOrgIDCondition(condition):
-        if not condition or not isinstance(condition, dict):
-            return False
-        for op_block in condition.values():
-            if isinstance(op_block, dict) and 'aws:PrincipalOrgID' in op_block:
-                return True
-        return False
-
     # ------------------------------------------------------------------ #
     # Policy parsing helpers
     # ------------------------------------------------------------------ #
@@ -449,33 +431,6 @@ class SnsCommon(Evaluator):
         if isinstance(stmts, dict):
             return [stmts]
         return stmts if isinstance(stmts, list) else []
-
-    @staticmethod
-    def _principalIsWildcard(principal):
-        """Return True if the Principal grants access to '*' (any AWS identity)."""
-        if principal is None:
-            return False
-        if principal == '*':
-            return True
-        if isinstance(principal, dict):
-            for v in principal.values():
-                if v == '*':
-                    return True
-                if isinstance(v, list) and '*' in v:
-                    return True
-        return False
-
-    def _conditionScopes(self, condition):
-        """Return True if the Condition block contains any recognised scoping key."""
-        if not condition or not isinstance(condition, dict):
-            return False
-        for op_block in condition.values():
-            if not isinstance(op_block, dict):
-                continue
-            for key in op_block.keys():
-                if key in self.SCOPING_CONDITION_KEYS:
-                    return True
-        return False
 
     def _policyHasSecureTransportDeny(self):
         """Look for the standard pattern: Effect=Deny AND aws:SecureTransport=false."""
@@ -524,7 +479,7 @@ class SnsCommon(Evaluator):
                 continue
 
             # If Principal is wildcard, snsPublicAccess handles it — skip.
-            if self._principalIsWildcard(stmt.get('Principal')):
+            if PolicyPrincipal.principalIsWildcard(stmt.get('Principal')):
                 continue
 
             # Extract action list, lowercase for case-insensitive matching.

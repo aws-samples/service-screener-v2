@@ -14,6 +14,11 @@ from aws_cdk import (
     aws_lambda as lambda_,
     aws_lambda_event_sources as eventsources,
     aws_scheduler as scheduler,
+    aws_ecr as ecr,
+    aws_codebuild as codebuild,
+    aws_logs as logs,
+    custom_resources as cr,
+    CustomResource,
     CfnOutput
 )
 from aws_solutions_constructs.aws_eventbridge_lambda import EventbridgeToLambda
@@ -21,7 +26,83 @@ from aws_cdk.aws_lambda_python_alpha import (
     PythonFunction,
 )
 from os import path, environ
+import re
+# subprocess only runs git with fixed arguments (see _git)
+import subprocess  # nosec B404
 from constructs import Construct
+
+# By default the stack builds the scan image from this repository's source in
+# AWS CodeBuild during cdk deploy (see usecases/scheduler/README.md), at the
+# commit SSV2_REF (default: the commit of this checkout) from SSV2_REPO (default:
+# this checkout's GitHub origin, else DEFAULT_SOURCE_REPO). Set SCREENER_IMAGE
+# (digest or fixed tag) to run a ready-made image instead and skip the build.
+DEFAULT_SOURCE_REPO = "https://github.com/aws-samples/service-screener-v2.git"
+REPO_ROOT = path.normpath(path.join(path.dirname(__file__), "..", "..", "..", "..", ".."))
+# Public GitHub over HTTPS only: no credentials in the URL, no other hosts
+GITHUB_HTTPS = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+")
+GITHUB_SSH = re.compile(r"git@github\.com:([\w.-]+/[\w.-]+)")
+
+# Role names the scan job may assume in scanned accounts. They must match the
+# RoleName values used in crossAccounts. Override with CROSS_ACCOUNT_ROLE_NAMES
+# (comma separated). The defaults are the names this repo itself uses, plus
+# OrganizationAccountAccessRole (the scheduler README example and the
+# scripts/organizationAccountsInit.py default), so existing setups keep working.
+DEFAULT_CROSS_ACCOUNT_ROLE_NAMES = "ServiceScreenerAutomationRole,ServiceScreenerAssumeRole,OrganizationAccountAccessRole"
+
+def _git(*args):
+    # Fixed git arguments from this file only, no shell; "" when git or the checkout is missing
+    try:
+        out = subprocess.run(["git", "-C", REPO_ROOT, *args], capture_output=True,  # nosec B603 B607
+                             text=True, timeout=30, check=True)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return out.stdout.strip()
+
+def sourceRepo():
+    """Public GitHub HTTPS URL CodeBuild clones the source from."""
+    repo = environ.get("SSV2_REPO", "").strip()
+    if not repo:
+        origin = _git("remote", "get-url", "origin")
+        ssh = GITHUB_SSH.fullmatch(origin)
+        repo = "https://github.com/" + ssh.group(1) if ssh else origin
+        if not GITHUB_HTTPS.fullmatch(repo):
+            repo = DEFAULT_SOURCE_REPO
+    if not GITHUB_HTTPS.fullmatch(repo):
+        raise ValueError("SSV2_REPO must be a public https://github.com/<owner>/<repo> URL: " + repo)
+    return repo
+
+def sourceRef():
+    """Full commit SHA to build. It is also the image tag, so the image is reproducible."""
+    ref = environ.get("SSV2_REF", "").strip() or _git("rev-parse", "HEAD")
+    if not re.fullmatch(r"[0-9a-f]{40}", ref):
+        raise ValueError("SSV2_REF must be a full 40-character commit SHA (default: git rev-parse HEAD of this checkout): " + ref)
+    return ref
+
+def screenerImage():
+    """SCREENER_IMAGE override, or None to build the image from source."""
+    image = environ.get("SCREENER_IMAGE", "").strip()
+    if not image:
+        return None
+    if "@sha256:" not in image:
+        tag = image.rsplit("/", 1)[-1].partition(":")[2]
+        if not tag or tag == "latest":
+            raise ValueError("SCREENER_IMAGE must be pinned by digest (@sha256:...) or a fixed tag, not latest: " + image)
+    return image
+
+def crossAccountRoleArns():
+    names = environ.get("CROSS_ACCOUNT_ROLE_NAMES", "").strip() or DEFAULT_CROSS_ACCOUNT_ROLE_NAMES
+    arns = []
+    for name in names.split(","):
+        name = name.strip().strip("/")
+        if not name:
+            continue
+        # IAM role name or path/name; no wildcards
+        if not re.fullmatch(r"[\w+=.@/-]{1,512}", name):
+            raise ValueError("Invalid role name in CROSS_ACCOUNT_ROLE_NAMES: " + name)
+        arns.append("arn:aws:iam::*:role/" + name)
+    if not arns:
+        raise ValueError("CROSS_ACCOUNT_ROLE_NAMES is empty")
+    return arns
 
 class ServiceScreenerAutomationStack(Stack):
 
@@ -49,14 +130,31 @@ class ServiceScreenerAutomationStack(Stack):
                     ]
         
         )
+        # Server access logs for the results bucket. This bucket does not log
+        # itself. Log objects expire after 90 days to bound storage cost.
+        access_log_bucket = s3.Bucket(self, "AccessLogBucket",
+            block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
+            encryption=s3.BucketEncryption.S3_MANAGED,
+            enforce_ssl=True,
+            object_ownership=s3.ObjectOwnership.BUCKET_OWNER_PREFERRED,
+            versioned=True,
+            removal_policy=RemovalPolicy.RETAIN,
+            lifecycle_rules=[s3.LifecycleRule(
+                expiration=Duration.days(90),
+                noncurrent_version_expiration=Duration.days(90)
+            )]
+        )
         #add check for existing bucket
         #S3 Bucket
         bucket = s3.Bucket(self, bucket_name,
             block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
             encryption=s3.BucketEncryption.S3_MANAGED,
+            enforce_ssl=True,
             versioned=True,
             removal_policy=RemovalPolicy.RETAIN,
-            event_bridge_enabled=True
+            event_bridge_enabled=True,
+            server_access_logs_bucket=access_log_bucket,
+            server_access_logs_prefix="access-logs/"
         )
         #Create Batch
         batch_compute_env = batch.FargateComputeEnvironment(self, "ScreenerEnv",
@@ -76,23 +174,36 @@ class ServiceScreenerAutomationStack(Stack):
             assumed_by=iam.ServicePrincipal("ecs-tasks.amazonaws.com"),
             description="Screener ECS JOB Scheduler Role"
         )
+        # docker-entrypoint.sh only uploads results (aws s3 cp)
         job_role_.add_to_policy(iam.PolicyStatement(
             resources=[bucket.bucket_arn+"/*"],
-            actions=["s3:PutObject", "s3:GetObject","s3:DeleteObject"]
+            actions=["s3:PutObject"]
         ))
+        # This action has no resource-level permissions
         job_role_.add_to_policy(iam.PolicyStatement(
             resources=["*"],
-            actions=["iam:SetSecurityTokenServicePreferences", "sts:AssumeRole"]
+            actions=["iam:SetSecurityTokenServicePreferences"]
+        ))
+        job_role_.add_to_policy(iam.PolicyStatement(
+            resources=crossAccountRoleArns(),
+            actions=["sts:AssumeRole"]
         ))
         job_role_.add_managed_policy(iam.ManagedPolicy.from_aws_managed_policy_name("ReadOnlyAccess"))
+        # utils/CfnTrail.py creates (and may delete) an empty "ssv2-" stack
         job_role_.add_to_policy(iam.PolicyStatement(
-            resources=["*"],
+            resources=["arn:aws:cloudformation:*:"+self.account+":stack/ssv2-*"],
             actions=["cloudformation:CreateStack","cloudformation:DeleteStack"]
         ))
+        image_override = screenerImage()
+        if image_override:
+            container_image, image_build = ecs.ContainerImage.from_registry(image_override), None
+            image_uri = image_override
+        else:
+            container_image, image_build, image_uri = self.imageFromSource(dirname)
         #Job Definition
         job_defn = batch.EcsJobDefinition(self, "JobDefn",
             container=batch.EcsFargateContainerDefinition(self, "ScreenerContainer",
-                image=ecs.ContainerImage.from_registry("yingtingaws/screener-scheduler:latest"),
+                image=container_image,
                 memory= Size.mebibytes(4096),
                 cpu=2,
                 ephemeral_storage_size=Size.gibibytes(30),
@@ -102,10 +213,9 @@ class ServiceScreenerAutomationStack(Stack):
                 assign_public_ip=True,
             ),
         )
-        job_defn.container.execution_role.add_to_policy(iam.PolicyStatement(
-            resources=[bucket.bucket_arn],
-            actions=["s3:PutObject", "s3:GetObject","s3:DeleteObject"]
-        ))
+        if image_build:
+            # Point the job at the new tag only after the image is in ECR
+            job_defn.node.add_dependency(image_build)
 
         eb_role = iam.Role(self, "ScreenerEbRole",
             assumed_by=iam.ServicePrincipal("scheduler.amazonaws.com"),
@@ -116,7 +226,11 @@ class ServiceScreenerAutomationStack(Stack):
             actions=["iam:PassRole"]
         ))
         eb_role.add_to_policy(iam.PolicyStatement(
-            resources=["arn:aws:batch:"+self.region+":"+self.account+":*"],
+            resources=[
+                job_queue.job_queue_arn,
+                "arn:aws:batch:"+self.region+":"+self.account+":job-definition/"+job_defn.job_definition_name,
+                "arn:aws:batch:"+self.region+":"+self.account+":job-definition/"+job_defn.job_definition_name+":*",
+            ],
             actions=["batch:SubmitJob"]
         ))
         #EventBridge Definitions
@@ -156,15 +270,22 @@ class ServiceScreenerAutomationStack(Stack):
             # filters=[lambda_.FilterCriteria.filter({"event_name": lambda_.FilterRule.or_("INSERT", "UPDATE")})],
         ))
         #Update function's role
+        # The stream read permissions come from DynamoEventSource; the
+        # function never reads the table itself.
         update_role = update_fn.role
-        table.grant_read_data(update_role)
+        # configUpdater.py: create/update/delete_schedule in the group only
         update_role.add_to_policy(iam.PolicyStatement(
-            resources=["arn:aws:scheduler:"+self.region+":"+self.account+":*"],
-            actions=["scheduler:*"]
+            resources=["arn:aws:scheduler:"+self.region+":"+self.account+":schedule/"+cfn_schedule_group.name+"/ScreenerScheduler-*"],
+            actions=["scheduler:CreateSchedule", "scheduler:UpdateSchedule", "scheduler:DeleteSchedule"]
+        ))
+        # configUpdater.py: manage its own "<prefix>-<config>" topics only
+        update_role.add_to_policy(iam.PolicyStatement(
+            resources=["arn:aws:sns:"+self.region+":"+self.account+":"+prefix+"-*"],
+            actions=["sns:CreateTopic", "sns:DeleteTopic", "sns:ListSubscriptionsByTopic", "sns:Subscribe", "sns:Unsubscribe"]
         ))
         update_role.add_to_policy(iam.PolicyStatement(
-            resources=["arn:aws:sns:"+self.region+":"+self.account+":"+"*"],
-            actions=["sns:*"]
+            resources=["arn:aws:sns:"+self.region+":"+self.account+":*"],
+            actions=["sns:ListTopics"]
         ))
         update_role.add_to_policy(iam.PolicyStatement(
             resources=[eb_role.role_arn],
@@ -225,12 +346,17 @@ class ServiceScreenerAutomationStack(Stack):
         
         event_lambda.lambda_function.role.add_to_policy(iam.PolicyStatement(
             resources=[bucket.bucket_arn, bucket.bucket_arn+"/*"],
-            actions=["s3:PutObject", "s3:GetObject","s3:DeleteObject", "s3:ListBucket"]
+            # resultProcesser.py: list_objects_v2 and download_file only
+            actions=["s3:GetObject", "s3:ListBucket"]
         ))
         # In your __init__ method, after creating the DynamoDB table:
         CfnOutput(self, "DynamoDBTableName", 
             value=table.table_name,
             description="The name of the DynamoDB table"
+        )
+        CfnOutput(self, "ScreenerImage",
+            value=image_uri,
+            description="The scan image the Batch job runs"
         )
         
         ## Comment out, use AWS CLI to generate the first insert instead
@@ -268,4 +394,107 @@ class ServiceScreenerAutomationStack(Stack):
             )
             '''
 
+    def imageFromSource(self, dirname):
+        """Build the scan image from public GitHub source in CodeBuild, into a private ECR repo.
 
+        The build runs during cdk deploy and the deploy waits for it. The image tag is the
+        commit SHA, so a redeploy at the same commit skips the build, and a new commit
+        (git pull, then cdk deploy) builds a new image and moves the job to it.
+        """
+        repo_url, ref = sourceRepo(), sourceRef()
+        image_repo = ecr.Repository(self, "ScreenerImageRepo",
+            image_scan_on_push=True,
+            image_tag_mutability=ecr.TagMutability.IMMUTABLE,
+            encryption=ecr.RepositoryEncryption.AES_256,
+            lifecycle_rules=[ecr.LifecycleRule(
+                description="Keep the 10 newest images",
+                max_image_count=10
+            )]
+        )
+        build_logs = logs.LogGroup(self, "ScreenerImageBuildLogs",
+            retention=logs.RetentionDays.ONE_MONTH,
+            removal_policy=RemovalPolicy.DESTROY
+        )
+        script = "\n".join([
+            'set -euo pipefail',
+            'if aws ecr describe-images --repository-name "$IMAGE_REPO_NAME" --image-ids imageTag="$IMAGE_TAG" > /dev/null 2>&1; then',
+            '  echo "Image $IMAGE_TAG is already in ECR. Nothing to build."',
+            'else',
+            '  git clone --quiet --filter=blob:none --no-checkout "$SSV2_REPO" src',
+            '  git -C src checkout --quiet --detach "$SSV2_REF"',
+            '  test "$(git -C src rev-parse HEAD)" = "$SSV2_REF"',
+            '  if [ ! -f src/usecases/scheduler/docker/Dockerfile.dockerignore ]; then',
+            '    echo "Commit $SSV2_REF is older than building the scheduler image from source. Use a newer SSV2_REF."; exit 1',
+            '  fi',
+            '  aws ecr get-login-password | docker login --username AWS --password-stdin "${IMAGE_REPO_URI%%/*}"',
+            '  DOCKER_BUILDKIT=1 docker build -f src/usecases/scheduler/docker/Dockerfile -t "$IMAGE_REPO_URI:$IMAGE_TAG" src',
+            '  docker push "$IMAGE_REPO_URI:$IMAGE_TAG"',
+            'fi',
+        ])
+        project = codebuild.Project(self, "ScreenerImageBuild",
+            description="Builds the Service Screener scan image from public GitHub source",
+            environment=codebuild.BuildEnvironment(
+                build_image=codebuild.LinuxBuildImage.STANDARD_7_0,
+                compute_type=codebuild.ComputeType.SMALL,
+                # docker build needs a privileged build container
+                privileged=True
+            ),
+            environment_variables={
+                "SSV2_REPO": codebuild.BuildEnvironmentVariable(value=repo_url),
+                "SSV2_REF": codebuild.BuildEnvironmentVariable(value=ref),
+                "IMAGE_REPO_NAME": codebuild.BuildEnvironmentVariable(value=image_repo.repository_name),
+                "IMAGE_REPO_URI": codebuild.BuildEnvironmentVariable(value=image_repo.repository_uri),
+                "IMAGE_TAG": codebuild.BuildEnvironmentVariable(value=ref),
+            },
+            build_spec=codebuild.BuildSpec.from_object({
+                "version": "0.2",
+                "env": {"shell": "bash"},
+                "phases": {"build": {"commands": [script]}}
+            }),
+            timeout=Duration.minutes(30),
+            logging=codebuild.LoggingOptions(
+                cloud_watch=codebuild.CloudWatchLoggingOptions(log_group=build_logs)
+            )
+        )
+        # Push and pull this repository only (plus ecr:GetAuthorizationToken, which has
+        # no resource-level permissions), and look up whether the tag already exists
+        image_repo.grant_pull_push(project)
+        image_repo.grant(project, "ecr:DescribeImages")
+
+        builder_code = lambda_.Code.from_asset(path.join(dirname, "../../lambda/ssv2_imageBuilder"))
+        start_fn = lambda_.Function(self, "ScreenerImageBuildStart",
+            runtime=lambda_.Runtime.PYTHON_3_12,
+            handler="imageBuilder.on_event",
+            code=builder_code,
+            timeout=Duration.minutes(1)
+        )
+        start_fn.add_to_role_policy(iam.PolicyStatement(
+            resources=[project.project_arn],
+            actions=["codebuild:StartBuild"]
+        ))
+        check_fn = lambda_.Function(self, "ScreenerImageBuildCheck",
+            runtime=lambda_.Runtime.PYTHON_3_12,
+            handler="imageBuilder.is_complete",
+            code=builder_code,
+            timeout=Duration.minutes(1)
+        )
+        check_fn.add_to_role_policy(iam.PolicyStatement(
+            resources=[project.project_arn],
+            actions=["codebuild:BatchGetBuilds"]
+        ))
+        provider = cr.Provider(self, "ScreenerImageBuildProvider",
+            on_event_handler=start_fn,
+            is_complete_handler=check_fn,
+            query_interval=Duration.seconds(30),
+            total_timeout=Duration.minutes(45)
+        )
+        # A new SSV2_REF or SSV2_REPO changes these properties and starts a new build
+        build = CustomResource(self, "ScreenerImageBuildRun",
+            service_token=provider.service_token,
+            properties={
+                "ProjectName": project.project_name,
+                "ImageTag": ref,
+                "SourceRepo": repo_url,
+            }
+        )
+        return ecs.ContainerImage.from_ecr_repository(image_repo, ref), build, image_repo.repository_uri_for_tag(ref)

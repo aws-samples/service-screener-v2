@@ -17,12 +17,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 2  # Required to get file changes
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.x'
 
@@ -33,10 +33,14 @@ jobs:
 
       - name: Get changed files
         id: changed-files
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          if [ "${{ github.event_name }}" == "pull_request" ]; then
+          if [ "$EVENT_NAME" == "pull_request" ]; then
             # For pull requests
-            changed_files=$(git diff --name-only ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }} | grep "\.reporter\.json$" || true)
+            changed_files=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep "\.reporter\.json$" || true)
           else
             # For pushes
             changed_files=$(git diff --name-only HEAD^ HEAD | grep "\.reporter\.json$" || true)
@@ -44,18 +48,24 @@ jobs:
           echo "Changed reporter files:"
           echo "$changed_files"
           # Use delimiter syntax for multiline output
-          echo "files<<EOF" >> $GITHUB_OUTPUT
-          echo "$changed_files" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
+          {
+            echo "files<<EOF"
+            echo "$changed_files"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Run validation
         if: steps.changed-files.outputs.files != ''
+        env:
+          # File names come from the PR diff: pass them as data, never splice them into the script.
+          FILES: ${{ steps.changed-files.outputs.files }}
         run: |
-          echo "${{ steps.changed-files.outputs.files }}" | tr '\n' ' ' | xargs python scripts/validate_reporter.py
+          mapfile -t files <<< "$FILES"
+          python scripts/validate_reporter.py "${files[@]}"
 
       - name: Comment on PR
         if: failure() && github.event_name == 'pull_request'
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         with:
           script: |
             github.rest.issues.createComment({

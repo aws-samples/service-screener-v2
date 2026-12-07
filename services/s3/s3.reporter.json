@@ -227,19 +227,20 @@
 	},
 	"ObjectsInIntelligentTier": {
 		"category": "CO",
-		"^description": "Your objects in {$COUNT} S3 buckets are not in S3 Intelligent Tier. The S3 Intelligent-Tiering storage class is designed to optimize storage costs by automatically moving data to the most cost-effective access tier when access patterns change. For a small monthly object monitoring and automation charge, S3 Intelligent-Tiering monitors access patterns and automatically moves objects that have not been accessed to lower-cost access tiers. Unless all your objects are very frequently accessed, or the data lifecycle is very clearly known and defined, it is considered best practice to store your objects in Intelligent Tier.",
-		"shortDesc": "Enable Intelligent Tiering",
+		"^description": "Your objects in {$COUNT} S3 buckets are not in S3 Intelligent Tier. The S3 Intelligent-Tiering storage class is designed to optimize storage costs by automatically moving data to the most cost-effective access tier when access patterns change. For a small monthly object monitoring and automation charge, S3 Intelligent-Tiering monitors access patterns and automatically moves objects that have not been accessed to lower-cost access tiers. Unless all your objects are very frequently accessed, or the data lifecycle is very clearly known and defined, it is considered best practice to store your objects in Intelligent Tier. A general purpose bucket can now set Intelligent-Tiering as its default storage class, so uploads without a storage class header land in Intelligent-Tiering. The check reads that bucket default first and samples up to 10 objects; use a lifecycle transition to move existing objects.",
+		"shortDesc": "Set Intelligent-Tiering as the bucket default storage class",
 		"criticality": "L",
 		"downtime": 0,
 		"slowness": 0,
 		"additionalCost": -1,
 		"needFullTest": 0,
 		"ref": [
-			"[AWS Docs]<https://docs.aws.amazon.com/AmazonS3/latest/userguide/intelligent-tiering.html>"
+			"[AWS Docs]<https://docs.aws.amazon.com/AmazonS3/latest/userguide/intelligent-tiering.html>",
+			"[Bucket default storage class]<https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-default-storage-class.html>"
 		],
 		"remediation": null,
 		"remediation_risk": null,
-		"remediation_doc": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/intelligent-tiering.html"
+		"remediation_doc": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-default-storage-class.html"
 	},
 	"TlsEnforced": {
 		"category": "S",

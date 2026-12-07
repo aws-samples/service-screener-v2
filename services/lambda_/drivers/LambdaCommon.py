@@ -5,6 +5,7 @@ import sys
 from datetime import datetime, timedelta, timezone, date
 
 import botocore
+import botocore.session
 import boto3
 
 from utils.Config import Config
@@ -33,7 +34,8 @@ class LambdaCommon(Evaluator):
     # when AWS publishes new dates. A runtime is flagged only once its deprecation
     # date is in the past; published future dates are listed so they flag
     # automatically once reached. Dates as published on the AWS runtimes page
-    # (re-checked 2026-11-20 against "Supported runtimes" on lambda-runtimes.html
+    # (re-checked 2026-12-04: added nodejs26.x and python3.15; first checked
+    # 2026-11-20 against "Supported runtimes" on lambda-runtimes.html
     # and the deprecated-runtimes table on runtime-support-policy.html; AL2-based
     # runtimes do not share one date: provided.al2 2026-07-31, python3.10
     # 2026-10-31, java8.al2/java11/java17/python3.11 2027-06-30).
@@ -53,6 +55,7 @@ class LambdaCommon(Evaluator):
         'nodejs20.x': '2026-04-30',
         'nodejs22.x': '2027-05-30',
         'nodejs24.x': '2028-04-30',
+        'nodejs26.x': '2029-04-30',
         'python2.7': '2021-07-15',
         'python3.6': '2022-07-18',
         'python3.7': '2023-12-04',
@@ -63,6 +66,7 @@ class LambdaCommon(Evaluator):
         'python3.12': '2028-10-31',
         'python3.13': '2029-06-30',
         'python3.14': '2029-06-30',
+        'python3.15': '2029-06-30',
         'ruby2.5': '2021-07-30',
         'ruby2.7': '2023-12-07',
         'ruby3.2': '2026-03-31',
@@ -119,7 +123,6 @@ class LambdaCommon(Evaluator):
     PEM_PRIVATE_KEY_RE = re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----')
     URL_WITH_PASSWORD_RE = re.compile(r'[a-z][a-z0-9+.-]*://[^/\s:@]*:[^/\s@]+@', re.IGNORECASE)
 
-    RUNTIME_PATH = _C.BOTOCORE_DIR + '/data/lambda/2015-03-31/service-2.json'
     CW_HISTORY_DAYS = [30, 7]
 
     def __init__(self, lambda_, lambda_client, iam_client, role_count, bConfig=None):
@@ -306,65 +309,57 @@ class LambdaCommon(Evaluator):
             self.results['lambdaRoleReused'] = [-1, self.lambda_['Role']]
         return
     
-    ## <TODO>
-    ## Cache the runtime_version and enum instead of looping everytime
+    @staticmethod
+    def _runtimeFamilyVersion(runtime, prefix):
+        """'python3.9' -> (3, 9); 'nodejs20.x' -> (20,); 'nodejs' -> (0,).
+        None when the identifier is not <prefix><digits...>, so 'dotnetcore3.1'
+        is not read as a 'dotnet' version. Int tuples, not floats:
+        float('3.14') < float('3.9')."""
+        m = re.match(re.escape(prefix) + r'(\d+(?:\.\d+)*)?(?:\.x)?(?:-edge)?$', runtime)
+        if not m:
+            return None
+        return tuple(int(p) for p in m.group(1).split('.')) if m.group(1) else (0,)
+
+    @staticmethod
+    def _runtimeEnum():
+        """Runtime identifiers in this botocore's Lambda model. Read through
+        botocore's loader, which handles the gzipped service-2.json.gz that
+        current botocore ships (the old path to service-2.json only existed
+        after scripts/unzip_botocore_lambda_runtime.py)."""
+        enum = Config.get('lambdaRunTimeEnum', False)
+        if enum is False:
+            try:
+                enum = list(botocore.session.get_session().get_service_model('lambda')
+                            .shape_for('Runtime').enum or [])
+            except Exception as e:
+                print(f"Skipped runtime version check: Lambda runtime list unavailable ({e})")
+                enum = []
+            Config.set('lambdaRunTimeEnum', enum)
+        return enum
+
     def _check_runtime(self):
-        if not os.path.exists(self.RUNTIME_PATH):
-            print("Skipped runtime version check due to unable to locate runtime option path")
-            return
-        
         ## Container based will skip
-        if self.lambda_['PackageType'] != 'Zip':
+        if self.lambda_.get('PackageType') != 'Zip':
             return
 
-        arr = Config.get('lambdaRunTimeList', False)
-        if arr == False:
-            with open(self.RUNTIME_PATH, 'r') as f:
-                arr = json.load(f)
-                
-            Config.set('lambdaRunTimeList', arr)
+        runtime = self.lambda_.get('Runtime') or ''
+        if any(runtime.startswith(p) for p in self.CUSTOM_RUNTIME_PREFIX):
+            return
 
-        runtime = self.lambda_['Runtime']
-
-        runtime_prefix = ''
-        runtime_version = ''
-
-        for prefix in self.CUSTOM_RUNTIME_PREFIX:
-            if runtime.startswith(prefix):
-                return
-
-        for prefix in self.RUNTIME_PREFIX:
-            if runtime.startswith(prefix):
-                runtime_prefix = prefix
-
-                replace_arr = [runtime_prefix]
-                if prefix in ['go', 'nodejs']:
-                    replace_arr.append('.x')
-                if prefix == 'nodejs':
-                    replace_arr.append('-edge')
-
-                runtime_version = runtime
-                for item in replace_arr:
-                    runtime_version = runtime_version.replace(item, '')
-                break
-
+        ## First matching prefix wins: 'dotnetcore' is listed before 'dotnet'.
+        prefix = next((p for p in self.RUNTIME_PREFIX if runtime.startswith(p)), None)
         # skip java check
-        if runtime_prefix == 'java':
+        if prefix is None or prefix == 'java':
+            return
+        current = self._runtimeFamilyVersion(runtime, prefix)
+        if current is None:
             return
 
-        for option in arr['shapes']['Runtime']['enum']:
-            if not option.startswith(runtime_prefix):
-                continue
-            else:
-                option_version = option
-                for item in replace_arr:
-                    option_version = option_version.replace(item, '')
-                if option_version == '':
-                    option_version = 0
-
-                if float(option_version) > float(runtime_version):
-                    self.results['lambdaRuntimeUpdate'] = [-1, runtime]
-                    return
+        for option in self._runtimeEnum():
+            newer = self._runtimeFamilyVersion(option, prefix)
+            if newer is not None and newer > current:
+                self.results['lambdaRuntimeUpdate'] = [-1, runtime]
+                return
 
         return
     

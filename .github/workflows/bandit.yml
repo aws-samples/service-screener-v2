@@ -15,24 +15,26 @@ jobs:
     permissions:
       contents: read
       security-events: write
-      actions: read
 
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.x'
 
       - name: Install Bandit
-        run: pip install bandit[sarif]
+        run: pip install 'bandit[sarif]==1.9.4'
 
+      # Fail only on HIGH severity + HIGH confidence (-lll -iii). The SARIF still
+      # uploads on failure so the finding shows in the Security tab.
       - name: Run Bandit Scan
-        run: bandit -r . -f sarif -o bandit-results.sarif --skip B310 --exit-zero
+        run: bandit -r . -f sarif -o bandit-results.sarif --skip B310 -lll -iii
 
       - name: Upload SARIF results
-        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3.39.5
         with:
           sarif_file: bandit-results.sarif

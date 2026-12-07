@@ -1,7 +1,39 @@
-import math, ast
+import math, ast, operator
 
 from utils.Tools import _pr
 from .RdsCommon import RdsCommon
+
+_ARITH_OPS = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.FloorDiv: operator.floordiv,
+}
+
+def _evalArithmetic(expr):
+    """Evaluate a parameter formula such as '2147483648*3/4'.
+
+    Only numbers and + - * / // are accepted. Anything else returns None.
+    """
+    def _ev(node):
+        if isinstance(node, ast.Expression):
+            return _ev(node.body)
+        if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+            return node.value
+        if isinstance(node, ast.BinOp) and type(node.op) in _ARITH_OPS:
+            return _ARITH_OPS[type(node.op)](_ev(node.left), _ev(node.right))
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+            v = _ev(node.operand)
+            return -v if isinstance(node.op, ast.USub) else v
+        raise ValueError('unsupported expression')
+
+    if not isinstance(expr, str) or len(expr) > 200:
+        return None
+    try:
+        return _ev(ast.parse(expr.strip(), mode='eval'))
+    except (SyntaxError, ValueError, TypeError, ZeroDivisionError, RecursionError):
+        return None
 
 class RdsMssql(RdsCommon):
     def __init__(self, db, rdsClient, ctClient, cwClient):
@@ -64,6 +96,20 @@ class RdsMssql(RdsCommon):
         if int(costT) <= defaultThreshold:
             self.results['MSSQL__ParamCostThresholdTooLow'] = [-1, "Recommended: >{}<br>Current:{}".format(recommendedThreshold, costT)]
     
+    @staticmethod
+    def _paramToNumber(value):
+        # RDS returns parameter values as strings; accept int, float or a numeric string
+        if isinstance(value, bool):
+            return None
+        if isinstance(value, str):
+            try:
+                value = float(value.strip())
+            except ValueError:
+                return None
+        if not isinstance(value, (int, float)) or not math.isfinite(value):
+            return None
+        return value
+
     def _checkParamMaxServerMemory(self):
         if self.isCustom:
             return
@@ -86,14 +132,26 @@ class RdsMssql(RdsCommon):
         
         memInKBytes = self.instInfo['specification']['memoryInGiB'] * GbToKbRatio
         
-        maxMemorySettings = self.dbParams['max server memory (mb)']
-        if 'DBInstanceClassMemory' in maxMemorySettings:
+        maxMemorySettings = self.dbParams.get('max server memory (mb)')
+        if isinstance(maxMemorySettings, str) and 'DBInstanceClassMemory' in maxMemorySettings:
             maxMemorySettings = maxMemorySettings.replace("{", "")
             maxMemorySettings = maxMemorySettings.replace("}", "")
             
             # Safely evaluate arithmetic expression with DBInstanceClassMemory
+            # memInKBytes is bytes/1024, so an MB formula yields GiB here
             maxMemorySettings = maxMemorySettings.replace("DBInstanceClassMemory", str(memInKBytes))
-            maxMemorySettings = ast.literal_eval(maxMemorySettings) if maxMemorySettings.isdigit() else eval(maxMemorySettings, {"__builtins__": {}})  # nosec B307
+            maxMemorySettings = _evalArithmetic(maxMemorySettings)
+            if maxMemorySettings is None or maxMemorySettings == 0:
+                return
+        else:
+            # A plain value ("2147483647", 4096, 4096.0) is in MB; use GiB like memRecommend
+            maxMemorySettings = self._paramToNumber(maxMemorySettings)
+            if maxMemorySettings is None:
+                return
+            maxMemorySettings = maxMemorySettings / 1024
+        
+        if not isinstance(maxMemorySettings, (int, float)) or isinstance(maxMemorySettings, bool) or maxMemorySettings <= 0:
+            return
         
         ## Need to be review
         diff = (memRecommend - maxMemorySettings)/maxMemorySettings

@@ -1,3 +1,4 @@
+from html import escape
 import ast, json, os, re, traceback
 
 import constants as _C
@@ -341,7 +342,7 @@ class WAFS2027(Framework):
             if o == CHECK_FAIL:
                 tmp = ['<ul>']
                 for _reg, _affected in v['r'].items():
-                    tmp.append("<li><b>[" + _reg + "]</b>" + ", ".join(_affected) + "</li>")
+                    tmp.append("<li><b>[" + escape(str(_reg)) + "]</b>" + ", ".join(escape(str(r)) for r in _affected) + "</li>")
                 tmp.append("</ul>")
                 c = "<dt class='text-danger'><i class='fas fa-times'></i> [{}] - {}</dt>{}</dd>".format(
                     v['c'], v['d'], "".join(tmp))

@@ -2,6 +2,7 @@ import datetime
 import json
 
 from services.Evaluator import Evaluator
+from utils import PolicyPrincipal
 
 
 class SecretsmanagerCommon(Evaluator):
@@ -30,14 +31,6 @@ class SecretsmanagerCommon(Evaluator):
     UNUSED_DAYS = 90
     STALE_CHANGE_DAYS = 365
     MAX_NONCURRENT_VERSIONS = 10
-
-    # Conditions that legitimately scope an otherwise-open statement.
-    SCOPING_CONDITION_KEYS = {
-        'aws:SourceAccount', 'aws:SourceArn', 'aws:SourceOwner',
-        'aws:PrincipalOrgID', 'aws:PrincipalOrgPaths',
-        'aws:PrincipalAccount', 'aws:PrincipalArn',
-        'secretsmanager:ResourceTag',
-    }
 
     # For the cross-account check, only org-scoping / explicit-principal
     # conditions count as adequate scoping.
@@ -207,12 +200,7 @@ class SecretsmanagerCommon(Evaluator):
 
         offending = []
         for i, stmt in enumerate(self._policyStatements()):
-            if stmt.get('Effect') != 'Allow':
-                continue
-            if not self._principalIsWildcard(stmt.get('Principal')):
-                continue
-            if self._conditionHasAnyKey(stmt.get('Condition'),
-                                        self.SCOPING_CONDITION_KEYS):
+            if not PolicyPrincipal.statementIsPublic(stmt):
                 continue
             offending.append(stmt.get('Sid', f"stmt{i}"))
 
@@ -250,15 +238,15 @@ class SecretsmanagerCommon(Evaluator):
             if stmt.get('Effect') != 'Allow':
                 continue
             # Wildcard principals are reported by smResourcePolicyPublicAccess.
-            if self._principalIsWildcard(stmt.get('Principal')):
+            if PolicyPrincipal.principalIsWildcard(stmt.get('Principal')):
                 continue
 
             external = self._externalAccountsInPrincipal(stmt.get('Principal'), owner)
             if not external:
                 continue
 
-            if self._conditionHasAnyKey(stmt.get('Condition'),
-                                        self.CROSS_ACCOUNT_CONDITION_KEYS):
+            if PolicyPrincipal.conditionScopes(stmt.get('Condition'),
+                                               onlyKeys=self.CROSS_ACCOUNT_CONDITION_KEYS):
                 continue
 
             sid = stmt.get('Sid', f"stmt{i}")
@@ -555,35 +543,6 @@ class SecretsmanagerCommon(Evaluator):
         if isinstance(stmts, dict):
             return [stmts]
         return stmts if isinstance(stmts, list) else []
-
-    @staticmethod
-    def _principalIsWildcard(principal):
-        if principal is None:
-            return False
-        if principal == '*':
-            return True
-        if isinstance(principal, dict):
-            for v in principal.values():
-                if v == '*':
-                    return True
-                if isinstance(v, list) and '*' in v:
-                    return True
-        return False
-
-    @staticmethod
-    def _conditionHasAnyKey(condition, keys):
-        if not condition or not isinstance(condition, dict):
-            return False
-        for opBlock in condition.values():
-            if not isinstance(opBlock, dict):
-                continue
-            for key in opBlock.keys():
-                if key in keys:
-                    return True
-                # secretsmanager:ResourceTag/<name> style keys
-                if '/' in key and key.split('/', 1)[0] in keys:
-                    return True
-        return False
 
     @staticmethod
     def _ownerAccountFromArn(arn):

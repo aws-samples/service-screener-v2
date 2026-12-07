@@ -336,7 +336,8 @@
             "BP01": [
                 "bedrock.bedrockServiceLimitAgents",
                 "bedrock.bedrockServiceLimitKnowledgeBases",
-                "bedrock.bedrockServiceLimitGuardrails"
+                "bedrock.bedrockServiceLimitGuardrails",
+                "bedrock.bedrockNoAiBudget"
             ]
         },
         "AGENTSUS01": {

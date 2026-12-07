@@ -33,6 +33,15 @@
 ################################################################################
 
 set -u
+# Scratch files go in one private dir per run (honours TMPDIR), so two runs
+# never share a file. scripts/e2e-emulator.sh passes its run dir in
+# SEED_TMPDIR and removes it; run alone, this script removes its own on exit.
+if [ -n "${SEED_TMPDIR:-}" ]; then
+    SEED_TMP=$SEED_TMPDIR
+else
+    SEED_TMP=$(mktemp -d)
+    trap 'rm -rf "$SEED_TMP"' EXIT
+fi
 
 REGION="${AWS_REGION:-ap-southeast-1}"
 PREFIX="ss-test"
@@ -98,7 +107,7 @@ echo -e "${GREEN}✓ S3 bucket: ${BUCKET_NAME}${NC}"
 
 echo -e "\n${GREEN}=== Step 2: Create Firehose service role ===${NC}"
 
-cat > /tmp/${PREFIX}-firehose-trust.json <<EOF
+cat > "$SEED_TMP"/${PREFIX}-firehose-trust.json <<EOF
 {
   "Version": "2012-10-17",
   "Statement": [{
@@ -112,7 +121,7 @@ EOF
 
 ROLE_JSON=$(aws iam create-role \
     --role-name "$ROLE_NAME" \
-    --assume-role-policy-document "file:///tmp/${PREFIX}-firehose-trust.json" \
+    --assume-role-policy-document "file://$SEED_TMP/${PREFIX}-firehose-trust.json" \
     --output json 2>&1) || {
         echo -e "${RED}✗ IAM role create failed${NC}"; echo "$ROLE_JSON" | head -3; exit 1;
     }
@@ -121,7 +130,7 @@ log "IAM_ROLE:${ROLE_NAME}"
 echo -e "${GREEN}✓ IAM role: ${ROLE_ARN}${NC}"
 
 # Minimum IAM permissions the role needs to write to the bucket
-cat > /tmp/${PREFIX}-firehose-inline.json <<EOF
+cat > "$SEED_TMP"/${PREFIX}-firehose-inline.json <<EOF
 {
   "Version": "2012-10-17",
   "Statement": [{
@@ -145,7 +154,7 @@ EOF
 aws iam put-role-policy \
     --role-name "$ROLE_NAME" \
     --policy-name "${PREFIX}-firehose-s3-write" \
-    --policy-document "file:///tmp/${PREFIX}-firehose-inline.json" > /dev/null 2>&1
+    --policy-document "file://$SEED_TMP/${PREFIX}-firehose-inline.json" > /dev/null 2>&1
 
 echo -e "${GREEN}✓ Inline S3 policy attached${NC}"
 echo -e "${YELLOW}⚠ Waiting 15s for IAM role to propagate...${NC}"
@@ -164,7 +173,7 @@ echo -e "\n${GREEN}=== Step 3: Create insecure Firehose delivery stream ===${NC}
 #   - BufferingHints.SizeInMBs=1           (minimum allowed by AWS)
 #
 # CompressionFormat=UNCOMPRESSED is default; kept explicit.
-cat > /tmp/${PREFIX}-firehose-config.json <<EOF
+cat > "$SEED_TMP"/${PREFIX}-firehose-config.json <<EOF
 {
   "DeliveryStreamName": "${STREAM_NAME}",
   "DeliveryStreamType": "DirectPut",
@@ -190,7 +199,7 @@ cat > /tmp/${PREFIX}-firehose-config.json <<EOF
 EOF
 
 STREAM_JSON=$(aws firehose create-delivery-stream \
-    --cli-input-json "file:///tmp/${PREFIX}-firehose-config.json" \
+    --cli-input-json "file://$SEED_TMP/${PREFIX}-firehose-config.json" \
     --region "$REGION" \
     --output json 2>&1) || {
         echo -e "${RED}✗ Delivery stream create failed${NC}"; echo "$STREAM_JSON" | head -10; exit 1;
@@ -228,6 +237,6 @@ echo "Next:"
 echo "  1. cd ../../.. && python3 main.py --regions $REGION --services firehose --beta 1 --sequential 1"
 echo "  2. cd services/firehose/simulation && ./cleanup_test_resources.sh"
 
-rm -f /tmp/${PREFIX}-firehose-trust.json \
-      /tmp/${PREFIX}-firehose-inline.json \
-      /tmp/${PREFIX}-firehose-config.json
+rm -f "$SEED_TMP"/${PREFIX}-firehose-trust.json \
+      "$SEED_TMP"/${PREFIX}-firehose-inline.json \
+      "$SEED_TMP"/${PREFIX}-firehose-config.json

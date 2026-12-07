@@ -6,6 +6,8 @@ import botocore
 from utils.Config import Config
 from utils.Policy import Policy
 from services.Evaluator import Evaluator
+from services.ec2.drivers.Ec2Vpc import vpcHasFlowLog
+from services.ec2.drivers.Ec2NetworkInterface import getSubnetRouting
 
 class EksCommon(Evaluator):
     OUTBOUNDSGMINIMALRULES = {
@@ -833,4 +835,124 @@ class EksCommon(Evaluator):
         except Exception as e:
             print(f"Unexpected error checking storage drivers for cluster {self.cluster}: {e}")
             
+        return
+
+    def _vpcFlowLogs(self, vpcId):
+        """Flow logs attached to one VPC, read once per scan (several clusters can share a VPC)."""
+        def load():
+            out = []
+            paginator = self.ec2Client.get_paginator('describe_flow_logs')
+            for page in paginator.paginate(Filters=[{'Name': 'resource-id', 'Values': [vpcId]}]):
+                out.extend(page.get('FlowLogs', []) or [])
+            return out
+        key = ('ec2.describe_flow_logs', self.ec2Client.meta.region_name, vpcId)
+        return self._sharedMemo(key, load)
+
+    def _checkVpcFlowLogsDisabled(self):
+        """
+        The cluster VPC should have a VPC flow log that records rejected traffic
+        (TrafficType ALL or REJECT), the same rule as ec2.VPCFlowLogEnabled, so
+        node and pod network traffic can be investigated. Scoped to the cluster
+        so the finding names it.
+        """
+        key = 'eksVpcFlowLogsDisabled'
+        vpcId = ((self.clusterInfo or {}).get('resourcesVpcConfig') or {}).get('vpcId')
+        if not vpcId:
+            self.results[key] = [0, 'Unable to evaluate (cluster VPC not returned)']
+            return
+        try:
+            flowLogs = self._vpcFlowLogs(vpcId)
+        except botocore.exceptions.ClientError as e:
+            self.results[key] = [0, 'Unable to evaluate (' + self._errCode(e) + ')']
+            return
+
+        if vpcHasFlowLog(flowLogs, vpcId):
+            self.results[key] = [1, 'VPC flow log enabled on ' + vpcId]
+        elif flowLogs:
+            self.results[key] = [-1, vpcId + ' has only ACCEPT flow logs; rejected traffic is not recorded']
+        else:
+            self.results[key] = [-1, 'No VPC flow log on ' + vpcId]
+        return
+
+    def _checkWorkersInPublicSubnets(self):
+        """
+        Managed node group subnets should be private. A subnet is public when its
+        effective route table sends 0.0.0.0/0 or ::/0 to an internet gateway, or it
+        has MapPublicIpOnLaunch=true. FAIL when a node group uses a public subnet;
+        0 (review) when only cluster subnets are public. Uses the
+        shared per-region subnet routing from the EC2 driver (describe_route_tables
+        and describe_subnets, read once per scan). Fargate profiles and
+        self-managed nodes are not evaluated.
+        """
+        key = 'eksWorkersInPublicSubnets'
+        vpcConfig = (self.clusterInfo or {}).get('resourcesVpcConfig') or {}
+
+        ## subnetId -> set of users ('cluster', 'nodegroup <name>')
+        users = {}
+        for sid in vpcConfig.get('subnetIds', []) or []:
+            users.setdefault(sid, set()).add('cluster')
+
+        unable = []
+        try:
+            nodeGroups = []
+            for page in self._clusterListPages('list_nodegroups'):
+                nodeGroups += page.get('nodegroups', []) or []
+            for ngName in nodeGroups:
+                try:
+                    ng = self._describeNodegroup(ngName).get('nodegroup', {}) or {}
+                except botocore.exceptions.ClientError as e:
+                    unable.append('nodegroup ' + ngName + ' (' + self._errCode(e) + ')')
+                    continue
+                for sid in ng.get('subnets', []) or []:
+                    users.setdefault(sid, set()).add('nodegroup ' + ngName)
+        except botocore.exceptions.ClientError as e:
+            unable.append('list_nodegroups (' + self._errCode(e) + ')')
+
+        if not users:
+            self.results[key] = [0, 'Unable to evaluate (no subnets returned' + ('; ' + '; '.join(unable) if unable else '') + ')']
+            return
+
+        routing = getSubnetRouting(self.ec2Client)
+        if routing.get('error'):
+            self.results[key] = [0, 'Unable to evaluate (' + routing['error'] + ')']
+            return
+
+        ## Node group subnets in public subnets FAIL. Public cluster-only subnets are
+        ## often deliberate (EKS places internet-facing load balancers there), so
+        ## they are reported for review (0), not failed.
+        publicNodes, publicCluster, unknown = [], [], []
+        for sid in sorted(users):
+            who = ', '.join(sorted(users[sid]))
+            entry = routing['subnets'].get(sid)
+            reasons = []
+            if entry is not None and entry.get('igwRoutes'):
+                reasons.append(', '.join(entry['igwRoutes']))
+            if (routing.get('mapPublicIp') or {}).get(sid):
+                reasons.append('MapPublicIpOnLaunch=true')
+            if reasons:
+                item = sid + ' [' + who + '] (' + '; '.join(reasons) + ')'
+                if users[sid] == {'cluster'}:
+                    publicCluster.append(item)
+                else:
+                    publicNodes.append(item)
+            elif entry is None:
+                unknown.append(sid)
+
+        if publicNodes:
+            msg = 'Node group in public subnet: ' + '; '.join(publicNodes)
+            if publicCluster:
+                msg += '. Public cluster subnet(s): ' + '; '.join(publicCluster)
+            self.results[key] = [-1, msg]
+        elif unknown or unable:
+            parts = []
+            if unknown:
+                parts.append('route table not visible for ' + ', '.join(unknown) + '; shared VPC?')
+            parts += unable
+            self.results[key] = [0, 'Unable to evaluate (' + '; '.join(parts) + ')']
+        elif publicCluster:
+            self.results[key] = [0, 'Review: node groups are in private subnets, but cluster subnet(s) are public: '
+                                 + '; '.join(publicCluster) + '. Internet-facing load balancers may need public '
+                                 + 'subnets; worker nodes should not use them']
+        else:
+            self.results[key] = [1, 'Private subnet(s): ' + ', '.join(sorted(users))]
         return

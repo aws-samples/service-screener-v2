@@ -1,0 +1,91 @@
+name: E2E (AWS Emulator)
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+    inputs:
+      services:
+        description: 'fast, full, or a comma list from FULL_SERVICES in scripts/e2e-emulator.sh'
+        default: 'full'
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    # Full set: ~12 min of seeds + scan locally, plus installs on a 2-vCPU runner.
+    timeout-minutes: 40
+    env:
+      # Pull requests run the fast set; pushes to main run every seeded service.
+      E2E_SERVICES: ${{ inputs.services || (github.event_name == 'pull_request' && 'fast') || 'full' }}
+      E2E_LOG_DIR: ${{ github.workspace }}/e2e-logs
+      EMULATOR_TELEMETRY: 'off'
+      # Signing key of the AWS Emulator RPM ("SSM Publishing <ssm-publishing@amazon.com>")
+      EMULATOR_KEY_FPR: 98BCF336A3BE53B734E967C52E5BF49BD940F624
+      # Pinned release; the catalog is .../LTS/versions.json (entry 1.0.1016.1 is
+      # file 1.0.1016-1). Bump on purpose: only the latest release gets security fixes.
+      EMULATOR_URL: https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/aws-emulator-1.0.1016-1-x86_64.rpm
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          # 3.14 exercises the forkserver default that PR #71 guards against.
+          python-version: '3.14'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          # e2e job only: botocore 1.44.17 moved Athena to the rest-json protocol,
+          # and the pinned emulator (1.0.1016, also 1.0.1046) still wants awsJson
+          # (x-amz-target), so every Athena call fails with SerializationException
+          # and the scan sees 0 workgroups. 1.44.16 is the requirements.txt floor.
+          # Remove this pin once EMULATOR_URL points at a release that accepts
+          # rest-json Athena (scripts/e2e-emulator.sh fails on SerializationException).
+          pip install 'botocore==1.44.16' 'boto3==1.44.16'
+
+      # Fails closed: no extraction unless the RPM is signed by the pinned key.
+      - name: Download and verify the AWS Emulator
+        run: |
+          mkdir -p "$RUNNER_TEMP/emu" && cd "$RUNNER_TEMP/emu"
+          curl -fsSL -o emu.rpm "$EMULATOR_URL"
+          curl -fsSL -o emu.rpm.sig "$EMULATOR_URL.sig"
+          curl -fsSL -o key.asc https://downloads.aws.com/keys/gpg/current.asc
+          export GNUPGHOME="$RUNNER_TEMP/emu/gnupg"
+          mkdir -m 700 "$GNUPGHOME"
+          gpg --batch --import key.asc
+          gpg --batch --with-colons --fingerprint | grep -qx "fpr:::::::::$EMULATOR_KEY_FPR:" \
+            || { echo "Unexpected signing key" >&2; exit 1; }
+          gpg --batch --status-file status.txt --verify emu.rpm.sig emu.rpm
+          # VALIDSIG: field 3 is the signing key, the last field its primary key.
+          # Accept the pin in either, so a signing subkey also passes.
+          awk -v fpr="$EMULATOR_KEY_FPR" '$1 == "[GNUPG:]" && $2 == "VALIDSIG" && ($3 == fpr || $NF == fpr) { ok = 1 }
+            END { exit !ok }' status.txt \
+            || { echo "Bad emulator signature" >&2; exit 1; }
+          sudo apt-get update -qq && sudo apt-get install -y -qq rpm2cpio cpio >/dev/null
+          rpm2cpio emu.rpm | cpio -idm --quiet
+          echo "AWS_EMULATOR_BIN=$RUNNER_TEMP/emu/opt/aws-emulator/bin/aws-emulator" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/emu/opt/aws-emulator/bin/aws-emulator" --version
+          echo "::notice title=AWS Emulator::$("$RUNNER_TEMP/emu/opt/aws-emulator/bin/aws-emulator" --version | head -1)"
+
+      # The script binds the emulator to 127.0.0.1 and refuses to run unless STS
+      # resolves to it. No AWS credentials exist in this job.
+      - name: Seed and scan
+        run: bash scripts/e2e-emulator.sh
+
+      - name: Upload report and logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-emulator
+          path: |
+            output.zip
+            e2e-logs/
+          if-no-files-found: warn
+          retention-days: 14

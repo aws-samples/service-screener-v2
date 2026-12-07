@@ -1,0 +1,6 @@
+# Commits that only re-indent or move code. Use with:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# GitHub's blame view reads this file automatically.
+
+# main.py: move script body into main() (#71)
+7ebb95f5f28d1c4133717a1d569f626e76ba1fc1

@@ -7,6 +7,7 @@ from pprint import pprint
 from utils.Config import Config
 from typing import Set, Dict, Union
 from ipaddress import ip_address as IPAddress
+from urllib.parse import urlparse
 from functools import lru_cache
 from functools import lru_cache
 from functools import lru_cache
@@ -32,6 +33,27 @@ def _warn(s, forcePrint=True):
 def _printStatus(status, s, forcePrint = False):
     p = "["+status+"] "+ s
     _pr(p, forcePrint)
+
+EXTERNAL_LINK_REL = 'noopener noreferrer nofollow'
+
+def isExternalUrl(url):
+    """True when the URL names a host: scheme://host or protocol-relative //host.
+
+    Browsers drop tab/CR/LF and read '\\' as '/', so '/\\evil.com' is //evil.com too.
+    """
+    u = re.sub(r'[\t\r\n]', '', str(url or '')).strip().replace('\\', '/')
+    return bool(urlparse(u).netloc)
+
+def htmlLink(href, text):
+    """<a> for the report. External links open in a new tab with EXTERNAL_LINK_REL.
+
+    href stays the LAST attribute and is single-quoted: ExcelBuilder._formatHyperlink
+    reads the URL as the text between "href='" and the first "'>".
+    href and text are inserted as given (callers pass trusted rule config), same as before.
+    """
+    if isExternalUrl(href):
+        return "<a target='_blank' rel='{}' href='{}'>{}</a>".format(EXTERNAL_LINK_REL, href, text)
+    return "<a href='{}'>{}</a>".format(href, text)
 
 @lru_cache(maxsize=1024)
 def checkIsPrivateIp(ipaddr):
