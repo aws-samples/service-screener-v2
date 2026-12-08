@@ -31,12 +31,17 @@ aws ec2 describe-vpc-block-public-access-options --region "$AWS_REGION" \
 | BPA mode | Network mode | Set before `cdk deploy` |
 |---|---|---|
 | `off` | Public (default) | nothing |
-| `block-ingress` | NAT | `SSV2_NETWORK=nat` |
+| `block-ingress` | NAT | `SSV2_NETWORK=nat` and `SSV2_CONFIRM_NAT_COST=yes` |
 | `block-bidirectional` | Your subnets | `SUBNET_IDS=subnet-a,subnet-b` and `VPC_ID=vpc-...` |
 
 - NAT mode: the stack adds 2 private subnets, 1 NAT gateway and a free S3 gateway endpoint.
-  The task gets no public IP. The NAT gateway costs money all month (see Cost). Ask the user
-  before you turn it on.
+  The task gets no public IP. The NAT gateway costs about $36 a month all month (see Cost).
+  Ask the user before you turn it on. With `SSV2_NETWORK=nat`, `cdk synth` and
+  `cdk deploy` stop with an error that states the cost, until
+  `SSV2_CONFIRM_NAT_COST=yes` is set or `-c confirmNatCost=true` is passed (`cdk destroy`
+  does not need it). Set that only
+  after the user said yes to the cost. `deploy.sh` runs after `cdk deploy` has made the NAT
+  gateway, so it only prints the cost as a reminder.
 - `block-bidirectional` blocks NAT gateway traffic too, so NAT mode fails there. Use your
   own private subnets whose internet route BPA allows, for example through a central egress
   VPC that is excluded from BPA. The stack makes no VPC, subnets or NAT in this mode, only
@@ -84,6 +89,7 @@ Read by `cdk deploy` (`service_screener_automation_stack.py`):
 | `AWS_REGION` | yes | profile region | Set it. With only `AWS_DEFAULT_REGION` set, CDK used the profile's region and failed with `SSM parameter /cdk-bootstrap/hnb659fds/version not found in aws://<account>/<other region>`. |
 | `BUCKET_NAME` | yes | none | Used as the bucket's construct ID. The real bucket name is generated. |
 | `SSV2_NETWORK` | no | `public` | `public` or `nat`. See "Stop first". |
+| `SSV2_CONFIRM_NAT_COST` | with `SSV2_NETWORK=nat` | not set | `yes` accepts the NAT cost (about $36/month); only `yes` counts. Same as `cdk deploy -c confirmNatCost=true`. Without either, NAT mode synth stops. |
 | `SUBNET_IDS` | no | not set | Comma list of `subnet-` IDs. Needs `VPC_ID`. Not with `SSV2_NETWORK`. |
 | `VPC_ID` | with `SUBNET_IDS` | not set | The VPC that holds `SUBNET_IDS`. |
 | `CROSS_ACCOUNT_ROLE_NAMES` | no | `ServiceScreenerAutomationRole,ServiceScreenerAssumeRole,OrganizationAccountAccessRole` | Role names the job may assume. Setting it replaces the list. |
@@ -130,6 +136,7 @@ export AWS_REGION=us-east-1 AWS_DEFAULT_REGION=us-east-1
 aws sts get-caller-identity --query Account --output text   # confirm with the user
 export BUCKET_NAME=screener-results
 # export SSV2_NETWORK=nat                                   # only per "Stop first"
+# export SSV2_CONFIRM_NAT_COST=yes                          # with nat, only after the user said yes to ~$36/month
 
 cd usecases/scheduler/src/infra
 pip install -r requirements.txt
@@ -257,7 +264,10 @@ cdk destroy --force
 ```
 
    `cdk destroy` synthesizes the app first, so keep `BUCKET_NAME` set and the network
-   variables valid (for example, `VPC_ID` alone fails). The NAT gateway, its Elastic IP and
+   variables valid (for example, `VPC_ID` alone fails). The NAT cost confirmation is not
+   needed: with `SSV2_NETWORK=nat` and no `SSV2_CONFIRM_NAT_COST`, `cdk destroy` still runs,
+   because the cost gate is an error annotation that only synth, deploy and diff check.
+   The NAT gateway, its Elastic IP and
    the VPC are part of the stack and go with it. `cdk destroy` has not been run in a real
    account yet, so always check step 4.
 
@@ -293,9 +303,12 @@ aws ec2 describe-nat-gateways --filter Name=state,Values=pending,available \
 
 - Default and `SUBNET_IDS` modes, idle: about $0.02 a month (ECR storage). No running
   tasks, DynamoDB on demand.
-- NAT mode adds, from the README (us-east-1): about $32 a month for the NAT gateway, plus
-  $0.045 per GB it processes (S3 traffic skips it through the endpoint), plus about $3.60 a
-  month for its public IPv4 address. It runs all month, not only during scans. Measured:
+- NAT mode adds about $36 a month, from the README (us-east-1, 30-day month): about $32 a
+  month for the NAT gateway ($0.045 an hour), plus $0.045 per GB it processes (S3 traffic
+  skips it through the endpoint), plus about $3.60 a month for its public IPv4 address
+  ($0.005 an hour). It runs all month, not only during scans. That is about 85 times the
+  default mode with five weekly configs. In NAT mode `cdk synth`/`cdk deploy` stop until the
+  cost is accepted, then print a `ssv2:natCost` warning. Measured:
   two NAT test runs of about 19 minutes each cost about $0.05 in total.
 - From the README: about $0.10 a month for one weekly config, $0.42 a month for five
   (default mode).
