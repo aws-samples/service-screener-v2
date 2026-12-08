@@ -16,10 +16,11 @@ SCHED = os.path.join(os.path.dirname(__file__), '..', 'usecases', 'scheduler', '
 DEPLOY = os.path.join(SCHED, 'infra', 'deploy.sh')
 REGION = 'us-east-1'
 
-# Answers the four calls deploy.sh makes; put-item writes its --item to $PUT_ITEM_OUT
+# Answers the calls deploy.sh makes (service-quotas is kept for older tests; deploy.sh no
+# longer calls it); put-item writes its --item to $PUT_ITEM_OUT
 STUB_AWS = r'''#!/bin/bash
 case "$1 $2" in
-  "service-quotas list-services") echo '["ec2", "rds"]' ;;
+  "service-quotas list-services") printf 'ec2\trds\n' ;;
   "ec2 describe-regions") printf 'us-east-1\tap-southeast-1\n' ;;
   "cloudformation describe-stacks") echo tbl ;;
   "dynamodb put-item")

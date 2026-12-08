@@ -97,21 +97,29 @@ Read by `src/infra/deploy.sh` (the first schedule config):
 | Variable | Required | Example | Notes |
 |---|---|---|---|
 | `NAME` | yes | `scheduler-sample` | Config ID, DynamoDB key. |
-| `EMAIL_LIST` | yes | `ops@example.com` | Comma list, no spaces. |
-| `SERVICES` | must be set, may be empty | `ec2,rds` | Empty = all services. No spaces. |
-| `REGIONS` | must be set, may be empty | `ap-southeast-1,us-east-1` or `ALL` | Empty = `ALL`. No spaces after the commas (see below). |
+| `EMAIL_LIST` | yes | `ops@example.com` | Comma list. Trimmed and de-duplicated (see below). |
+| `SERVICES` | must be set, may be empty | `ec2,rds` | Empty = all services. Trimmed and de-duplicated. |
+| `REGIONS` | must be set, may be empty | `ap-southeast-1,us-east-1` or `ALL` | Empty = `ALL`. Trimmed and de-duplicated. |
 | `FREQUENCY` | must be set | `cron(30 0 ? * 1 *)` | EventBridge cron, UTC. Day of week as a number, 1 = Sunday: `deploy.sh` refuses day names such as `SUN`. |
 | `CROSSACCOUNTS` | yes (may be empty) | `'{"general": {...}, "accountLists": {...}}'` | Same shape as `crossAccounts.json`. |
 
-`deploy.sh` checks `SERVICES` against `aws service-quotas list-services` codes and
-`REGIONS` against `aws ec2 describe-regions`. A Service Screener name with no Service
-Quotas code of the same word is refused. Not tested against real Service Quotas codes;
-check a refused name with that command.
+`deploy.sh` checks `SERVICES` against the screener's own list, the `--services` default in
+`utils/ArguParser.py` (read with `python3` at run time, so it follows that file), and
+`REGIONS` against `aws ec2 describe-regions`, as exact text: `us-east-1.*` or `e.2` is
+refused, not read as a pattern. Service Quotas codes are not used (`cognito`, `emr`,
+`efs`, `stepfunctions` and others have different codes there). If `describe-regions` fails
+(for example AccessDenied), `deploy.sh` says it could not list regions.
 
-`deploy.sh` stores each list entry as typed. `REGIONS="ap-southeast-1, us-east-1"` (the
-README example) stores `" us-east-1"` with its space. ConfigUpdater joins the set in any
-order, so the job can get `--regions ap-southeast-1, us-east-1`, and the shell then splits
-it into two arguments. Write lists without spaces.
+`EMAIL_LIST` may be empty; otherwise each entry must look like `name@domain.tld`
+(letters, digits and `._%+-` before the `@`). The DynamoDB item is built with Python
+`json.dumps`, so a quote or backslash in `NAME` or `CROSSACCOUNTS` is stored as typed.
+
+`deploy.sh` trims spaces around each entry of `EMAIL_LIST`, `SERVICES` and `REGIONS`,
+drops empty entries, and drops repeats, keeping first-seen order:
+`REGIONS="ap-southeast-1, us-east-1,ap-southeast-1,"` stores `ap-southeast-1,us-east-1`.
+Repeats matter because a DynamoDB string set refuses duplicates, so `put-item` would fail.
+ConfigUpdater trims and de-duplicates the stored sets again (and sorts them), so items
+written before this or by hand also give the job a clean `--regions` / `--services`.
 
 ## Steps
 
