@@ -8,10 +8,18 @@
 # the multi-arch index digest. To refresh it, read the new digest with
 #   docker buildx imagetools inspect public.ecr.aws/docker/library/python:3.13-slim
 # replace the digest below in a pull request, and rebuild once to check it.
-FROM --platform=linux/amd64 public.ecr.aws/docker/library/python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+#
+# The Batch job runs x86_64, so the image is linux/amd64 by default, also on Arm
+# machines. A build argument, not a constant, so `docker build` does not warn
+# (FromPlatformFlagConstDisallowed).
+ARG SCAN_PLATFORM=linux/amd64
+FROM --platform=${SCAN_PLATFORM} public.ecr.aws/docker/library/python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 
+# apt-get upgrade: the base is pinned by digest, so take Debian security fixes
+# released since then (the pinned base had HIGH openssl and util-linux CVEs).
 # jq: docker-entrypoint.sh checks CROSSACCOUNTS. curl and unzip only install the AWS CLI.
 RUN apt-get update \
+    && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends ca-certificates curl unzip jq \
     && curl -sSfL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip \
     && unzip -q /tmp/awscliv2.zip -d /tmp \

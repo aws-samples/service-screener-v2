@@ -19,13 +19,16 @@ from aws_cdk import (
     aws_logs as logs,
     custom_resources as cr,
     CustomResource,
-    CfnOutput
+    CfnOutput,
+    Annotations,
+    Fn
 )
 from aws_solutions_constructs.aws_eventbridge_lambda import EventbridgeToLambda
 from aws_cdk.aws_lambda_python_alpha import (
     PythonFunction,
 )
 from os import path, environ
+import hashlib
 import re
 # subprocess only runs git with fixed arguments (see _git)
 import subprocess  # nosec B404
@@ -89,6 +92,57 @@ def screenerImage():
             raise ValueError("SCREENER_IMAGE must be pinned by digest (@sha256:...) or a fixed tag, not latest: " + image)
     return image
 
+SUBNET_ID = re.compile(r"subnet-[0-9a-f]{8,17}")
+VPC_ID = re.compile(r"vpc-[0-9a-f]{8,17}")
+
+# Prices: us-east-1, 30-day month, see README "Costs". Keep in step with README, AGENTS.md, deploy.sh.
+NAT_COST = ("NAT mode (SSV2_NETWORK=nat) costs about $36/month in us-east-1, 24/7 whatever "
+    "the scan schedule: NAT gateway about $32/month, its public IPv4 address about "
+    "$3.60/month, plus $0.045 per GB it processes (S3 traffic skips it). Use it only "
+    "if VPC Block Public Access needs it. See usecases/scheduler/README.md Costs.")
+
+
+def natCostConfirmed(node):
+    """True if the user accepted the NAT cost: SSV2_CONFIRM_NAT_COST=yes or -c confirmNatCost=true."""
+    if environ.get("SSV2_CONFIRM_NAT_COST", "") == "yes":
+        return True
+    return str(node.try_get_context("confirmNatCost")).lower() == "true"
+
+
+def networkMode():
+    """Where the scan task runs, from SSV2_NETWORK, SUBNET_IDS and VPC_ID.
+
+    Returns ("public", None, None), ("nat", None, None) or ("subnets", vpc_id, [subnet ids]).
+    public (default): new VPC, public subnets, no NAT, the task gets a public IP.
+    nat: new VPC, private subnets with one NAT gateway, no public IP on the task.
+    subnets: the user's own private subnets (SUBNET_IDS + VPC_ID); no VPC or NAT is created.
+    """
+    mode = environ.get("SSV2_NETWORK", "").strip().lower()
+    subnets_raw = environ.get("SUBNET_IDS", "").strip()
+    vpc_id = environ.get("VPC_ID", "").strip()
+    if mode not in ("", "public", "nat"):
+        raise ValueError("SSV2_NETWORK must be public or nat (or unset): " + mode)
+    if not subnets_raw:
+        if vpc_id:
+            raise ValueError("VPC_ID is only used with SUBNET_IDS. Set SUBNET_IDS too, or unset VPC_ID")
+        return (mode or "public", None, None)
+    if mode:
+        raise ValueError("Set either SSV2_NETWORK or SUBNET_IDS, not both")
+    subnets = []
+    for s in subnets_raw.split(","):
+        s = s.strip()
+        if not s:
+            continue
+        if not SUBNET_ID.fullmatch(s):
+            raise ValueError("Invalid subnet ID in SUBNET_IDS: " + s)
+        if s not in subnets:
+            subnets.append(s)
+    if not subnets:
+        raise ValueError("SUBNET_IDS has no subnet IDs")
+    if not VPC_ID.fullmatch(vpc_id):
+        raise ValueError("SUBNET_IDS needs VPC_ID, the vpc-... ID that holds those subnets: " + vpc_id)
+    return ("subnets", vpc_id, subnets)
+
 def crossAccountRoleArns():
     names = environ.get("CROSS_ACCOUNT_ROLE_NAMES", "").strip() or DEFAULT_CROSS_ACCOUNT_ROLE_NAMES
     arns = []
@@ -112,24 +166,7 @@ class ServiceScreenerAutomationStack(Stack):
         bucket_name = environ["BUCKET_NAME"]
         prefix="Screener"
 
-        vpc = ec2.Vpc(self, "VPC",
-                    max_azs=2,
-                    nat_gateways=0,
-                    subnet_configuration=[
-                        ec2.SubnetConfiguration(
-                            name="Public",
-                            subnet_type=ec2.SubnetType.PUBLIC,
-                            cidr_mask=24
-                        )
-                        # ),
-                        # ec2.SubnetConfiguration(
-                        #     name="Isolated",
-                        #     subnet_type=ec2.SubnetType.PRIVATE_ISOLATED,
-                        #     cidr_mask=24
-                        # )
-                    ]
-        
-        )
+        vpc, task_subnets, public_ip, network_key = self.network()
         # Server access logs for the results bucket. This bucket does not log
         # itself. Log objects expire after 90 days to bound storage cost.
         access_log_bucket = s3.Bucket(self, "AccessLogBucket",
@@ -157,8 +194,12 @@ class ServiceScreenerAutomationStack(Stack):
             server_access_logs_prefix="access-logs/"
         )
         #Create Batch
-        batch_compute_env = batch.FargateComputeEnvironment(self, "ScreenerEnv",
+        # CloudFormation cannot update a Fargate compute environment's subnets in place
+        # (Batch rejects it, and the rollback fails the same way). A new ID per network
+        # replaces it instead; the job queue moves to the new one.
+        batch_compute_env = batch.FargateComputeEnvironment(self, "ScreenerEnv" + network_key,
             vpc=vpc,
+            vpc_subnets=task_subnets,
             spot=True
         )
         # Tags.of(batch_compute_env).add("Application", "Screener")
@@ -210,7 +251,7 @@ class ServiceScreenerAutomationStack(Stack):
                 fargate_cpu_architecture=ecs.CpuArchitecture.X86_64,
                 fargate_operating_system_family=ecs.OperatingSystemFamily.LINUX,
                 job_role=job_role_,
-                assign_public_ip=True,
+                assign_public_ip=public_ip,
             ),
         )
         if image_build:
@@ -253,6 +294,7 @@ class ServiceScreenerAutomationStack(Stack):
             handler="configUpdater.lambda_handler",
             code=lambda_.Code.from_asset(path.join(dirname, "../../lambda/ssv2_configUpdater")),
             timeout=Duration.minutes(5),
+            log_group=self.functionLogs("ScreenerUpdate"),
             # dead_letter_topic=
             environment={
                 "SSV2_S3_BUCKET": bucket.bucket_name,
@@ -309,6 +351,7 @@ class ServiceScreenerAutomationStack(Stack):
             handler="resultProcesser.lambda_handler",
             code=lambda_.Code.from_asset(path.join(dirname, "../../lambda/ssv2_resultProcesser")),
             timeout=Duration.minutes(5),
+            log_group=self.functionLogs("ScreenerResultsProcessor"),
             environment={
                 "SSV2_SNSARN_PREFIX": prefix
             }
@@ -394,6 +437,59 @@ class ServiceScreenerAutomationStack(Stack):
             )
             '''
 
+    def functionLogs(self, name):
+        """A stack-owned log group for a Lambda function: kept 30 days, deleted with the stack.
+
+        Without it Lambda creates /aws/lambda/<function> itself, which never expires and
+        stays behind after the stack is deleted.
+        """
+        return logs.LogGroup(self, name + "Logs",
+            retention=logs.RetentionDays.ONE_MONTH,
+            removal_policy=RemovalPolicy.DESTROY
+        )
+
+    def network(self):
+        """VPC, task subnets, whether the task gets a public IP, and a key naming this network.
+
+        The key is "" for the default public mode (so deployed stacks keep their compute
+        environment), "Nat", or "Subnets" plus a hash of VPC_ID and SUBNET_IDS.
+        """
+        mode, vpc_id, subnet_ids = networkMode()
+        if mode == "subnets":
+            # The user's subnets must reach AWS APIs (NAT, Transit Gateway or endpoints)
+            vpc = ec2.Vpc.from_vpc_attributes(self, "VPC", vpc_id=vpc_id,
+                availability_zones=[Fn.select(0, Fn.get_azs())])
+            subnets = [ec2.Subnet.from_subnet_id(self, "TaskSubnet" + str(i), s)
+                       for i, s in enumerate(subnet_ids)]
+            key = "Subnets" + hashlib.sha256(",".join([vpc_id] + subnet_ids).encode()).hexdigest()[:8]
+            return vpc, ec2.SubnetSelection(subnets=subnets), False, key
+        public = ec2.SubnetConfiguration(name="Public", subnet_type=ec2.SubnetType.PUBLIC, cidr_mask=24)
+        if mode == "public":
+            # Fails under VPC Block Public Access: the task cannot reach ECR (see README)
+            vpc = ec2.Vpc(self, "VPC", max_azs=2, nat_gateways=0, subnet_configuration=[public])
+            return vpc, ec2.SubnetSelection(subnet_type=ec2.SubnetType.PUBLIC), True, ""
+        # The NAT gateway is created here by cdk deploy (deploy.sh runs later), so the user
+        # confirms the cost here. An error annotation, not an exception: the CDK CLI stops
+        # synth, deploy and diff on error annotations, but stack deletion does not check them,
+        # so removing the stack (which stops the charge) is never blocked by this gate.
+        if not natCostConfirmed(self.node):
+            Annotations.of(self).add_error(NAT_COST + " To accept this cost, set "
+                "SSV2_CONFIRM_NAT_COST=yes or pass -c confirmNatCost=true to cdk synth / cdk "
+                "deploy. To avoid it, unset SSV2_NETWORK (default public mode) or use "
+                "SUBNET_IDS. Deleting the stack needs neither.")
+        else:
+            Annotations.of(self).add_warning_v2("ssv2:natCost", NAT_COST)
+        # nat: the public subnets ("Public" keeps their CIDRs, so a public stack updates in place)
+        # only hold the NAT gateway. One NAT, not one per AZ: a scan can wait for a retry.
+        vpc = ec2.Vpc(self, "VPC", max_azs=2, nat_gateways=1, subnet_configuration=[
+            public,
+            ec2.SubnetConfiguration(name="Private", subnet_type=ec2.SubnetType.PRIVATE_WITH_EGRESS, cidr_mask=24),
+        ])
+        private = ec2.SubnetSelection(subnet_type=ec2.SubnetType.PRIVATE_WITH_EGRESS)
+        # Free; S3 traffic (results upload, scan reads) skips the NAT data charge
+        vpc.add_gateway_endpoint("S3Endpoint", service=ec2.GatewayVpcEndpointAwsService.S3, subnets=[private])
+        return vpc, private, False, "Nat"
+
     def imageFromSource(self, dirname):
         """Build the scan image from public GitHub source in CodeBuild, into a private ECR repo.
 
@@ -466,7 +562,8 @@ class ServiceScreenerAutomationStack(Stack):
             runtime=lambda_.Runtime.PYTHON_3_12,
             handler="imageBuilder.on_event",
             code=builder_code,
-            timeout=Duration.minutes(1)
+            timeout=Duration.minutes(1),
+            log_group=self.functionLogs("ScreenerImageBuildStart")
         )
         start_fn.add_to_role_policy(iam.PolicyStatement(
             resources=[project.project_arn],
@@ -476,7 +573,8 @@ class ServiceScreenerAutomationStack(Stack):
             runtime=lambda_.Runtime.PYTHON_3_12,
             handler="imageBuilder.is_complete",
             code=builder_code,
-            timeout=Duration.minutes(1)
+            timeout=Duration.minutes(1),
+            log_group=self.functionLogs("ScreenerImageBuildCheck")
         )
         check_fn.add_to_role_policy(iam.PolicyStatement(
             resources=[project.project_arn],
@@ -486,7 +584,9 @@ class ServiceScreenerAutomationStack(Stack):
             on_event_handler=start_fn,
             is_complete_handler=check_fn,
             query_interval=Duration.seconds(30),
-            total_timeout=Duration.minutes(45)
+            total_timeout=Duration.minutes(45),
+            # The provider's own framework functions log here
+            log_group=self.functionLogs("ScreenerImageBuildProvider")
         )
         # A new SSV2_REF or SSV2_REPO changes these properties and starts a new build
         build = CustomResource(self, "ScreenerImageBuildRun",

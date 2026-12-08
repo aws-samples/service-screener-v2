@@ -1,1 +1,2 @@
-mcp>=1.0.0
+# mcp 2.x changed the server API and crashes this server; 1.28.0 is the tested floor
+mcp>=1.28.0,<2

@@ -20,7 +20,10 @@ This file is validated in CI by `scripts/validate_reporter.py` (`.github/workflo
 		"ref": [                    // OPTIONAL
 			"[<text_to_display>]<url>",
 			"[<text_to_display>]<url>"
-		]
+		],
+		"remediation": "<string|null>",      // REQUIRED key, value may be null
+		"remediation_risk": "<ENUM|null>",   // REQUIRED key: low, medium, high; null when remediation is null
+		"remediation_doc": "<url|null>"      // REQUIRED key: null or a https://docs.aws.amazon.com/ URL
 	}
 }
 ```
@@ -157,6 +160,37 @@ Example:
 ]
 ```
 
+### remediation
+`Type: string or null` · `Required: key yes, value may be null`
+
+One AWS CLI command that fixes the finding, or `null` when no single command does. Keep it idempotent and do not pass `--region`. It may hold these placeholders, filled per affected resource by `utils/RemediationResolver.py` (called from `Reporter._buildRemediationByResource()`):
+
+| Placeholder | Filled with |
+|---|---|
+| `{ResourceName}` | The resource name from the finding's identifier |
+| `{ResourceId}` | Same as the name; for `sqs`, the queue URL |
+| `{ResourceArn}` | The ARN from the identifier, or one built for services with a fixed ARN layout |
+| `{Region}` | The finding's region |
+| `{AccountId}` | The scanned account |
+
+A placeholder that cannot be filled stays as written, and the report lists it as unresolved, so the command is never shown as ready to run.
+
+Example: `"remediation": "aws s3api put-bucket-versioning --bucket {ResourceName} --versioning-configuration Status=Enabled"`
+
+### remediation_risk
+`Type: string or null` · `Required: key yes`
+
+How risky it is to run `remediation`: `low`, `medium` or `high`. Must be `null` when `remediation` is `null`. The UI shows it as a colored badge.
+
+Example: `"remediation_risk": "low"`
+
+### remediation_doc
+`Type: string or null` · `Required: key yes, value may be null`
+
+A link to the AWS documentation for the fix. Must be `null` or start with `https://docs.aws.amazon.com/`.
+
+Example: `"remediation_doc": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html"`
+
 ## Example
 
 ```json
@@ -173,7 +207,10 @@ Example:
 		"ref": [
 			"[What Is MultiAZ]<https://aws.amazon.com/rds/features/multi-az/>",
 			"[Guide]<https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.DBInstance.Modifying.html>"
-		]
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.DBInstance.Modifying.html"
 	},
 	"EngineVersionMajor": {
 		"category": "SP",
@@ -186,7 +223,10 @@ Example:
 		"shortDesc": "Major version available",
 		"ref": [
 			"[Amazon RDS versions]<https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_UpgradeDBInstance.Upgrading.html>"
-		]
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_UpgradeDBInstance.Upgrading.html"
 	},
 	"UsageStat": {
 		"category": "T",
@@ -196,7 +236,10 @@ Example:
 		"additionalCost": 0,
 		"criticality": "L",
 		"shortDesc": "UsageStat",
-		"ref": []
+		"ref": [],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": null
 	}
 }
 ```
@@ -218,11 +261,14 @@ A boilerplate copy lives at `utils/services-template/service.reporter.json` and 
 		"shortDesc": "Enable MultiAZ",
 		"ref": [
 			"[Display text]<https://docs.aws.amazon.com/>"
-		]
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": null
 	}
 }
 ```
 
 ## Validating changes
 
-Run `python scripts/validate_reporter.py [file ...]` (no args validates every `*.reporter.json` under the repo) before committing. It checks that `category`, `^description`, `shortDesc`, and `criticality` are present, that `category` only contains `S/R/O/P/C/T` with no duplicate letters, and that `criticality` is one of `I/L/M/H`. This same check runs in CI (`.github/workflows/validate-reporter.yml`) against any changed `*.reporter.json` file in a PR.
+Run `python scripts/validate_reporter.py [file ...]` (no args validates every `*.reporter.json` under the repo) before committing. It checks that `category`, `^description`, `shortDesc`, and `criticality` are present, that `category` only contains `S/R/O/P/C/T` with no duplicate letters, that `criticality` is one of `I/L/M/H`, and that the three remediation keys follow the rules above. This same check runs in CI (`.github/workflows/validate-reporter.yml`) against any changed `*.reporter.json` file in a PR.

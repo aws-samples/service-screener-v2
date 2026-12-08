@@ -10,7 +10,9 @@ from utils.Tools import _warn, _info
 import constants as _C
 
 class CrossAccountsValidator():
-    DEFAULT_ROLENAME = 'ServiceScreenerAutomationRole'
+    # Used when crossAccounts.json sets no RoleName; the default name in
+    # usecases/crossAccounts/crossAccountRoleCF.yml
+    DEFAULT_ROLENAME = 'ServiceScreenerAssumeRole'
     DEFAULT_ROLESESSIONNAME = 'ServiceScreenerCrossAcct'    #For CloudTrail tracking purpose, does not impact any logic
     DEFAULT_DURATIONSECONDS = 3600
     ROLEARN_PREFIX = 'arn:aws:iam::{accountId}:role/{roleName}'
@@ -127,9 +129,8 @@ class CrossAccountsValidator():
             res = {k: v for k, v in params.items() if v}
         
             res['RoleSessionName'] = self.DEFAULT_ROLESESSIONNAME    
-            res['RoleArn'] = self.getRoleArn(acct, None if not 'RoleName' in res else res['RoleName'])
+            res['RoleArn'] = self.getRoleArn(acct, res.pop('RoleName', None))
             res['DurationSeconds'] = self.DEFAULT_DURATIONSECONDS
-            res.pop('RoleName')
         
             sts = boto3.client('sts')
         

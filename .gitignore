@@ -1,6 +1,9 @@
 # Custom
 .DS_Store
 test*
+# test* is for scratch files; never hide test code.
+!**/tests/
+!**/tests/**
 crossAccounts.json
 output.zip
 __fork

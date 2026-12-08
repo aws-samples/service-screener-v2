@@ -4,6 +4,8 @@ An open source guidance tool for the AWS environment. Click [here](https://d3si6
 
 ***Important note***: *The generated report has to be hosted locally and MUST NOT be internet accessible*
 
+Using a coding agent? It reads [AGENTS.md](AGENTS.md) to run the tool and [docs/dev-agents.md](docs/dev-agents.md) to change the code.
+
 This version of Service Screener may not compatible with the Greater China region. Our community folks have made it work [here](https://github.com/lijh-aws-tools/service-screener-cn). 
 
 ## 🎉 NEW: Enhanced Beta Features (v2.5.0-beta)
@@ -185,7 +187,7 @@ screener --regions us-east-1 --services ec2,iam,s3 --disable-custom-pages 1 --be
 
 If a scan crashes partway through (e.g. a CloudShell credential hiccup, a network blip), you don't have to restart from scratch. Service Screener checkpoints completed resources to disk as it goes.
 
-Just re-run the same command. If Service Screener finds an incomplete scan matching the same `--services`/`--regions`/`--filters`/accounts, it will ask:
+Just re-run the same command. If Service Screener finds an incomplete scan matching the same `--services`/`--regions`/`--tags`/accounts, it will ask:
 ``` text
 Found an incomplete scan matching this request:
   services: sagemaker
@@ -215,7 +217,7 @@ For the remaining services, either their list call already returns full detail i
 ## Other parameters
 
 ### Suppression File
-To suppress specific findings, create a JSON file with the suppressions and use the `--suppress-file` parameter:
+To suppress specific findings, create a JSON file with the suppressions and use the `--suppress_file` parameter (short form `-u`):
 
 ```json
 {

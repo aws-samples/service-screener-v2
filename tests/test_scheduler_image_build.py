@@ -221,6 +221,19 @@ def test_dockerfile_base_pinned_and_non_root():
     assert 'git clone' not in text  # code comes from the build context, not a moving branch
 
 
+def test_dockerfile_takes_os_security_fixes():
+    text = open(DOCKERFILE).read()
+    assert re.search(r'apt-get update\s*\\\s*\n\s*&& apt-get upgrade -y', text), 'apt-get upgrade must follow apt-get update'
+
+
+def test_dockerfile_platform_amd64_not_constant():
+    # Batch runs x86_64; a constant --platform makes BuildKit warn (FromPlatformFlagConstDisallowed)
+    text = open(DOCKERFILE).read()
+    (frm,) = re.findall(r'^FROM\s+(.+)$', text, re.M)
+    assert frm.startswith('--platform=${SCAN_PLATFORM} '), frm
+    assert re.search(r'^ARG SCAN_PLATFORM=linux/amd64$', text, re.M)
+
+
 # --- custom resource handler (no AWS calls) ---
 
 class _StubCodeBuild:

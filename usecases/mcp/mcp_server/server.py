@@ -10,10 +10,10 @@ import sys
 import os
 import asyncio
 
-# Resolve paths — the server must be run from service-screener-v2 root
-# or we compute the correct paths here
+# Resolve paths from this file, so the server works from any working directory.
+# This file is <repo root>/usecases/mcp/mcp_server/server.py.
 SERVER_DIR = os.path.dirname(os.path.abspath(__file__))
-PROJECT_ROOT = os.path.dirname(SERVER_DIR)
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(SERVER_DIR)))
 
 # Add mcp_server/ to path so tools/, cache, scanner can be found
 sys.path.insert(0, SERVER_DIR)

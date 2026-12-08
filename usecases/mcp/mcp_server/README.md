@@ -36,7 +36,7 @@ Unlike security-only tools (Prowler, Security Hub), Service Screener assesses **
 
 ```bash
 cd service-screener-v2
-pip install -r mcp_server/requirements.txt
+pip install -r usecases/mcp/mcp_server/requirements.txt
 ```
 
 ## Usage
@@ -50,7 +50,7 @@ Add to your MCP client config:
   "mcpServers": {
     "service-screener": {
       "command": "python",
-      "args": ["/path/to/service-screener-v2/mcp_server/server.py"],
+      "args": ["/path/to/service-screener-v2/usecases/mcp/mcp_server/server.py"],
       "env": {
         "AWS_PROFILE": "your-profile",
         "AWS_DEFAULT_REGION": "ap-southeast-1"
