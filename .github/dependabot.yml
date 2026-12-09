@@ -9,12 +9,24 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    # Root requirements.txt uses ">=" floors. Without this, every new release
+    # raised a floor in its own PR (upstream #281, #283, #292-#295) without
+    # changing what a fresh install gets. Now a PR opens only when a new
+    # version falls outside the range. This also applies to security updates:
+    # a ">=" floor that already allows the fixed release is left as is (a
+    # fresh install still gets the fix). Raise a floor by hand to drop a
+    # vulnerable version for existing installs.
+    versioning-strategy: increase-if-necessary
     groups:
       pip-minor-patch:
         update-types: ["minor", "patch"]
     ignore:
       # botocore requires python-dateutil<3; revisit when botocore lifts it.
       - dependency-name: "python-dateutil"
+        update-types: ["version-update:semver-major"]
+      # mcp 2.x changed the server API and crashes usecases/mcp/mcp_server
+      # (see its requirements.txt); move to 2.x by hand.
+      - dependency-name: "mcp"
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "npm"
@@ -28,6 +40,16 @@ updates:
       # components and component-toolkit never drift apart (upstream #284).
       cloudscape:
         patterns: ["@cloudscape-design/*"]
+      # React, its types, the router and the testing library only pass CI
+      # together across a major (upstream #289, #290 failed alone).
+      react:
+        patterns:
+          - "react"
+          - "react-dom"
+          - "react-is"
+          - "@types/react*"
+          - "react-router*"
+          - "@testing-library/react"
       npm-minor-patch:
         update-types: ["minor", "patch"]
 
