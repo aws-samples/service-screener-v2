@@ -22,7 +22,21 @@ _CfnLoader.add_multi_constructor('!', lambda loader, suffix, node: loader.constr
 
 def _doc():
     with open(PATH) as f:
-        return yaml.load(f, Loader=_CfnLoader)
+        loader = _CfnLoader(f)
+        try:
+            return loader.get_single_data()
+        finally:
+            loader.dispose()
+
+
+def test_loader_refuses_python_object_tags():
+    assert issubclass(_CfnLoader, yaml.SafeLoader)
+    loader = _CfnLoader('!!python/object/apply:os.getcwd []')
+    try:
+        with pytest.raises(yaml.constructor.ConstructorError):
+            loader.get_single_data()
+    finally:
+        loader.dispose()
 
 
 def test_external_id_has_minimum_length_and_is_hidden():
