@@ -38,6 +38,13 @@ jobs:
           # 3.14 exercises the forkserver default that PR #71 guards against.
           python-version: '3.14'
 
+      # The scan builds the Cloudscape UI (--beta 1); React Router 8 needs
+      # Node >=22.22.0, so do not rely on the runner's default Node.
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip

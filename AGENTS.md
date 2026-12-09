@@ -25,9 +25,9 @@ Two small writes are by design:
 
 ## Prerequisites
 
-- Python 3.9 to 3.14. CI tests 3.13 and 3.14. Use one of those two if you can.
+- Python 3.9 to 3.15. CI tests 3.13, 3.14 and 3.15. Use one of those if you can.
 - `boto3>=1.44.16` (from `requirements.txt`). Older botocore drops fields some checks need.
-- Node.js 20.19+ or 22.12+ and npm, only for the Cloudscape UI (`--beta 1`). If
+- Node.js 22.22+ and npm, only for the Cloudscape UI (`--beta 1`). If
   `cloudscape-ui/dist/` is missing, `--beta 1` runs `npm install` and the build itself.
 - An IAM identity with the AWS managed policy `ReadOnlyAccess`, plus
   `cloudformation:CreateStack` on `ssv2-*` stacks. The tool does not call

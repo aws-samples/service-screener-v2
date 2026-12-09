@@ -839,7 +839,9 @@ const CostOptimizationPage = ({ data }) => {
                 </Box>
                 
                 {hasRecommendations ? (
-                  <>
+                  // Not a fragment: React 19 Cloudscape keeps a fragment as one
+                  // SpaceBetween item, which drops the gap between these two.
+                  <SpaceBetween size="s">
                     <ColumnLayout columns={3} variant="text-grid">
                       <div>
                         <Box variant="awsui-key-label">Expected Savings</Box>
@@ -885,7 +887,7 @@ const CostOptimizationPage = ({ data }) => {
                         )}
                       </ul>
                     </div>
-                  </>
+                  </SpaceBetween>
                 ) : (
                   <Alert type="info" header={`No ${phase.phase.toLowerCase()} recommendations available`}>
                     This phase will be populated when recommendations matching the criteria become available.
