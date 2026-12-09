@@ -257,18 +257,17 @@ class OutputGenerator:
             _warn(f"Failed to embed data: {e}")
             return False
     
-    # Minimum Node versions Vite 8 supports; mirrors the engines field in
+    # Minimum Node version (React Router 8); mirrors the engines field in
     # cloudscape-ui/package.json.
-    NODE_MIN_20 = (20, 19, 0)
-    NODE_MIN_22 = (22, 12, 0)
+    NODE_MIN = (22, 22, 0)
 
     def _warn_on_unsupported_node(self):
         """
-        Warn when the local Node cannot install Vite's native build binding.
+        Warn when the local Node is older than the Cloudscape UI supports.
 
-        Node 20.19+ or 22.12+ is required. Anything else (notably 22.0-22.11)
-        installs cleanly but fails at build time with a missing @rolldown/binding
-        module, which reads like a corrupt install rather than a version problem.
+        Node 22.22+ is required. On older versions npm may skip Vite's native
+        @rolldown/binding module, so the build fails with an error that reads
+        like a corrupt install rather than a version problem.
         """
         try:
             result = subprocess.run(
@@ -294,16 +293,11 @@ class OutputGenerator:
         if len(version) < 3:
             return
 
-        supported = (
-            (self.NODE_MIN_20 <= version < (21, 0, 0))
-            or version >= self.NODE_MIN_22
-        )
-
-        if not supported:
+        if version < self.NODE_MIN:
             _warn(
                 f"Node {raw} is not supported by the Cloudscape build. "
-                "Vite 8 requires Node ^20.19.0 or >=22.12.0, and on other versions "
-                "npm skips its native binding, so the build fails with a missing "
+                "It requires Node >=22.22.0; on older versions npm can skip Vite's "
+                "native binding, so the build fails with a missing "
                 "@rolldown/binding module. Upgrade Node (see cloudscape-ui/.nvmrc) "
                 "to generate the Cloudscape UI."
             )
@@ -323,7 +317,8 @@ class OutputGenerator:
             return False
 
         # Vite 8 / rolldown ship their native binding as an optional dependency
-        # gated on engines ^20.19.0 || >=22.12.0. On an unsupported Node, npm
+        # gated on engines ^20.19.0 || >=22.12.0 (the UI itself needs >=22.22.0
+        # for React Router 8). On an unsupported Node, npm
         # skips that binding silently and the build then dies with an opaque
         # "Cannot find module '@rolldown/binding-*'". Check up front so the cause
         # is reported instead of the symptom.
