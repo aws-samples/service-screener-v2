@@ -29,6 +29,7 @@ The Cloudscape UI is a complete redesign of the Service Screener reporting inter
 
 ### Custom Pages
 - **Cross-Service Findings** - Aggregated findings across all services with advanced filtering
+- **Findings by Check** - One row per check with the count of active flagged resources; each check opens the prefiltered Findings page in a new tab
 - **Modernization Recommendations** - Interactive Sankey diagrams showing modernization pathways
 - **Trusted Advisor Integration** - TA check results with pillar-based organization
 
@@ -242,6 +243,7 @@ src/
 │   ├── GuardDutyDetail.jsx # GuardDuty special handling
 │   ├── CustomPage.jsx     # Custom page router
 │   ├── FindingsPage.jsx   # Cross-service findings
+│   ├── FindingsByCheckPage.jsx # Findings grouped by check, with counts
 │   ├── SankeyDiagram.jsx  # Modernization Sankey diagrams
 │   ├── TrustedAdvisorPage.jsx # Trusted Advisor integration
 │   ├── TopNavigation.jsx  # Top nav bar

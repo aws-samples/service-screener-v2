@@ -54,18 +54,22 @@ const ServiceScreenerSideNav = ({ services = [], frameworks = [], customPages = 
     items.push({
       type: 'section',
       text: 'Pages',
-      items: sortedCustomPages.map(page => {
+      items: sortedCustomPages.flatMap(page => {
         // Format page name with proper titles
         const pageName = page === 'ta' ? 'Trusted Advisor' : 
                         page === 'coh' ? 'Cost Optimization Hub' :
                         page === 'findings' ? 'Cross-Service Findings' :
                         page === 'modernize' ? 'Modernization Recommendations' :
                         page.charAt(0).toUpperCase() + page.slice(1);
-        return {
+        const link = {
           type: 'link',
           text: pageName,
           href: `#/page/${page.toLowerCase()}`
         };
+        // The by-check summary sits right after the Findings page it links to.
+        return page === 'findings'
+          ? [link, { type: 'link', text: 'Findings by Check', href: '#/findings-by-check' }]
+          : [link];
       })
     });
     

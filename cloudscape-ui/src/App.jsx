@@ -14,6 +14,7 @@ import ServiceDetail from './components/ServiceDetail';
 import FrameworkDetail from './components/FrameworkDetail';
 import FrameworkOverview from './components/FrameworkOverview';
 import CustomPage from './components/CustomPage';
+import FindingsByCheckPage from './components/FindingsByCheckPage';
 import GuardDutyDetail from './components/GuardDutyDetail';
 import SuppressionModal from './components/SuppressionModal';
 import SkipToContent from './components/SkipToContent';
@@ -175,6 +176,7 @@ function App() {
                 <Route path="/service/:serviceName" element={<ServiceDetail data={data} />} />
                 <Route path="/framework/overview" element={<FrameworkOverview data={data} frameworks={frameworks} />} />
                 <Route path="/framework/:frameworkName" element={<FrameworkDetail data={data} />} />
+                <Route path="/findings-by-check" element={<FindingsByCheckPage data={data} />} />
                 <Route path="/page/:pageName" element={<CustomPage data={data} />} />
               </Routes>
             </div>
