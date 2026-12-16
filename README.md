@@ -154,6 +154,23 @@ screener --regions ALL
 screener --regions us-east-1 --services s3 --suppress_file ./suppressions.json
 ```
 
+### Scan Groups
+
+Use `--scan-groups` to scan named groups of services instead of everything. The `foundation` group (IAM, CloudTrail, GuardDuty, KMS and other security basics) is always added. Groups combine with `--services`: the scan covers both. The report marks the scan as partial and names the groups scanned.
+
+Groups: `foundation`, `core`, `containers`, `data`, `ai`, `serverless`, `devops`, `resilience`. They are defined in `utils/scan_groups.json`.
+
+``` bash
+# Show each group and its services
+screener --scan-groups list
+
+# Scan foundation + core + data
+screener --regions ap-southeast-1 --scan-groups core,data
+
+# Scan foundation + containers, plus Amazon S3
+screener --regions ap-southeast-1 --scan-groups containers --services s3
+```
+
 ## Performance Options
 
 ### Disable Custom Pages

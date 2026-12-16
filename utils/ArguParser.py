@@ -1,4 +1,7 @@
 import argparse
+import json
+import os
+import sys
 
 class ArguParser:
     OPTLISTS = {
@@ -100,8 +103,64 @@ class ArguParser:
             "required": False,
             "default": None,
             "help": "Resume a previously interrupted scan (1) or force a fresh scan (0). If omitted and a matching incomplete scan is found in __fork/checkpoint, you'll be prompted."
+        },
+        'scan-groups': {
+            "required": False,
+            "default": None,
+            "help": "Scan named groups of services, e.g. --scan-groups core,data. 'foundation' is always added. Combines with --services. Use --scan-groups list to show the groups."
         }
     }
+
+    SCAN_GROUPS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scan_groups.json')
+    ALWAYS_GROUP = 'foundation'
+
+    @staticmethod
+    def loadScanGroups():
+        with open(ArguParser.SCAN_GROUPS_FILE, encoding='utf-8') as f:
+            return json.load(f)
+
+    @staticmethod
+    def formatScanGroups(groups):
+        lines = ["Scan groups ('{}' is always included):".format(ArguParser.ALWAYS_GROUP)]
+        for name, members in groups.items():
+            lines.append("  {:<11} {}".format(name, ','.join(members)))
+        return "\n".join(lines)
+
+    @staticmethod
+    def resolveScanGroups(scanGroups, services, groups):
+        """Return (groupNames, serviceList) for --scan-groups plus --services.
+
+        groupNames always starts with the always-on group. serviceList is the
+        de-duplicated union, in --services default order, then any extra
+        explicitly passed services in their given order. Raises ValueError on an
+        unknown group name.
+        """
+        requested = [g.strip().lower() for g in scanGroups.split(',') if g.strip()]
+        if not requested:
+            raise ValueError("--scan-groups needs at least one group. Valid groups: {}".format(
+                ','.join(groups)))
+        unknown = [g for g in requested if g not in groups]
+        if unknown:
+            raise ValueError("Unknown scan group(s): {}. Valid groups: {}".format(
+                ','.join(unknown), ','.join(groups)))
+
+        groupNames = [ArguParser.ALWAYS_GROUP]
+        for g in requested:
+            if g not in groupNames:
+                groupNames.append(g)
+
+        wanted = set()
+        for g in groupNames:
+            wanted.update(groups[g])
+        explicit = [s.strip().lower() for s in (services or []) if s.strip()]
+        wanted.update(explicit)
+
+        order = ArguParser.CLI_ARGUMENT_RULES['services']['default'].split(',')
+        serviceList = [s for s in order if s in wanted]
+        for s in explicit:
+            if s not in serviceList:
+                serviceList.append(s)
+        return groupNames, serviceList
 
     @staticmethod
     def Load():
@@ -115,13 +174,43 @@ class ArguParser:
                     short_opt = short
                     break
             
+            # --services parses with no default so we can tell whether it was
+            # passed (needed to union it with --scan-groups); filled in below.
+            default = None if k == 'services' else v['default']
             if short_opt:
-                parser.add_argument('-' + short_opt, '--' + k, required=v['required'], default=v['default'], help=v.get('help', None))
+                parser.add_argument('-' + short_opt, '--' + k, required=v['required'], default=default, help=v.get('help', None))
             else:
-                parser.add_argument('--' + k, required=v['required'], default=v['default'], help=v.get('help', None))
+                parser.add_argument('--' + k, required=v['required'], default=default, help=v.get('help', None))
         
         parser.allow_abbrev = False
         args = vars(parser.parse_args())
+
+        servicesPassed = args['services'] is not None
+        if not servicesPassed:
+            args['services'] = ArguParser.CLI_ARGUMENT_RULES['services']['default']
+
+        # `is not None`: an empty --scan-groups "" must fail, not fall back to a full scan.
+        if args.get('scan_groups') is not None:
+            groups = ArguParser.loadScanGroups()
+            if 'list' in [g.strip().lower() for g in args['scan_groups'].split(',')]:
+                print(ArguParser.formatScanGroups(groups))
+                sys.exit(0)
+
+            explicit = []
+            if servicesPassed:
+                if args['services'].strip().upper() == 'ALL':
+                    explicit = ArguParser.CLI_ARGUMENT_RULES['services']['default'].split(',')
+                else:
+                    explicit = args['services'].split(',')
+            try:
+                groupNames, serviceList = ArguParser.resolveScanGroups(args['scan_groups'], explicit, groups)
+            except ValueError as e:
+                parser.error(str(e))  # prints usage + message, exits 2
+
+            args['scan_groups'] = ','.join(groupNames)
+            args['services'] = ','.join(serviceList)
+            print("--scan-groups {} -> scanning {} services: {}".format(
+                args['scan_groups'], len(serviceList), args['services']))
         
         return args
         

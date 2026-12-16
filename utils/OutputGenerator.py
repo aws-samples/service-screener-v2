@@ -211,6 +211,8 @@ class OutputGenerator:
         api_result_array['__metadata'] = {
             'accountId': self.account_id,
             'regions': self.regions,
+            # Non-empty only for a partial scan (--scan-groups); the UI flags it.
+            'scanGroups': [g for g in ((Config.get('_SS_PARAMS', {}) or {}).get('scan_groups') or '').split(',') if g],
             'suppressions': suppression_data
         }
         _info(f"Metadata added with account: {self.account_id}, suppressions: {type(suppression_data)}")
