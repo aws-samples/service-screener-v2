@@ -2,6 +2,7 @@ import re
 from datetime import datetime, timezone
 
 from services.Evaluator import Evaluator
+from services.ec2.drivers.Ec2UserDataScan import findSecretsInPairs, describeSecretPairs
 
 
 ## ParameterKey heuristic. The key is split into words (camelCase, snake_case,
@@ -484,6 +485,25 @@ class CloudformationStack(Evaluator):
             self.results['cfnPlaintextSecretParams'] = [
                 1, f"Stack '{self.name}' has no parameters"
             ]
+
+    def _checkCfnOutputsSecrets(self):
+        """
+        Prowler cloudformation_stack_outputs_find_secrets. Reads the Outputs
+        describe_stacks already returned; only the OutputKey and the kind of
+        credential go into the message, never the OutputValue.
+        """
+        outputs = self.stack.get('Outputs') or []
+        if not outputs:
+            return
+        found = findSecretsInPairs(
+            (o.get('OutputKey') or '', o.get('OutputValue')) for o in outputs)
+        if found:
+            self.results['cfnOutputsSecrets'] = [
+                -1, f"Stack '{self.name}' output(s) hold a credential: "
+                + describeSecretPairs(found, self.MAX_NAMES_IN_MESSAGE) + " (values masked)"]
+        else:
+            self.results['cfnOutputsSecrets'] = [
+                1, f"No credential patterns in the {len(outputs)} output(s) of stack '{self.name}'"]
 
     # ------------------------------------------------------------------ #
     # Helpers

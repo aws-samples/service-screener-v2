@@ -244,6 +244,36 @@ class Rds(Service):
         self.setChartData(chart_data)
 
         return
+
+    SG_UNKNOWN_ID_ERRORS = ('InvalidGroup.NotFound', 'InvalidGroupId.Malformed')
+
+    def _describeSecurityGroups(self, sgIds):
+        """{GroupId: detail} for sgIds, batched 200 per call. One unknown id
+        (deleted SG, InvalidGroup.NotFound) fails the whole batch call, so on
+        a ClientError that chunk is retried one id at a time and ids that
+        still fail are left out; the caller skips them."""
+        out = {}
+        CHUNK = 200
+        for i in range(0, len(sgIds), CHUNK):
+            chunk = sgIds[i:i + CHUNK]
+            try:
+                groups = self.ec2Client.describe_security_groups(GroupIds=chunk).get('SecurityGroups', [])
+            except botocore.exceptions.ClientError as e:
+                groups = []
+                code = e.response.get('Error', {}).get('Code')
+                ## Only an unknown id is worth one call per id; AccessDenied or
+                ## throttling would fail the same way 200 more times.
+                if code not in self.SG_UNKNOWN_ID_ERRORS:
+                    _warn("describe_security_groups: {}, {} RDS security group(s) skipped".format(code, len(chunk)))
+                    continue
+                for sgId in chunk:
+                    try:
+                        groups.extend(self.ec2Client.describe_security_groups(GroupIds=[sgId]).get('SecurityGroups', []))
+                    except botocore.exceptions.ClientError as e:
+                        _warn("describe_security_groups({}): {}".format(sgId, e.response.get('Error', {}).get('Code')))
+            for sgDetail in groups:
+                out[sgDetail['GroupId']] = sgDetail
+        return out
     
     def advise(self):
         objs = {}
@@ -314,16 +344,12 @@ class Rds(Service):
         
         # Batch-fetch every distinct SG's detail in one (or a few, chunked)
         # describe_security_groups call(s) instead of one call per SG.
-        sgDetailByGroupId = {}
-        uniqueSgIds = list(securityGroupArr.keys())
-        CHUNK = 200
-        for i in range(0, len(uniqueSgIds), CHUNK):
-            chunk = uniqueSgIds[i:i + CHUNK]
-            resp = self.ec2Client.describe_security_groups(GroupIds=chunk)
-            for sgDetail in resp.get('SecurityGroups', []):
-                sgDetailByGroupId[sgDetail['GroupId']] = sgDetail
+        sgDetailByGroupId = self._describeSecurityGroups(list(securityGroupArr.keys()))
 
         for sg, rdsList in securityGroupArr.items():
+            if sg not in sgDetailByGroupId:
+                _warn("RDS security group {} not found, skipped (used by: {})".format(sg, ', '.join(rdsList)))
+                continue
             _pi('RDS-SG', sg)
             sgSettings = [sgDetailByGroupId[sg]] if sg in sgDetailByGroupId else None
             obj = RdsSecurityGroup(sg, self.ec2Client, rdsList, sgSettings)

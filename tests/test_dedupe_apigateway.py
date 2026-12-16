@@ -119,7 +119,9 @@ def _runAll(cls, api, client, threaded):
         [t.join() for t in ts]
     else:
         for m in _checks():
-            _safe(getattr(d, m))
+            ## Checks added after BASE_COMMIT do not exist on the original driver.
+            if hasattr(d, m):
+                _safe(getattr(d, m))
     return d.results
 
 
@@ -167,6 +169,12 @@ def test_results_match_original_driver(fail):
                    'EncryptionAtRest': [-1, 'Stage name: prod']}
     for r, pinned in ((want1, wantOld), (want2, wantOld), (got1, wantNew), (got2, wantNew)):
         assert {k: r.pop(k) for k in fixed if k in r} == pinned
+    # Added after BASE_COMMIT (tests/test_secrets_in_config.py covers it):
+    # pinned for this fixture, then left out of the comparison.
+    added = {} if fail == 'get_stages' else {
+        'apigwStageVariablesSecrets': [1, 'No credential patterns in the stage variables of 1 stage(s)']}
+    for r in (got1, got2):
+        assert {k: r.pop(k) for k in ('apigwStageVariablesSecrets',) if k in r} == added
     assert got1 == want1
     assert got2 == want2
     assert got1  # the fixture produces findings, so the comparison is meaningful

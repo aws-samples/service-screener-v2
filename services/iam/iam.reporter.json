@@ -1963,5 +1963,22 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/getting-started.html"
+	},
+	"noSupportRole": {
+		"category": "S",
+		"^description": "No IAM role in this account has the AWS managed <b>AWSSupportAccess</b> policy attached (CIS AWS Foundations 1.17). Without a role for AWS Support, incident responders have to use broader access, or wait for someone who has it, to open and manage support cases during an incident. Create a role with AWSSupportAccess, let your incident team assume it (MFA or federation), and monitor its use.",
+		"shortDesc": "Create a role to manage incidents with AWS Support",
+		"criticality": "L",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"ref": [
+			"[AWS managed policy: AWSSupportAccess]<https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AWSSupportAccess.html>",
+			"[Manage access to AWS Support Center]<https://docs.aws.amazon.com/awssupport/latest/user/accessing-support.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/awssupport/latest/user/accessing-support.html"
 	}
 }

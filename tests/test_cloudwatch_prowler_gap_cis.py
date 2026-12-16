@@ -27,11 +27,18 @@ def _cfg():
     Config.init()
 
 
+def _filter(i, pattern):
+    return {'filterName': f'f{i}', 'filterPattern': pattern,
+            'metricTransformations': [{'metricName': f'm{i}', 'metricNamespace': 'CISBenchmark', 'metricValue': '1'}]}
+
+
 def run(patterns):
     logs = MagicMock()
     logs.describe_log_groups.return_value = {'logGroups': [{'logGroupName': 'ct', 'metricFilterCount': len(patterns)}]}
-    logs.describe_metric_filters.return_value = {'metricFilters': [{'filterPattern': p} for p in patterns]}
-    d = CloudwatchTrails(('trail', 'arn:aws:logs:us-east-1:1:log-group:ct:*', 'ct'), 'ct', logs)
+    logs.describe_metric_filters.return_value = {'metricFilters': [_filter(i, p) for i, p in enumerate(patterns)]}
+    ## Every filter's metric has an alarm: these tests are about the pattern.
+    alarmed = {('CISBenchmark', f'm{i}') for i in range(len(patterns))}
+    d = CloudwatchTrails(('trail', 'arn:aws:logs:us-east-1:1:log-group:ct:*', 'ct'), 'ct', logs, alarmed)
     d._checkHasLogMetrics()
     return d.results
 
@@ -179,3 +186,66 @@ def test_clauses_split_across_two_filters_do_not_count():
 
 def test_unrelated_filter_only_flags_all():
     assert ALL_RULES <= set(run(['{ $.eventName = "GetObject" }']))
+
+
+# ---------------------------------------------------------------------- #
+# An alarm must watch the metric filter's metric (Prowler
+# check_cloudwatch_log_metric_filter: filter -> metric -> DescribeAlarms).
+# ---------------------------------------------------------------------- #
+from services.cloudwatch.Cloudwatch import Cloudwatch  # noqa: E402
+
+ROOT_CIS = CIS['trailWOMAroot1']['1.4-3.0 4.3']
+
+
+def runAlarmed(filters, alarms):
+    logs = MagicMock()
+    logs.describe_log_groups.return_value = {'logGroups': [{'logGroupName': 'ct', 'metricFilterCount': len(filters)}]}
+    logs.describe_metric_filters.return_value = {'metricFilters': filters}
+    d = CloudwatchTrails(('trail', 'arn:aws:logs:us-east-1:1:log-group:ct:*', 'ct'), 'ct', logs,
+                         Cloudwatch.alarmedMetrics(alarms))
+    d._checkHasLogMetrics()
+    return d.results
+
+
+def test_cis_filter_without_alarm_fails_with_filter_and_metric_named():
+    r = runAlarmed([_filter(0, ROOT_CIS)], [])
+    assert r['trailWOMAroot1'][0] == -1
+    assert 'f0' in r['trailWOMAroot1'][1] and 'CISBenchmark/m0' in r['trailWOMAroot1'][1]
+
+
+def test_every_exact_cis_filter_without_alarms_fails_every_rule():
+    filters = [_filter(i, p) for i, (_, _, p) in enumerate(CASES)]
+    r = runAlarmed(filters, [])
+    assert ALL_RULES <= set(r)
+    assert all(r[k][1] and 'no CloudWatch alarm' in r[k][1] for k in ALL_RULES)
+
+
+def test_alarm_on_another_metric_or_namespace_does_not_count():
+    alarms = [{'AlarmName': 'a', 'MetricName': 'm0', 'Namespace': 'Other'},
+              {'AlarmName': 'b', 'MetricName': 'RootUsage', 'Namespace': 'CISBenchmark'}]
+    assert runAlarmed([_filter(0, ROOT_CIS)], alarms)['trailWOMAroot1'][0] == -1
+
+
+def test_alarm_on_filter_metric_passes():
+    alarms = [{'AlarmName': 'root', 'MetricName': 'm0', 'Namespace': 'CISBenchmark'}]
+    assert 'trailWOMAroot1' not in runAlarmed([_filter(0, ROOT_CIS)], alarms)
+
+
+def test_metric_math_alarm_on_filter_metric_passes():
+    alarms = [{'AlarmName': 'math', 'Metrics': [
+        {'Id': 'e1', 'Expression': 'm1 > 0'},
+        {'Id': 'm1', 'MetricStat': {'Metric': {'Namespace': 'CISBenchmark', 'MetricName': 'm0'},
+                                    'Period': 300, 'Stat': 'Sum'}}]}]
+    assert 'trailWOMAroot1' not in runAlarmed([_filter(0, ROOT_CIS)], alarms)
+
+
+def test_second_matching_filter_with_alarm_passes():
+    """Two filters match the CIS pattern; only the second one's metric has an alarm."""
+    alarms = [{'AlarmName': 'root', 'MetricName': 'm1', 'Namespace': 'CISBenchmark'}]
+    assert 'trailWOMAroot1' not in runAlarmed([_filter(0, ROOT_CIS), _filter(1, ROOT_CIS)], alarms)
+
+
+def test_alarm_on_non_matching_filter_does_not_count():
+    alarms = [{'AlarmName': 'x', 'MetricName': 'm1', 'Namespace': 'CISBenchmark'}]
+    r = runAlarmed([_filter(0, ROOT_CIS), _filter(1, '{ $.eventName = "GetObject" }')], alarms)
+    assert r['trailWOMAroot1'][0] == -1

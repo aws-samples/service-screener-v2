@@ -257,5 +257,39 @@
 		"remediation": "aws glue update-crawler-schedule --crawler-name {ResourceName} --schedule \"cron(0 1 * * ? *)\"",
 		"remediation_risk": "low",
 		"remediation_doc": "https://docs.aws.amazon.com/glue/latest/dg/schedule-crawler.html"
+	},
+	"JobArgumentsSecrets": {
+		"category": "S",
+		"^description": "{$COUNT} Glue ETL job(s) have default or non-overridable arguments that hold a credential: an argument named like a password, secret, token or API key with a literal value, or a value containing an AWS access key, secret key or private key. Job arguments are returned in clear text by glue:GetJob and glue:GetJobs and are shown in the console. Rotate the exposed credentials, then read them in the job from Secrets Manager (pass only the secret name). Matched values are masked in this report.",
+		"shortDesc": "Remove credentials from Glue job arguments",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[Using job parameters in AWS Glue jobs]<https://docs.aws.amazon.com/glue/latest/dg/aws-glue-programming-etl-glue-arguments.html>",
+			"[What is AWS Secrets Manager?]<https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/glue/latest/dg/aws-glue-programming-etl-glue-arguments.html"
+	},
+	"ConnectionPasswordInline": {
+		"category": "S",
+		"^description": "{$COUNT} Glue connection(s) have a user name but no AWS Secrets Manager secret, so the password is stored inline in the connection properties. Anyone with glue:GetConnection can read it unless they pass HidePassword, and the password cannot be rotated without editing the connection. Store the credentials in Secrets Manager and set the connection's secret (SECRET_ID or AuthenticationConfiguration) instead of USERNAME/PASSWORD. This check reads property names only; the password is never read.",
+		"shortDesc": "Use Secrets Manager for Glue connection credentials",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 1,
+		"ref": [
+			"[Storing connection credentials in AWS Secrets Manager]<https://docs.aws.amazon.com/glue/latest/dg/connection-properties.html>",
+			"[What is AWS Secrets Manager?]<https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/glue/latest/dg/connection-properties.html"
 	}
 }

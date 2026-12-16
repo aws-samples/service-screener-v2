@@ -4,7 +4,8 @@
 #
 #   trailWOMAOrg15: trail ssv2-pg-bad-org15 sends to a log group with one
 #     unrelated metric filter; trail ssv2-pg-good-org15 sends to a log group
-#     with the CIS 4.15 AWS Organizations changes filter.
+#     with the CIS 4.15 AWS Organizations changes filter and an alarm on its
+#     metric (ssv2-pg-good-org15).
 #   oamSinkPublic: one sink per account and Region. Sink ssv2-pg-bad-oam lets
 #     Principal "*" create links; PG_OAM_GOOD=1 creates ssv2-pg-good-oam,
 #     which requires aws:PrincipalOrgID, instead.
@@ -69,6 +70,11 @@ seed_org15() {
     logs put-metric-filter --log-group-name "/$P/good-org15" --filter-name cis-4-15-organizations \
         --filter-pattern "$ORG15" \
         --metric-transformations metricName=Ssv2PgOrganizationsChanges,metricNamespace=Ssv2Pg,metricValue=1
+    # The rule also needs an alarm on the filter's metric (Prowler does the same).
+    aws cloudwatch put-metric-alarm --region "$REGION" --alarm-name "$P-good-org15" \
+        --namespace Ssv2Pg --metric-name Ssv2PgOrganizationsChanges --statistic Sum \
+        --period 300 --evaluation-periods 1 --threshold 1 --comparison-operator GreaterThanOrEqualToThreshold
+    save ALARM "$P-good-org15"
 }
 
 # One sink per account and Region: bad by default, PG_OAM_GOOD=1 for the good policy.
@@ -99,6 +105,7 @@ cleanup() {
     for v in $(grep '^TRAIL=' "$STATE" | cut -d= -f2); do aws cloudtrail delete-trail --region "$REGION" --name "$v" 2>/dev/null || true; done
     for v in $(grep '^LOG_GROUP=' "$STATE" | cut -d= -f2); do logs delete-log-group --log-group-name "$v" 2>/dev/null || true; done
     for v in $(grep '^SINK=' "$STATE" | cut -d= -f2); do aws oam delete-sink --region "$REGION" --identifier "$v" 2>/dev/null || true; done
+    for v in $(grep '^ALARM=' "$STATE" | cut -d= -f2); do aws cloudwatch delete-alarms --region "$REGION" --alarm-names "$v" 2>/dev/null || true; done
     for v in $(grep '^ROLE=' "$STATE" | cut -d= -f2); do
         for p in $(aws iam list-role-policies --role-name "$v" --query 'PolicyNames[]' --output text 2>/dev/null); do
             aws iam delete-role-policy --role-name "$v" --policy-name "$p" 2>/dev/null || true

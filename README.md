@@ -28,7 +28,7 @@ This version of Service Screener may not compatible with the Greater China regio
 ### Standard Features (Always Enabled):
 - **⚡ Concurrent Mode**: Parallel check execution for better performance (use `--sequential` to disable)
 - **📊 Enhanced TA Data**: Advanced Trusted Advisor data generation
-- **🔍 Comprehensive Scanning**: All AWS services with Well-Architected best practices (1,376 checks across 58 services, including 118 checks that cover Prowler security checks missing before)
+- **🔍 Comprehensive Scanning**: All AWS services with Well-Architected best practices (1,383 checks across 58 services, including 125 checks that cover Prowler security checks missing before)
 
 Enable beta features with: `--beta 1` (legacy AdminLTE remains default for backward compatibility)
 

@@ -544,3 +544,19 @@ def test_policy_parsing_string_or_list():
     assert Gap.grantedPaymentActions([_doc(_allow('bedrock-agentcore:*'),
                                            {'Effect': 'Deny', 'Action': 'bedrock-agentcore:ProcessPayment', 'Resource': '*'})]) \
         == ['bedrock-agentcore:CreatePaymentSession']
+
+
+class TestNoSupportRole:
+    K, M = 'noSupportRole', 'NoSupportRole'
+
+    def test_flag_and_clean(self):
+        auth = {'users': [], 'groups': [], 'policies': [],
+                'roles': [{'RoleName': 'support', 'Path': '/', 'AttachedManagedPolicies': [_awsManaged('AWSSupportAccess')]}]}
+        r = _runAccount(self.M, self.K, auth=auth)
+        assert r[0] == 1 and 'support' in r[1]
+        auth['roles'][0]['Path'] = '/aws-service-role/x/'
+        assert _runAccount(self.M, self.K, auth=auth)[0] == -1
+        ## Attached to a user only: CIS asks for a role.
+        auth = {'roles': [], 'groups': [], 'policies': [],
+                'users': [{'UserName': 'u', 'AttachedManagedPolicies': [_awsManaged('AWSSupportAccess')]}]}
+        assert _runAccount(self.M, self.K, auth=auth)[0] == -1

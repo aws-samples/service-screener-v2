@@ -3,7 +3,7 @@
         "originator": "AWS",
         "shortname": "WAFS",
         "fullname": "AWS Well-Architected Framework - Security Pillar",
-        "description": "This framework focuses on the security pillar. This will help you meet your business and regulatory requirements by following current AWS recommendations. It\u2019s intended for those in technology roles, such as chief technology officers (CTOs), chief information security officers (CSOs/CISOs), architects, developers, and operations team members. The security pillar describes how to take advantage of cloud technologies to protect data, systems, and assets in a way that can improve your security posture.",
+        "description": "This framework focuses on the security pillar. This will help you meet your business and regulatory requirements by following current AWS recommendations. It’s intended for those in technology roles, such as chief technology officers (CTOs), chief information security officers (CSOs/CISOs), architects, developers, and operations team members. The security pillar describes how to take advantage of cloud technologies to protect data, systems, and assets in a way that can improve your security posture.",
         "_": "https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/welcome.html",
         "emptyCheckDefaultMsg": ""
     },
@@ -112,7 +112,13 @@
                 "cognito.cognitoClientNoSecret",
                 "codebuild.cbPlaintextCredentialsInEnvVars",
                 "codebuild.cbSourceUrlCredentials",
-                "codebuild.cbSourceCredentialsInsecure"
+                "codebuild.cbSourceCredentialsInsecure",
+                "apigateway.apigwStageVariablesSecrets",
+                "cloudformation.cfnOutputsSecrets",
+                "glue.ConnectionPasswordInline",
+                "glue.JobArgumentsSecrets",
+                "sagemaker.NotebookLifecycleConfigSecrets",
+                "stepfunctions.sfnDefinitionSecrets"
             ],
             "BP04": [
                 "iam.hasSSORoles",

@@ -239,5 +239,22 @@
         "remediation": null,
         "remediation_risk": null,
         "remediation_doc": "https://docs.aws.amazon.com/cdk/v2/guide/bootstrapping-env.html"
+    },
+    "cfnOutputsSecrets": {
+        "category": "S",
+        "^description": "{$COUNT} CloudFormation stack(s) have outputs that hold a credential: an output named like a password, secret, token or API key with a literal value, or a value containing an AWS access key, secret key or private key. Outputs are returned in clear text by cloudformation:DescribeStacks, shown in the console and can be imported by other stacks. Do not output secrets; output the Secrets Manager secret ARN instead and rotate any exposed credential. Matched values are masked in this report.",
+        "shortDesc": "Do not return secrets as stack outputs",
+        "criticality": "H",
+        "downtime": 0,
+        "slowness": 0,
+        "additionalCost": 0,
+        "needFullTest": 1,
+        "ref": [
+            "[Do not embed credentials in your templates]<https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/security-best-practices.html#creds>",
+            "[CloudFormation template Outputs syntax]<https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/outputs-section-structure.html>"
+        ],
+        "remediation": null,
+        "remediation_risk": null,
+        "remediation_doc": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/outputs-section-structure.html"
     }
 }

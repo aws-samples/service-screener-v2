@@ -178,22 +178,25 @@ class CloudwatchTrails(Evaluator):
     ]
     
     CISMetricsMapRegex = {}
-    logMetricsFilterPattern = []
     
-    def __init__(self, log, logname, logClient):
+    def __init__(self, log, logname, logClient, alarmedMetrics):
+        """alarmedMetrics: set of (namespace, metricName) that at least one
+        CloudWatch metric alarm in this region watches (Cloudwatch.advise
+        builds it from the describe_alarms it already makes)."""
         super().__init__()
         self.init()
         
         self.logClient = logClient
         self.log = log
         self.logname = logname
+        self.alarmedMetrics = alarmedMetrics
 
         self._resourceName = logname
         
         self.metricsInfo = []
         ## Per instance: the class-level list was shared, so one log group's
         ## filters counted for every later log group.
-        self.logMetricsFilterPattern = []
+        self.logMetricFilters = []
         
         self.CISMetricsMapRegex = Config.get('Logs::CISMetricsMapRegex', {})
         if len(self.CISMetricsMapRegex) == 0:
@@ -228,29 +231,28 @@ class CloudwatchTrails(Evaluator):
         resp = self.logClient.describe_metric_filters(**args)
         metricFilters = resp.get('metricFilters')
         for filters in metricFilters:
-            self.logMetricsFilterPattern.append(filters['filterPattern'])
+            self.logMetricFilters.append(filters)
         
         if resp.get('nextToken'):
             self.getAllMetrics(resp.get('nextToken'))
     
-    # write a function to loop through all regex pattern in self.CISMetricsMapRegex, and regex checks again array of string in self.logMetricsFilterPattern
     def regexFindCISPatterns(self):
+        """A CIS rule passes when one metric filter matches all of its
+        clauses AND a CloudWatch alarm watches that filter's metric, as
+        Prowler does (metric filter -> metricTransformations
+        namespace/metricName -> an alarm on that metric)."""
         for check, rules in self.CISMetricsMapRegex.items():
-            self.results[check] = [-1, None]
-            for pattern in self.logMetricsFilterPattern:
-                # print("-=-=-=-=- " + check + "=-=-=-=-=-=-")
-                cnt = 0
-                for rule in rules:
-                    # print('**REGEX**::', rule, pattern)
-                    # print(re.search(rule, pattern))
-                    if re.search(rule, pattern):
-                        cnt = cnt + 1
-                        # self.results[check] = [-1, None]
-                        # break
-                
-                if len(rules) == cnt:
-                    del self.results[check] 
-                    break
+            matched = [f for f in self.logMetricFilters
+                       if all(re.search(rule, f.get('filterPattern') or '') for rule in rules)]
+            if not matched:
+                self.results[check] = [-1, None]
+                continue
+            metrics = [(t.get('metricNamespace'), t.get('metricName'))
+                       for f in matched for t in (f.get('metricTransformations') or [])]
+            if not any(m in self.alarmedMetrics for m in metrics):
+                self.results[check] = [-1, 'Metric filter {} found, but no CloudWatch alarm watches its metric {}'.format(
+                    ', '.join(f.get('filterName', '?') for f in matched),
+                    ', '.join('{}/{}'.format(ns, n) for ns, n in metrics) or '(none)')]
 
         return
     

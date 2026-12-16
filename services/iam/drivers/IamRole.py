@@ -5,6 +5,7 @@ from utils import PolicyPrincipal
 from .IamCommon import IamCommon
 from . import IamPolicyHelpers
 import botocore
+from utils.Tools import _warn
 
 from .IamTrust import crossAccountTrusts, isAdminLevelDocument, parseDocument
 from . import IamProwlerGap as Gap
@@ -190,7 +191,11 @@ class IamRole(IamCommon):
                 doc = self._policyDocumentMap.get(p.get('PolicyArn'))
                 if doc is None:
                     pol = self._iamPolicy(p['PolicyArn'])['Policy']
-                    doc = self._iamPolicyVersion(p['PolicyArn'], pol['DefaultVersionId'])['PolicyVersion']['Document']
+                    doc = (self._iamPolicyVersion(p['PolicyArn'], pol['DefaultVersionId']).get('PolicyVersion') or {}).get('Document')
+                # A version with no Document (seen on the AWS Emulator) is skipped, as in IamCommon.
+                if not doc:
+                    _warn('IAM policy {} has no Document, skipped'.format(p['PolicyArn']))
+                    continue
                 if isAdminLevelDocument(parseDocument(doc)):
                     found.append(p['PolicyName'])
             if inline is None:

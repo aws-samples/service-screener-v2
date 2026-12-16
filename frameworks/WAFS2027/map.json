@@ -571,6 +571,8 @@
                 "rds.rdsIamAuthDisabled"
             ],
             "SEC02-BP03 Store and use secrets securely": [
+                "apigateway.apigwStageVariablesSecrets",
+                "cloudformation.cfnOutputsSecrets",
                 "cloudformation.cfnPlaintextSecretParams",
                 "codebuild.cbPlaintextCredentialsInEnvVars",
                 "codebuild.cbSourceCredentialsInsecure",
@@ -578,6 +580,8 @@
                 "ec2.ec2InstanceWithKeyPair",
                 "ec2.ec2UserDataSecrets",
                 "ecs.ecsTaskDefinitionNoSecretsInEnvVars",
+                "glue.ConnectionPasswordInline",
+                "glue.JobArgumentsSecrets",
                 "iam.broadSecretReadAccess",
                 "inspector.inspectorCodeRepositoryScanningDisabled",
                 "lambda.lambdaEnvVarSecrets",
@@ -585,6 +589,7 @@
                 "rds.DBwithoutSecretManager",
                 "rds.Secret__NoRotation",
                 "rds.Secret__NotUsed7days",
+                "sagemaker.NotebookLifecycleConfigSecrets",
                 "secretsmanager.secretChangeNotMonitored",
                 "secretsmanager.smAutoRotationScheduleInvalid",
                 "secretsmanager.smLastChangedOld",
@@ -593,7 +598,8 @@
                 "secretsmanager.smRotationLambdaMissing",
                 "secretsmanager.smRotationNotEnabled",
                 "secretsmanager.smRotationOverdue",
-                "ssm.ssmParameterNotEncrypted"
+                "ssm.ssmParameterNotEncrypted",
+                "stepfunctions.sfnDefinitionSecrets"
             ],
             "SEC02-BP04 Rely on a centralized identity provider for users and machines": [
                 "apigateway.apigwV2JwtAuthorizerNoAudience",
@@ -1492,6 +1498,7 @@
             "SEC10-BP01 Identify key personnel and external resources": [
                 "eventbridge.securityFindingsNotRouted",
                 "iam.hasAlternateContact",
+                "iam.noSupportRole",
                 "iam.orgMemberAlternateContactsMissing",
                 "iam.sirMembershipMissing",
                 "iam.sirTeamTooSmall",

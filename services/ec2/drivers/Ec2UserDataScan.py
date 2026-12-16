@@ -63,3 +63,37 @@ def findSecrets(text):
     if not text:
         return []
     return [label for label, rx in PATTERNS if rx.search(text)]
+
+
+def findSecretsInPairs(pairs):
+    """[(key, labels)] for the (key, value) pairs that hold a credential:
+    findSecrets(value) for credential material in the value itself, plus a
+    '<word> literal' label when the key names a credential (cloudformation
+    secretNameWord: 'DbPassword', '--api_key', 'GitHubToken') and the value
+    is a literal, not a reference ({{resolve:...}}, ARN, secret path, flag).
+    Only keys and labels are returned, never a value. Non-string values are
+    skipped."""
+    ## Imported here: CloudformationStack imports this module.
+    from services.cloudformation.drivers.CloudformationStack import secretNameWord, _looksLikeNonSecretValue
+    out = []
+    for key, value in pairs:
+        if not isinstance(value, str) or not value.strip():
+            continue
+        labels = findSecrets(value)
+        word = secretNameWord(key)
+        ## '$VAR', '${stageVariables.x}', '$$.Task.Token': a reference, not a literal
+        ## (same rule as the 'password literal' pattern above).
+        isRef = value.lstrip().startswith('$')
+        if word and not isRef and not _looksLikeNonSecretValue(word, value) and f'{word} literal' not in labels:
+            labels.append(f'{word} literal')
+        if labels:
+            out.append((key, labels))
+    return out
+
+
+def describeSecretPairs(found, limit=5):
+    """'key (label, ...)' list for findSecretsInPairs() output, capped."""
+    parts = [f"{key} ({', '.join(labels)})" for key, labels in found[:limit]]
+    if len(found) > limit:
+        parts.append(f'+{len(found) - limit} more')
+    return ', '.join(parts)

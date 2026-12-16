@@ -103,11 +103,18 @@ def test_cross_account_sharing_role_absent_passes_once_per_account():
     assert sharing(iam, 'eu-west-1') is None   # IAM is global: first scanned Region only
 
 
+def _filter(i, pattern):
+    return {'filterName': f'f{i}', 'filterPattern': pattern,
+            'metricTransformations': [{'metricName': f'm{i}', 'metricNamespace': 'CISBenchmark', 'metricValue': '1'}]}
+
+
 def trails(patterns):
     logs = MagicMock()
     logs.describe_log_groups.return_value = {'logGroups': [{'logGroupName': 'ct', 'metricFilterCount': len(patterns)}]}
-    logs.describe_metric_filters.return_value = {'metricFilters': [{'filterPattern': p} for p in patterns]}
-    d = CloudwatchTrails(('trail', 'arn:aws:logs:us-east-1:1:log-group:ct:*', 'ct'), 'ct', logs)
+    logs.describe_metric_filters.return_value = {'metricFilters': [_filter(i, p) for i, p in enumerate(patterns)]}
+    ## Every filter's metric has an alarm: these tests are about the pattern.
+    alarmed = {('CISBenchmark', f'm{i}') for i in range(len(patterns))}
+    d = CloudwatchTrails(('trail', 'arn:aws:logs:us-east-1:1:log-group:ct:*', 'ct'), 'ct', logs, alarmed)
     d._checkHasLogMetrics()
     return d.results
 

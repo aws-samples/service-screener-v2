@@ -183,10 +183,43 @@ class Bedrock(Service):
         except botocore.exceptions.EndpointConnectionError as e:
             print(f"Bedrock not available in region {self.region}: {e}")
 
+    # GetAgent fields the agent rules read. Everything else is dropped right
+    # after the call: 'instruction' (the system prompt) and
+    # 'promptOverrideConfiguration' (prompt templates) are customer content.
+    # ListAgents is metadata-only but lacks the role, model, memory, KMS and
+    # collaboration fields, so GetAgent stays and is trimmed instead.
+    AGENT_KEEP_FIELDS = (
+        'agentId', 'agentArn', 'agentName', 'agentStatus', 'foundationModel',
+        'agentResourceRoleArn', 'idleSessionTTLInSeconds', 'guardrailConfiguration',
+        'memoryConfiguration', 'customerEncryptionKeyArn', 'agentCollaboration',
+    )
+
+    @classmethod
+    def _trimAgent(cls, raw):
+        """Return only AGENT_KEEP_FIELDS plus '_instructionChars' (the length
+        of the stripped instruction). The instruction text itself is not kept."""
+        agent = {k: raw[k] for k in cls.AGENT_KEEP_FIELDS if k in raw}
+        agent['_instructionChars'] = len((raw.get('instruction') or '').strip())
+        return agent
+
+    @staticmethod
+    def _trimActionGroup(raw):
+        """Keep the name, parent signature and whether a schema exists; drop
+        the OpenAPI payload, function definitions and descriptions."""
+        apiSchema = raw.get('apiSchema') or {}
+        functionSchema = raw.get('functionSchema') or {}
+        return {
+            'actionGroupName': raw.get('actionGroupName'),
+            'parentActionSignature': raw.get('parentActionSignature'),
+            '_hasApiSchema': bool(apiSchema.get('payload') or apiSchema.get('s3')),
+            '_hasFunctionSchema': bool(functionSchema.get('functions')),
+        }
+
     def _describeAgent(self, agentId):
         try:
             resp = self.agentClient.get_agent(agentId=agentId)
-            agent = resp.get('agent', {})
+            agent = self._trimAgent(resp.get('agent', {}))
+            del resp
         except botocore.exceptions.ClientError as e:
             self._logClientError(f'get_agent({agentId})', e)
             return None
@@ -206,7 +239,8 @@ class Bedrock(Service):
                             agentVersion='DRAFT',
                             actionGroupId=agId
                         )
-                        actionGroups.append(agResp.get('agentActionGroup', {}))
+                        actionGroups.append(self._trimActionGroup(agResp.get('agentActionGroup', {})))
+                        del agResp
                     except botocore.exceptions.ClientError as e:
                         self._logClientError(f'get_agent_action_group({agId})', e)
         except botocore.exceptions.ClientError as e:

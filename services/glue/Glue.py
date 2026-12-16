@@ -140,7 +140,7 @@ class Glue(Service):
         
         # Get database connections with pagination
         try:
-            response = self.glueClient.get_connections(MaxResults=100)
+            response = self.glueClient.get_connections(MaxResults=100, HidePassword=True)
             for connection in response.get('ConnectionList', []):
                 # Handle tag filtering if configured
                 if self.tags:
@@ -160,6 +160,7 @@ class Glue(Service):
             while 'NextToken' in response:
                 response = self.glueClient.get_connections(
                     MaxResults=100,
+                    HidePassword=True,
                     NextToken=response['NextToken']
                 )
                 for connection in response.get('ConnectionList', []):

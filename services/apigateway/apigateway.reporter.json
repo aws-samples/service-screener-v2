@@ -515,5 +515,22 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-security-policies.html"
+	},
+	"apigwStageVariablesSecrets": {
+		"category": "S",
+		"^description": "{$COUNT} API Gateway REST API(s) have stage variables that hold a credential: a variable named like a password, secret, token or API key with a literal value, or a value containing an AWS access key, secret key or private key. Stage variables are returned in clear text by apigateway:GetStages and are not meant for sensitive data. Rotate the exposed credentials and keep them in Secrets Manager, read by the backend. Matched values are masked in this report.",
+		"shortDesc": "Remove credentials from API Gateway stage variables",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[Use stage variables for a REST API in API Gateway]<https://docs.aws.amazon.com/apigateway/latest/developerguide/stage-variables.html>",
+			"[What is AWS Secrets Manager?]<https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/apigateway/latest/developerguide/stage-variables.html"
 	}
 }

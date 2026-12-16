@@ -3,6 +3,7 @@ import json
 
 from services.Evaluator import Evaluator
 from services.bedrock.drivers.BedrockAgent import _inspectRoleForBroadPolicies
+from services.ec2.drivers.Ec2UserDataScan import findSecretsInPairs, describeSecretPairs
 
 
 class StepfunctionsCommon(Evaluator):
@@ -418,6 +419,45 @@ class StepfunctionsCommon(Evaluator):
             self.results['sfnTaskNoTimeout'] = [
                 1, f"All {total} Task state(s) have TimeoutSeconds or HeartbeatSeconds"
             ]
+
+    # ------------------------------------------------------------------ #
+    # 17. Credentials in the definition
+    #     (Prowler stepfunctions_statemachine_no_secrets_in_definition)
+    # ------------------------------------------------------------------ #
+    ## Keys whose value is a sub-state-machine (walked by _iterStates itself).
+    _SUBMACHINE_KEYS = ('Branches', 'ItemProcessor', 'Iterator')
+
+    def _checkSfnDefinitionSecrets(self):
+        """Reads the definition DescribeStateMachine already returned. Only
+        state name, field name and kind of credential are reported."""
+        if self._definition is None:
+            return
+        hits = []
+        for fqName, stateDef in self._iterStates(self._definition):
+            pairs = self._leafPairs({k: v for k, v in stateDef.items() if k not in self._SUBMACHINE_KEYS})
+            for key, labels in findSecretsInPairs(pairs):
+                hits.append((f"{fqName}.{key}", labels))
+        if hits:
+            self.results['sfnDefinitionSecrets'] = [
+                -1, 'Definition holds a credential in: ' + describeSecretPairs(hits) + ' (values masked)']
+        else:
+            self.results['sfnDefinitionSecrets'] = [1, 'No credential patterns in the definition']
+
+    @classmethod
+    def _leafPairs(cls, node, key=''):
+        """(key, string value) for every string leaf. JSONPath / intrinsic
+        fields ('Name.$') and JSONata expressions ('{% ... %}') are references
+        to runtime data, not literals, and are skipped."""
+        if isinstance(node, dict):
+            for k, v in node.items():
+                if isinstance(k, str) and k.endswith('.$'):
+                    continue
+                yield from cls._leafPairs(v, k)
+        elif isinstance(node, list):
+            for v in node:
+                yield from cls._leafPairs(v, key)
+        elif isinstance(node, str) and not node.lstrip().startswith('{%'):
+            yield key, node
 
     # ------------------------------------------------------------------ #
     # Helper: yield every state (fully-qualified name + definition dict)

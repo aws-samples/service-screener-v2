@@ -7,6 +7,7 @@ from utils import PolicyPrincipal
 
 from services.Service import Service
 from services.Evaluator import Evaluator
+from services.ec2.drivers.Ec2UserDataScan import findSecretsInPairs, describeSecretPairs
 
 class ApiGatewayRest(Evaluator):
     
@@ -866,6 +867,25 @@ class ApiGatewayRest(Evaluator):
             # If we can't check, skip silently
             pass
     
+    def _checkStageVariablesSecrets(self):
+        """Prowler apigateway_restapi_no_secrets_in_stage_variables. Reads the
+        stage variables get_stages already returned; only stage, variable
+        name and kind of credential are reported, never the value."""
+        stages = self._stages().get('item', []) or []
+        withVars = [s for s in stages if s.get('variables')]
+        if not withVars:
+            return
+        hits = []
+        for stage in withVars:
+            for name, labels in findSecretsInPairs((stage.get('variables') or {}).items()):
+                hits.append((f"{stage.get('stageName', 'unknown')}:{name}", labels))
+        if hits:
+            self.results['apigwStageVariablesSecrets'] = [
+                -1, 'Stage variable(s) hold a credential: ' + describeSecretPairs(hits) + ' (values masked)']
+        else:
+            self.results['apigwStageVariablesSecrets'] = [
+                1, f'No credential patterns in the stage variables of {len(withVars)} stage(s)']
+
     def _checkStageLifecycle(self):
         """
         Check proper stage lifecycle management practices.

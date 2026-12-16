@@ -87,11 +87,12 @@ class BedrockAgent(Evaluator):
     # 3. Empty instruction
     # ------------------------------------------------------------------ #
     def _checkBedrockAgentNoInstruction(self):
-        instruction = (self.agent.get('instruction') or '').strip()
-        if not instruction:
+        # Bedrock._trimAgent keeps only the length; the text is never stored.
+        chars = self.agent.get('_instructionChars') or 0
+        if not chars:
             self.results['bedrockAgentNoInstruction'] = [-1, "Agent has no instruction (system prompt)"]
         else:
-            self.results['bedrockAgentNoInstruction'] = [1, f"Instruction set ({len(instruction)} chars)"]
+            self.results['bedrockAgentNoInstruction'] = [1, f"Instruction set ({chars} chars)"]
 
     # ------------------------------------------------------------------ #
     # 4. Idle session timeout (default or excessively high)
@@ -180,18 +181,14 @@ class BedrockAgent(Evaluator):
         offending = []
         for ag in actionGroups:
             name = ag.get('actionGroupName', 'unknown')
-            apiSchema = ag.get('apiSchema') or {}
-            functionSchema = ag.get('functionSchema') or {}
             parentSignature = ag.get('parentActionSignature')
 
             # Built-in parent action signatures (e.g., AMAZON.UserInput) are considered governed
             if parentSignature:
                 continue
 
-            hasApiSchema = bool(apiSchema.get('payload') or apiSchema.get('s3'))
-            hasFunctionSchema = bool(functionSchema.get('functions'))
-
-            if not (hasApiSchema or hasFunctionSchema):
+            # Bedrock._trimActionGroup reduces the schemas to these flags.
+            if not (ag.get('_hasApiSchema') or ag.get('_hasFunctionSchema')):
                 offending.append(name)
 
         if offending:

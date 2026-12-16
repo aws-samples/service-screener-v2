@@ -443,5 +443,22 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/sagemaker/latest/dg/clarify-configure-processing-jobs.html"
+	},
+	"NotebookLifecycleConfigSecrets": {
+		"category": "S",
+		"^description": "{$COUNT} SageMaker notebook instance(s) use a lifecycle configuration whose OnCreate or OnStart script contains AWS access keys, secret keys, private keys or literal passwords. Anyone with sagemaker:DescribeNotebookInstanceLifecycleConfig can read the script. Rotate the exposed credentials, then fetch secrets at start-up from Secrets Manager or Parameter Store using the notebook's execution role. Matched values are masked in this report.",
+		"shortDesc": "Remove credentials from notebook lifecycle scripts",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"ref": [
+			"[Customization of a SageMaker notebook instance using an LCC script]<https://docs.aws.amazon.com/sagemaker/latest/dg/notebook-lifecycle-config.html>",
+			"[What is AWS Secrets Manager?]<https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/sagemaker/latest/dg/notebook-lifecycle-config.html"
 	}
 }
