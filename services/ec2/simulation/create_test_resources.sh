@@ -570,3 +570,6 @@ log "  17. ComputeOptimizerRightsizingPrefs - Account-level setting (see instruc
 log "  18. ComputeOptimizerExportRecommendations - Account-level setting (see instructions above)"
 log ""
 log "Run cleanup_test_resources.sh to remove all simulation resources."
+
+# Prowler-gap seeds (optional: SKIPs what the emulator lacks, never fails this script)
+bash "$(dirname "${BASH_SOURCE[0]}")/prowler_gap_seeds.sh" || echo "SKIP prowler-gap seeds (rc=$?)"

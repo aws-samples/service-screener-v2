@@ -151,6 +151,54 @@ class NetworkfirewallFirewall(Evaluator):
             ]
 
     # ------------------------------------------------------------------ #
+    def _checkNetworkFirewallDeletionProtection(self):
+        """Prowler networkfirewall_deletion_protection."""
+        key = 'networkFirewallDeletionProtectionDisabled'
+        if self._describeError(key):
+            return
+        if self.firewall.get('DeleteProtection') is True:
+            self.results[key] = [1, 'Deletion protection is enabled']
+        else:
+            self.results[key] = [-1, 'Deletion protection is disabled']
+
+    # ------------------------------------------------------------------ #
+    def _checkNetworkFirewallMultiAz(self):
+        """Prowler networkfirewall_multi_az: more than one subnet mapping.
+        A transit-gateway-attached firewall has no subnet mappings; its zones
+        are AvailabilityZoneMappings instead."""
+        key = 'networkFirewallSingleAz'
+        if self._describeError(key):
+            return
+        subnets = self.firewall.get('SubnetMappings') or []
+        zones = self.firewall.get('AvailabilityZoneMappings') or []
+        if not subnets and self.firewall.get('TransitGatewayId'):
+            count, unit = len(zones), 'Availability Zone(s) (transit gateway attachment)'
+        else:
+            count, unit = len(subnets), 'subnet mapping(s)'
+        if count > 1:
+            self.results[key] = [1, f'Deployed across {count} {unit}']
+        else:
+            self.results[key] = [-1, f'Deployed in {count} {unit} only']
+
+    # ------------------------------------------------------------------ #
+    def _checkNetworkFirewallPolicyRuleGroups(self):
+        """Prowler networkfirewall_policy_rule_group_associated: the policy
+        references no stateless and no stateful rule group."""
+        key = 'networkFirewallPolicyNoRuleGroups'
+        if self._describeError(key):
+            return
+        if self.fw.get('_policyError'):
+            self.results[key] = [0, f"Unable to evaluate ({self.fw['_policyError']})"]
+            return
+        policy = self.fw.get('_policy') or {}
+        stateless = policy.get('StatelessRuleGroupReferences') or []
+        stateful = policy.get('StatefulRuleGroupReferences') or []
+        if stateless or stateful:
+            self.results[key] = [1, f'{len(stateless)} stateless and {len(stateful)} stateful rule group(s) associated']
+        else:
+            self.results[key] = [-1, 'Firewall policy has no rule groups associated']
+
+    # ------------------------------------------------------------------ #
     def _checkNetworkFirewallRouteBypass(self):
         key = 'networkFirewallRouteBypass'
         if self._describeError(key):

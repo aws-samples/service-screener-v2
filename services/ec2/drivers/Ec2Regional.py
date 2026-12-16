@@ -1,6 +1,7 @@
 import boto3
 import botocore
 
+from utils.Config import Config
 from services.Evaluator import Evaluator
 from services.ec2.drivers.Ec2EbsSnapshot import selfOwnedSnapshots
 
@@ -376,3 +377,104 @@ class Ec2Regional(Evaluator):
             self.results[key] = [0, '; '.join(warns)]
         else:
             self.results[key] = [1, 'Locked region-level Recycle Bin rule for: ' + ', '.join(ok)]
+
+    @staticmethod
+    def _listIds(items):
+        return ', '.join(items[:5]) + (f" (+{len(items) - 5} more)" if len(items) > 5 else '')
+
+    def _checkTgwAutoAcceptSharedAttachments(self):
+        """Prowler ec2_transitgateway_auto_accept_vpc_attachments (FSBP EC2.23):
+        a transit gateway owned by this account should not auto-accept attachment
+        requests from accounts it is shared with. Transit gateways shared into this
+        account are skipped (only the owner can change the option)."""
+        key = 'tgwAutoAcceptSharedAttachments'
+        selfAccount = (Config.get('stsInfo', {}) or {}).get('Account')
+        try:
+            tgws = []
+            for page in self.ec2Client.get_paginator('describe_transit_gateways').paginate():
+                tgws.extend(page.get('TransitGateways', []))
+        except Exception as e:
+            self.results[key] = [0, f"Unable to evaluate ({self._errCode(e)})"]
+            return
+        owned = [t for t in tgws if t.get('State') not in ('deleting', 'deleted')
+                 and (not selfAccount or not t.get('OwnerId') or t.get('OwnerId') == selfAccount)]
+        if not owned:
+            return
+        bad = [t['TransitGatewayId'] for t in owned
+               if (t.get('Options') or {}).get('AutoAcceptSharedAttachments') == 'enable']
+        if bad:
+            self.results[key] = [-1, f"Auto-accept shared attachments enabled: {self._listIds(bad)}"]
+        else:
+            self.results[key] = [1, f"{len(owned)} transit gateway(s) do not auto-accept shared attachments"]
+
+    def _checkClientVpnConnectionLoggingDisabled(self):
+        """Prowler ec2_client_vpn_endpoint_connection_logging_enabled (FSBP EC2.51):
+        Client VPN endpoints should log client connections to CloudWatch Logs."""
+        key = 'clientVpnConnectionLoggingDisabled'
+        try:
+            endpoints = []
+            for page in self.ec2Client.get_paginator('describe_client_vpn_endpoints').paginate():
+                endpoints.extend(page.get('ClientVpnEndpoints', []))
+        except Exception as e:
+            self.results[key] = [0, f"Unable to evaluate ({self._errCode(e)})"]
+            return
+        live = [ep for ep in endpoints if (ep.get('Status') or {}).get('Code') not in ('deleting', 'deleted')]
+        if not live:
+            return
+        bad = [ep['ClientVpnEndpointId'] for ep in live
+               if not (ep.get('ConnectionLogOptions') or {}).get('Enabled')]
+        if bad:
+            self.results[key] = [-1, f"Client connection logging disabled: {self._listIds(bad)}"]
+        else:
+            self.results[key] = [1, f"{len(live)} Client VPN endpoint(s) log client connections"]
+
+    def _checkVpcEndpointServiceOpenPrincipal(self):
+        """Prowler vpc_endpoint_services_allowed_principals_trust_boundaries: an
+        endpoint service (PrivateLink) of this account that allows principal '*'
+        lets any AWS account request a connection. Prowler also fails any account
+        outside its trusted_account_ids setting; SSv2 has no such setting, so other
+        accounts are reported as INFO for review."""
+        key = 'vpcEndpointServiceOpenPrincipal'
+        selfAccount = (Config.get('stsInfo', {}) or {}).get('Account')
+        try:
+            services = []
+            for page in self.ec2Client.get_paginator('describe_vpc_endpoint_service_configurations').paginate():
+                services.extend(page.get('ServiceConfigurations', []))
+        except Exception as e:
+            self.results[key] = [0, f"Unable to evaluate ({self._errCode(e)})"]
+            return
+        services = [s for s in services if s.get('ServiceState') not in ('Deleting', 'Deleted', 'Failed')]
+        if not services:
+            return
+        wildcard, external, errors = [], [], []
+        for svc in services:
+            sid = svc.get('ServiceId')
+            try:
+                principals = []
+                for page in self.ec2Client.get_paginator('describe_vpc_endpoint_service_permissions').paginate(ServiceId=sid):
+                    principals.extend(p.get('Principal') for p in page.get('AllowedPrincipals', []))
+            except Exception as e:
+                errors.append(f"{sid} ({self._errCode(e)})")
+                continue
+            for principal in principals:
+                if principal == '*':
+                    wildcard.append(sid)
+                    break
+            else:
+                accounts = set()
+                for principal in principals:
+                    parts = str(principal).split(':')
+                    acct = parts[4] if len(parts) > 4 else str(principal)
+                    if acct.isdigit() and acct != selfAccount:
+                        accounts.add(acct)
+                if accounts:
+                    external.append(f"{sid} -> {', '.join(sorted(accounts))}")
+        errNote = f"; unable to read permissions of {self._listIds(errors)}" if errors else ''
+        if wildcard:
+            self.results[key] = [-1, f"Any AWS account (principal '*') allowed on: {self._listIds(wildcard)}{errNote}"]
+        elif errors:
+            self.results[key] = [0, f"Unable to evaluate{errNote}"]
+        elif external:
+            self.results[key] = [0, f"Other accounts allowed (review they are trusted): {'; '.join(external[:5])}"]
+        else:
+            self.results[key] = [1, f"{len(services)} endpoint service(s) allow no external principals"]

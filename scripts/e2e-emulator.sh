@@ -22,11 +22,10 @@ ENDPOINT="https://127.0.0.1:$EMU_PORT"
 LOG_DIR="${E2E_LOG_DIR:-${TMPDIR:-/tmp}/ssv2-e2e-$EMU_PORT}"
 
 # Services whose seed script finishes on the AWS Emulator. Not here:
-#   efs - PutFileSystemPolicy is refused by the emulator's lockout safety check
 #   emr - `aws emr create-default-roles` cannot resolve a service principal
 #         for a custom endpoint, so the seed stops before any cluster
 #   services with no simulation/create_test_resources.sh
-FULL_SERVICES=accessanalyzer,acm,apigateway,appsync,athena,backup,bedrock,cloudformation,cloudfront,cloudtrail,cloudwatch,codebuild,cognito,config,dynamodb,ec2,ecr,ecs,eks,elasticache,eventbridge,firehose,glue,guardduty,iam,inspector,kinesis,kms,lambda,opensearch,rds,redshift,route53,s3,sagemaker,secretsmanager,securityhub,sns,sqs,ssm,stepfunctions,wafv2
+FULL_SERVICES=accessanalyzer,acm,apigateway,appsync,athena,backup,bedrock,cloudformation,cloudfront,cloudtrail,cloudwatch,codebuild,cognito,config,dms,dynamodb,ec2,ecr,ecs,efs,eks,elasticache,eventbridge,firehose,fsx,glue,guardduty,iam,inspector,kinesis,kms,lambda,networkfirewall,opensearch,rds,redshift,route53,s3,sagemaker,secretsmanager,securityhub,sns,sqs,ssm,stepfunctions,transfer,wafv2
 FAST_SERVICES=s3,iam,lambda,dynamodb,kms,sqs,sns,ec2,rds,cloudfront,cloudtrail,apigateway
 
 case "${E2E_SERVICES:-full}" in

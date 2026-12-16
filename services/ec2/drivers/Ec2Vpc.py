@@ -5,6 +5,7 @@ import boto3
 import botocore
 
 from services.Evaluator import Evaluator
+from services.ec2.drivers.Ec2NetworkInterface import getSubnetRouting
 
 INACTIVE_ENDPOINT_STATES = ('deleting', 'deleted', 'rejected', 'failed', 'expired')
 _S3_SERVICE = re.compile(r'\.s3$')
@@ -518,3 +519,34 @@ class Ec2Vpc(Evaluator):
             self.results[key] = [1, 'No active VPC peering or transit gateway routes']
             return
         self.results[key] = [1, f"{checked} peering/TGW route(s) limited to parts of the peer CIDRs or default/summary routes{noteTxt}"]
+
+    def _checkVpcSubnetsOnlyPublic(self):
+        """Prowler vpc_subnet_separate_private_public: a VPC should have both public
+        (default route to an internet gateway) and private subnets, so internal tiers
+        are not placed on internet-routable subnets. FAIL when every subnet is public.
+        Only-private VPCs (e.g. egress through a transit gateway) are INFO, and default
+        VPCs and VPCs shared from another account are skipped, to limit false positives."""
+        key = 'vpcSubnetsOnlyPublic'
+        vpcId = self.vpc['VpcId']
+        if self.vpc.get('IsDefault'):
+            return
+        owner = self.vpc.get('OwnerId')
+        if self.selfAccount and owner and owner != self.selfAccount:
+            return
+        routing = self.routing
+        if routing is None:
+            routing = getSubnetRouting(self.ec2Client)
+        if routing.get('error'):
+            self.results[key] = [0, f"Unable to evaluate ({routing['error']})"]
+            return
+        subnetIds = [sid for sid, v in (routing.get('subnetVpc') or {}).items() if v == vpcId]
+        if not subnetIds:
+            return
+        entries = routing.get('subnets') or {}
+        public = [sid for sid in subnetIds if (entries.get(sid) or {}).get('igwRoutes')]
+        if len(public) == len(subnetIds):
+            self.results[key] = [-1, f"All {len(subnetIds)} subnet(s) are public (default route to an internet gateway)"]
+        elif not public:
+            self.results[key] = [0, f"All {len(subnetIds)} subnet(s) are private"]
+        else:
+            self.results[key] = [1, f"{len(public)} public, {len(subnetIds) - len(public)} private subnet(s)"]

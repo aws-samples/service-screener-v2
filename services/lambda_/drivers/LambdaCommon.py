@@ -125,13 +125,16 @@ class LambdaCommon(Evaluator):
 
     CW_HISTORY_DAYS = [30, 7]
 
-    def __init__(self, lambda_, lambda_client, iam_client, role_count, bConfig=None):
+    def __init__(self, lambda_, lambda_client, iam_client, role_count, bConfig=None,
+                 ec2_client=None, cloudtrail_client=None):
         self.lambda_ = lambda_
         self.function_name = lambda_['FunctionName']
         self.role_count = role_count
         self.lambda_client = lambda_client
         self.iam_client = iam_client
         self.bConfig = bConfig
+        self.ec2_client = ec2_client
+        self.cloudtrail_client = cloudtrail_client
 
         self._resourceName = self.function_name
 
@@ -157,6 +160,10 @@ class LambdaCommon(Evaluator):
     def _eventSourceMappings(self):
         return self._memo(('list_event_source_mappings', self.function_name),
                           lambda: self.lambda_client.list_event_source_mappings(FunctionName=self.function_name))
+
+    def _functionUrlConfigs(self):
+        return self._memo(('list_function_url_configs', self.function_name),
+                          lambda: self.lambda_client.list_function_url_configs(FunctionName=self.function_name))
 
     def _iamGetRole(self, role_name):
         return self._sharedMemo(('iam', 'get_role', role_name),
@@ -226,9 +233,7 @@ class LambdaCommon(Evaluator):
     
     def _check_function_url_in_used_and_auth(self):
         try:
-            url_config = self.lambda_client.list_function_url_configs(
-                FunctionName=self.function_name
-            )
+            url_config = self._functionUrlConfigs()
             if url_config['FunctionUrlConfigs']:
                 self.results['lambdaURLInUsed'] = [-1, "Enabled"]
 
@@ -1047,3 +1052,137 @@ class LambdaCommon(Evaluator):
             self.results[key] = [-1, f"UntrustedArtifactOnDeployment=Warn ({cscArn.split(':')[-1]})"]
         else:
             self.results[key] = [1, f"UntrustedArtifactOnDeployment={policy}"]
+
+    # ------------------------------------------------------------------ #
+    # Prowler gap checks (lane L6)
+    # ------------------------------------------------------------------ #
+    ## Layer names AWS publishes from its own accounts (the account id differs
+    ## per region, so the name is the only stable marker). A cross-account
+    ## layer whose name starts with one of these is reported as INFO, not FAIL,
+    ## because lambdaEnhancedMonitoringDisabled itself recommends the
+    ## LambdaInsightsExtension layer. A copycat name in a third-party account
+    ## would also match; the detail lists every ARN so it can be reviewed.
+    AWS_PUBLISHED_LAYER_PREFIXES = (
+        'LambdaInsightsExtension',
+        'AWS-Parameters-and-Secrets-Lambda-Extension',
+        'AWS-AppConfig-Extension',
+        'AWSLambdaPowertools',
+        'AWSOpenTelemetryDistro',
+        'aws-otel-',
+    )
+
+    def _check_cross_account_layers(self):
+        ## Prowler: awslambda_function_using_cross_account_layers
+        key = 'lambdaCrossAccountLayer'
+        layers = self.lambda_.get('Layers') or []
+        if not layers:
+            return
+        account = self.lambda_.get('FunctionArn', '').split(':')[4:5]
+        account = account[0] if account else None
+        if not account:
+            return
+        other, awsPublished = [], []
+        for layer in layers:
+            arn = layer.get('Arn') or ''
+            parts = arn.split(':')
+            if len(parts) < 7 or parts[4] == account:
+                continue
+            if parts[6].startswith(self.AWS_PUBLISHED_LAYER_PREFIXES):
+                awsPublished.append(arn)
+            else:
+                other.append(arn)
+        if other:
+            self.results[key] = [-1, ', '.join(other + awsPublished)]
+        elif awsPublished:
+            self.results[key] = [0, 'AWS-published layer(s) only: ' + ', '.join(awsPublished)]
+
+    def _check_function_inside_vpc(self):
+        ## Prowler: awslambda_function_inside_vpc
+        if not (self.lambda_.get('VpcConfig') or {}).get('VpcId'):
+            self.results['lambdaNotInVpc'] = [-1, 'No VpcConfig']
+
+    LAMBDA_MIN_AZS = 2
+
+    def _check_vpc_multi_az(self):
+        ## Prowler: awslambda_function_vpc_multi_az. Functions outside a VPC
+        ## are reported by lambdaNotInVpc only.
+        vpc = self.lambda_.get('VpcConfig') or {}
+        subnetIds = sorted(vpc.get('SubnetIds') or [])
+        if not vpc.get('VpcId') or self.ec2_client is None:
+            return
+        if not subnetIds:
+            self.results['lambdaVpcSingleAz'] = [-1, f"{vpc['VpcId']}: no subnets"]
+            return
+        key = ('ec2.describe_subnets', self.ec2_client.meta.region_name, tuple(subnetIds))
+        try:
+            resp = self._sharedMemo(key, lambda: self.ec2_client.describe_subnets(SubnetIds=subnetIds))
+        except botocore.exceptions.ClientError as e:
+            print(f"Unable to describe subnets for {self.function_name} ({e.response['Error']['Code']})")
+            return
+        azs = sorted({s.get('AvailabilityZone') for s in resp.get('Subnets', []) if s.get('AvailabilityZone')})
+        if len(azs) < self.LAMBDA_MIN_AZS:
+            self.results['lambdaVpcSingleAz'] = [-1, f"{vpc['VpcId']}: AZ(s) {', '.join(azs) or 'none'}"]
+
+    def _check_function_url_cors(self):
+        ## Prowler: awslambda_function_url_cors_policy
+        try:
+            configs = self._functionUrlConfigs().get('FunctionUrlConfigs') or []
+        except botocore.exceptions.ClientError:
+            return
+        for config in configs:
+            if '*' in ((config.get('Cors') or {}).get('AllowOrigins') or []):
+                self.results['lambdaURLCorsWildcard'] = [-1, 'AllowOrigins: *']
+                return
+
+    def _cloudTrailTrails(self):
+        region = self.cloudtrail_client.meta.region_name
+        return self._sharedMemo(('cloudtrail', region, 'describe_trails'),
+                                lambda: self.cloudtrail_client.describe_trails(includeShadowTrails=True).get('trailList', []))
+
+    def _cloudTrailSelectors(self, trailArn):
+        region = self.cloudtrail_client.meta.region_name
+        return self._sharedMemo(('cloudtrail', region, 'get_event_selectors', trailArn),
+                                lambda: self.cloudtrail_client.get_event_selectors(TrailName=trailArn))
+
+    @staticmethod
+    def _selectorsLogLambda(resp, functionArn, partition):
+        for sel in resp.get('EventSelectors') or []:
+            for res in sel.get('DataResources') or []:
+                values = res.get('Values') or []
+                if res.get('Type') == 'AWS::Lambda::Function' and (
+                        functionArn in values or f'arn:{partition}:lambda' in values):
+                    return True
+        for sel in resp.get('AdvancedEventSelectors') or []:
+            for fs in sel.get('FieldSelectors') or []:
+                if fs.get('Field') == 'resources.type' and 'AWS::Lambda::Function' in (fs.get('Equals') or []):
+                    return True
+        return False
+
+    def _check_invoke_cloudtrail_logging(self):
+        ## Prowler: awslambda_function_invoke_api_operations_cloudtrail_logging_enabled
+        if self.cloudtrail_client is None:
+            return
+        functionArn = self.lambda_.get('FunctionArn', '')
+        partition = (functionArn.split(':') + ['', ''])[1] or 'aws'
+        try:
+            trails = self._cloudTrailTrails()
+        except botocore.exceptions.ClientError as e:
+            print(f"Unable to list CloudTrail trails ({e.response['Error']['Code']})")
+            return
+        unreadable = 0
+        for trail in trails:
+            arn = trail.get('TrailARN')
+            if not arn:
+                continue
+            try:
+                resp = self._cloudTrailSelectors(arn)
+            except botocore.exceptions.ClientError:
+                unreadable += 1
+                continue
+            if self._selectorsLogLambda(resp, functionArn, partition):
+                return
+        if unreadable:
+            ## A trail we could not read may log Lambda data events; do not guess.
+            self.results['lambdaInvokeNotLoggedByCloudTrail'] = [0, f'{unreadable} trail(s) unreadable']
+            return
+        self.results['lambdaInvokeNotLoggedByCloudTrail'] = [-1, 'No trail records Lambda data events']

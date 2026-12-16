@@ -1692,5 +1692,276 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/singlesignon/latest/userguide/trustedidentitypropagation-overview.html"
+	},
+	"roleConfusedDeputy": {
+		"category": "S",
+		"^description": "{$COUNT} IAM service role(s) trust an AWS service principal (for example states.amazonaws.com or bedrock.amazonaws.com) without a condition that limits which account or resource can make the service assume the role (aws:SourceAccount, aws:SourceArn, aws:SourceOrgID ...). This is the cross-service <b>confused deputy</b> problem: a resource in another AWS account can ask the same service to act with your role. Add an aws:SourceAccount and/or aws:SourceArn condition to the trust policy. Only services whose AWS documentation shows these keys in a role trust policy are checked (for example Step Functions, Bedrock, Bedrock AgentCore, SageMaker AI, CodeDeploy, DataSync, EventBridge Scheduler, Transfer Family, DMS, MWAA). Roles for services that do not document them, such as Lambda execution roles and EC2 instance roles, are not reported, because adding the keys there can stop the service from assuming the role. Service-linked roles are not scanned.",
+		"shortDesc": "Add aws:SourceAccount / aws:SourceArn to service role trust",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[The confused deputy problem]<https://docs.aws.amazon.com/IAM/latest/UserGuide/confused-deputy.html>",
+			"[Cross-service confused deputy prevention]<https://docs.aws.amazon.com/IAM/latest/UserGuide/confused-deputy.html#cross-service-confused-deputy-prevention>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_manage.html#roles-managingrole_edit-trust-policy"
+	},
+	"roleServiceTrustSourceNotScoped": {
+		"category": "S",
+		"^description": "{$COUNT} IAM role(s) trust an AWS service principal with a condition that does not tie the request to a source account. No condition pins aws:SourceAccount to a 12-digit account ID, aws:SourceArn to an ARN that names an account, or aws:SourceOrgID / aws:SourceOrgPaths to an organization. Examples: StringLike on aws:SourceAccount with a wildcard, an IfExists or ForAllValues operator without a Null \"false\" guard, or only a Null test. Another account's resource may then still get the service to assume the role. Pin aws:SourceAccount (and aws:SourceArn where the service supports it) to your own values. Only services whose AWS documentation shows these keys in a role trust policy are checked.",
+		"shortDesc": "Pin service trust to a source account",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[The confused deputy problem]<https://docs.aws.amazon.com/IAM/latest/UserGuide/confused-deputy.html>",
+			"[AWS global condition context keys]<https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html#condition-keys-sourceaccount>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_manage.html#roles-managingrole_edit-trust-policy"
+	},
+	"roleBedrockFullAccess": {
+		"category": "S",
+		"^description": "{$COUNT} IAM role(s) have the AWS managed <b>AmazonBedrockFullAccess</b> policy attached. It allows every Amazon Bedrock action on every resource, including changing guardrails, logging and model access. If such a role is misused, someone can invoke any model on your bill, read prompts and outputs, or turn off safety controls. Replace it with a customer managed policy that grants only the Bedrock actions and models the workload needs. Service roles (trusted only by AWS services) are not reported.",
+		"shortDesc": "Replace AmazonBedrockFullAccess with least privilege",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[AWS managed policies for Amazon Bedrock]<https://docs.aws.amazon.com/bedrock/latest/userguide/security-iam-awsmanpol.html>",
+			"[Grant least privilege]<https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html#grant-least-privilege>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/bedrock/latest/userguide/security_iam_id-based-policy-examples.html"
+	},
+	"roleSageMakerFullAccess": {
+		"category": "S",
+		"^description": "{$COUNT} IAM role(s) have the AWS managed <b>AmazonSageMakerFullAccess</b> policy attached. It allows all SageMaker AI actions and broad access to supporting services, including iam:PassRole to SageMaker. A misused role can run code in notebooks, training jobs and endpoints and read training data and models. SageMaker execution roles are reported too, because that is where this policy is usually attached. Replace it with a policy that grants only the actions, resources and conditions the role needs.",
+		"shortDesc": "Replace AmazonSageMakerFullAccess with least privilege",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[AWS managed policies for Amazon SageMaker AI]<https://docs.aws.amazon.com/sagemaker/latest/dg/security-iam-awsmanpol.html>",
+			"[Grant least privilege]<https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html#grant-least-privilege>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/sagemaker/latest/dg/sagemaker-roles.html"
+	},
+	"roleAgentCoreFullAccess": {
+		"category": "S",
+		"^description": "{$COUNT} IAM role(s) have the AWS managed <b>BedrockAgentCoreFullAccess</b> or <b>AgentRegistryFullAccess</b> policy attached. Full AgentCore access is more than invoking agents: it includes updating gateways, resource policies and policy engines. One misused credential can turn off a gateway authorizer or grant cross-account access. Grant only the AgentCore actions the workload calls, on specific resource ARNs, and keep control-plane actions apart from runtime invoke actions. Service roles are not reported.",
+		"shortDesc": "Replace AgentCore full access policies with least privilege",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[Identity and access management for Amazon Bedrock AgentCore]<https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/security-iam.html>",
+			"[Grant least privilege]<https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html#grant-least-privilege>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/security-iam.html"
+	},
+	"roleAgentCorePaymentNoSeparation": {
+		"category": "S",
+		"^description": "{$COUNT} IAM role(s) allow both <b>bedrock-agentcore:CreatePaymentSession</b> and <b>bedrock-agentcore:ProcessPayment</b>. The principal that opens a payment session should not also run the payment. When one role holds both, a prompt injection or a stolen credential can set the amount and payee and then charge it with no second principal involved. Split the two actions across separate roles. Policies of the role are read together, so an unconditional Deny in one removes an Allow in another; service roles are not reported.",
+		"shortDesc": "Separate AgentCore payment session and payment roles",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[Identity and access management for Amazon Bedrock AgentCore]<https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/security-iam.html>",
+			"[Separation of duties]<https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/sec_permissions_least_privileges.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html#grant-least-privilege"
+	},
+	"bedrockApiKeyOverprivileged": {
+		"category": "S",
+		"^description": "{$COUNT} IAM user(s) hold an Amazon Bedrock API key and have <b>administrator access</b>, an IAM <b>privilege-escalation</b> action (for example iam:PassRole, iam:CreatePolicyVersion or iam:AttachUserPolicy on all resources) or <b>bedrock:*</b> on all resources, through their own or their groups' policies. A Bedrock API key is a bearer token: if it leaks, the holder gets all of these permissions. Give the Bedrock API key user only the Bedrock actions it needs, such as bedrock:InvokeModel on specific models.",
+		"shortDesc": "Limit Bedrock API key users to the Bedrock actions they need",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[How Amazon Bedrock API keys work]<https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys-how.html>",
+			"[Grant least privilege]<https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html#grant-least-privilege>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys-modify.html"
+	},
+	"customPolicyPermissiveRoleAssumption": {
+		"category": "S",
+		"^description": "{$COUNT} attached customer managed policy(ies) allow <b>sts:AssumeRole</b> (or sts:* / *) on a resource that contains a wildcard. Anyone with the policy can then assume any role whose trust policy accepts the account, which can include admin roles and cross-account roles. List the exact role ARNs the principal needs to assume.",
+		"shortDesc": "Scope sts:AssumeRole to specific role ARNs",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[Grant a user permissions to switch roles]<https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_permissions-to-switch.html>",
+			"[Grant least privilege]<https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html#grant-least-privilege>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_manage-edit.html"
+	},
+	"marketplaceSubscribeWildcard": {
+		"category": "SC",
+		"^description": "{$COUNT} customer managed or inline policy(ies) allow <b>aws-marketplace:Subscribe</b> on all resources (Resource \"*\"). The holder can subscribe to any AWS Marketplace product, including paid third-party models used through Amazon Bedrock, which can add cost and unapproved AI use. A conditional Allow is still reported because the resource scope stays open. Allow Subscribe only for approved product IDs, or remove it.",
+		"shortDesc": "Do not allow Marketplace Subscribe on all resources",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"ref": [
+			"[Access Amazon Bedrock foundation models]<https://docs.aws.amazon.com/bedrock/latest/userguide/model-access.html>",
+			"[AWS Marketplace actions, resources and condition keys]<https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsmarketplace.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-access-permissions.html"
+	},
+	"bedrockInvokeNoGuardrailCondition": {
+		"category": "S",
+		"^description": "{$COUNT} customer managed or inline policy(ies) allow <b>bedrock:InvokeModel</b> or <b>bedrock:InvokeModelWithResponseStream</b> without requiring the <b>bedrock:GuardrailIdentifier</b> condition key. Callers can then invoke models without any guardrail. Require the key in the Allow (StringEquals bedrock:GuardrailIdentifier), or add a Deny for requests where the key is missing. AWS managed policies are not reported. Full administrator policies (Action \"*\" on Resource \"*\" without a condition) are left to the administrator access checks.",
+		"shortDesc": "Require a guardrail on Bedrock model invocation",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[Enforce a guardrail with IAM policy-based enforcement]<https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-permissions-id.html>",
+			"[Amazon Bedrock Guardrails]<https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-permissions-id.html"
+	},
+	"agentCoreWorkloadTokenWildcard": {
+		"category": "S",
+		"^description": "{$COUNT} attached customer managed policy(ies) allow <b>bedrock-agentcore:GetWorkloadAccessToken*</b> on resources beyond a workload identity ARN (for example Resource \"*\"). The holder can get access tokens for any agent's workload identity and act as that agent toward outbound tools and APIs. Limit the Resource to the workload identity ARN(s) of the agent (workload-identity-directory/default/workload-identity/NAME). Policies using NotAction in an Allow are shown for manual review.",
+		"shortDesc": "Scope AgentCore workload token retrieval to its identity",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[Amazon Bedrock AgentCore Identity]<https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/identity.html>",
+			"[Actions, resources and condition keys for Amazon Bedrock AgentCore]<https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrockagentcore.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/security-iam.html"
+	},
+	"agentCorePassRoleUnrestricted": {
+		"category": "S",
+		"^description": "{$COUNT} attached customer managed policy(ies) allow <b>iam:PassRole</b> to Bedrock AgentCore on every role (Resource \"*\" or a role ARN wildcard), either through iam:PassedToService naming bedrock-agentcore.amazonaws.com or, with no such condition, in a policy that grants AgentCore actions. The holder can then run an agent runtime with any role in the account, including admin roles. List only the AgentCore execution role ARN(s) in Resource and keep the iam:PassedToService condition.",
+		"shortDesc": "Restrict iam:PassRole to AgentCore execution roles",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[Grant a user permissions to pass a role to an AWS service]<https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html>",
+			"[Identity and access management for Amazon Bedrock AgentCore]<https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/security-iam.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html"
+	},
+	"cloudShellFullAccessAttached": {
+		"category": "S",
+		"^description": "The AWS managed <b>AWSCloudShellFullAccess</b> policy is attached to IAM users, groups or roles. It allows cloudshell:*, which gives an interactive shell with internet access and file upload and download. A misused principal can move data out or stage tools from AWS IP space. Detach it and allow CloudShell only where needed, with narrow permissions.",
+		"shortDesc": "Detach AWSCloudShellFullAccess",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"ref": [
+			"[Managing AWS CloudShell access and usage with IAM policies]<https://docs.aws.amazon.com/cloudshell/latest/userguide/sec-auth-with-identities.html>",
+			"[CIS AWS Foundations Benchmark controls]<https://docs.aws.amazon.com/securityhub/latest/userguide/cis-aws-foundations-benchmark.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/cloudshell/latest/userguide/sec-auth-with-identities.html"
+	},
+	"noSecurityAuditRole": {
+		"category": "S",
+		"^description": "No IAM role in this account has the AWS managed <b>SecurityAudit</b> policy attached. Without a dedicated read-only audit role, security teams tend to use over-privileged access to review settings and logs, and gaps stay unnoticed. Create a role for auditors with the SecurityAudit policy, require MFA or federation to assume it, and monitor its use.",
+		"shortDesc": "Create a SecurityAudit role for auditors",
+		"criticality": "L",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"ref": [
+			"[AWS managed policies for job functions: Security auditor]<https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_job-functions.html#jf_security-auditor>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-user.html"
+	},
+	"orgAiServicesOptOutMissing": {
+		"category": "S",
+		"^description": "The AWS Organization does not enforce an <b>AI services opt-out policy</b> that opts out of all AI services (\"default\": {\"opt_out_policy\": {\"@@assign\": \"optOut\"}}) and stops member accounts from overriding it (\"@@operators_allowed_for_child_policies\": [\"@@none\"]). Without it, some AWS AI services may store and use content they process to improve the service. Attach such a policy at the root, or record why opting in is acceptable. Only evaluated from the management or delegated administrator account.",
+		"shortDesc": "Opt out of AI service data use at the organization",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"ref": [
+			"[AI services opt-out policies]<https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_ai-opt-out.html>",
+			"[AI services opt-out policy syntax and examples]<https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_ai-opt-out_syntax.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_ai-opt-out_all.html"
+	},
+	"rolesAnywhereProfileUnscoped": {
+		"category": "S",
+		"^description": "{$COUNT} enabled IAM Roles Anywhere profile(s) vend an administrator role (AdministratorAccess or Action \"*\" on Resource \"*\") with no session policy or managed session policies, or attach a session policy that itself grants full access. Every certificate trusted by the trust anchor then gets long-lived administrator access from outside AWS. Add a session policy or managed policies to the profile so vended sessions get only what the workload needs.",
+		"shortDesc": "Scope down IAM Roles Anywhere profile sessions",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[IAM Roles Anywhere profiles]<https://docs.aws.amazon.com/rolesanywhere/latest/userguide/getting-started.html#getting-started-step3>",
+			"[Session policies]<https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html#policies_session>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/getting-started.html"
 	}
 }

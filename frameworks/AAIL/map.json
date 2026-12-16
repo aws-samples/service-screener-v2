@@ -64,7 +64,9 @@
                 "stepfunctions.sfnTracingDisabled",
                 "sns.snsTracingDisabled",
                 "wafv2.wafv2LoggingNotConfigured",
-                "wafv2.wafv2CloudWatchMetricsDisabled"
+                "wafv2.wafv2CloudWatchMetricsDisabled",
+                "bedrock.bedrockModelInvocationLoggingNoText",
+                "cloudtrail.cloudtrailAgentCoreDataEventsMissing"
             ],
             "BP03": [
                 "bedrock.bedrockModelInvocationNoCloudWatch",
@@ -118,20 +120,30 @@
                 "iam.InlinePolicyFullAdminAccess",
                 "bedrock.bedrockACRuntimeWildcardRole",
                 "stepfunctions.sfnRoleOverprivileged",
-                "cognito.cognitoWeakPasswordPolicy"
+                "cognito.cognitoWeakPasswordPolicy",
+                "bedrock.bedrockAgentRoleShared"
             ],
             "BP02": [
                 "iam.InlinePolicyFullAccessOneServ",
                 "iam.FullAdminAccess",
                 "lambda.lambdaRoleTooPermissive",
-                "sns.snsPublicAccess"
+                "sns.snsPublicAccess",
+                "iam.roleBedrockFullAccess",
+                "iam.roleAgentCoreFullAccess",
+                "iam.roleAgentCorePaymentNoSeparation",
+                "iam.bedrockApiKeyOverprivileged",
+                "iam.agentCorePassRoleUnrestricted"
             ],
             "BP03": [
                 "bedrock.bedrockAgentNoEncryptionKey",
                 "bedrock.bedrockGuardrailNoEncryption",
                 "bedrock.bedrockKBNoEncryption",
                 "stepfunctions.sfnEncryptionAtRest",
-                "sns.snsEncryptionAtRest"
+                "sns.snsEncryptionAtRest",
+                "bedrock.bedrockCustomModelNoCMK",
+                "bedrock.bedrockImportedModelNoCMK",
+                "bedrock.bedrockInvocationJobOutputNoCMK",
+                "bedrock.bedrockModelInvocationLogsNotEncrypted"
             ]
         },
         "AGENTSEC03": {
@@ -150,7 +162,10 @@
                 "cognito.cognitoClientHttpCallbackUrl",
                 "cognito.cognitoAccountTakeoverProtectionWeak",
                 "cognito.cognitoCompromisedCredentialIncompleteFilter",
-                "cognito.cognitoGroupOverlyPermissiveRole"
+                "cognito.cognitoGroupOverlyPermissiveRole",
+                "bedrock.bedrockACRuntimeJwtNoAuthHeader",
+                "iam.bedrockApiKeyOverprivileged",
+                "iam.agentCoreWorkloadTokenWildcard"
             ],
             "BP02": [
                 "bedrock.bedrockKBRoleOverprivileged",
@@ -164,7 +179,8 @@
                 "bedrock.bedrockGuardrailNoDeniedTopics",
                 "bedrock.bedrockNoGuardrailsExist",
                 "bedrock.bedrockACGatewayNoPolicy",
-                "bedrock.bedrockACNoPolicyEngine"
+                "bedrock.bedrockACNoPolicyEngine",
+                "iam.bedrockInvokeNoGuardrailCondition"
             ],
             "BP02": [
                 "bedrock.bedrockGuardrailOutputFilterDisabled",
@@ -199,7 +215,9 @@
                 "ecs.ecsServicePublicIpDisabled",
                 "ecs.ecsTaskSetPublicIpDisabled",
                 "ecs.ecsServiceFargateLatestPlatformVersion",
-                "ecs.ecsServiceNetworkModeAwsvpc"
+                "ecs.ecsServiceNetworkModeAwsvpc",
+                "bedrock.bedrockModelInvocationLoggingNoText",
+                "cloudtrail.cloudtrailAgentCoreDataEventsMissing"
             ],
             "BP02": [
                 "bedrock.bedrockModelInvocationNoS3"
@@ -228,7 +246,8 @@
         "AGENTSEC09": {
             "BP01": [
                 "iam.enableGuardDuty",
-                "guardduty.$length"
+                "guardduty.$length",
+                "cloudtrail.cloudtrailThreatLlmJacking"
             ]
         },
         "AGENTSEC06": {

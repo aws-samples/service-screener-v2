@@ -166,3 +166,6 @@ echo ""
 echo -e "${YELLOW}Note:${NC} If you created custom domains or VPC endpoints manually,"
 echo "      please delete them separately."
 echo ""
+
+# Prowler-gap seeds (optional: SKIPs what the emulator lacks, never fails this script)
+bash "$(dirname "${BASH_SOURCE[0]}")/prowler_gap_seeds.sh" --cleanup || echo "SKIP prowler-gap seeds (rc=$?)"

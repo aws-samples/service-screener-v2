@@ -382,3 +382,6 @@ echo "     python main.py --services rds --regions $REGION --sequential 1 --beta
 echo ""
 echo "  2. Cleanup when done:"
 echo "     ./cleanup_test_resources.sh $OUTPUT_FILE --region $REGION"
+
+# Prowler-gap seeds (optional: SKIPs what the emulator lacks, never fails this script)
+bash "$(dirname "${BASH_SOURCE[0]}")/prowler_gap_seeds.sh" || echo "SKIP prowler-gap seeds (rc=$?)"

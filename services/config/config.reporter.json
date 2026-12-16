@@ -252,5 +252,22 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/config/latest/developerguide/setup-autoremediation.html"
+	},
+	"configRecorderNotServiceLinkedRole": {
+		"category": "S",
+		"^description": "The AWS Config recorder in {$COUNT} region(s) uses a custom IAM role instead of the AWSServiceRoleForConfig service-linked role. A custom role can drift, lose permissions or be edited by other users, which silently stops resource recording. The service-linked role is managed by AWS Config and always has the permissions it needs.",
+		"shortDesc": "Use AWSServiceRoleForConfig for the recorder",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"ref": [
+			"[Using service-linked roles for AWS Config]<https://docs.aws.amazon.com/config/latest/developerguide/using-service-linked-roles.html>",
+			"[Security Hub control Config.1]<https://docs.aws.amazon.com/securityhub/latest/userguide/config-controls.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/config/latest/developerguide/using-service-linked-roles.html"
 	}
 }

@@ -119,3 +119,21 @@ class Ec2VpcEndpoint(Evaluator):
             self.results[key] = [0, f"Unable to evaluate ({self.lookupError or 'endpoint service details not readable'}); {label}: {msg}"]
             return
         self.results[key] = [status, f"{label}: {msg}"]
+
+    def _checkVpcEndpointSingleAz(self):
+        """Prowler vpc_endpoint_multi_az_enabled: an Interface endpoint with
+        fewer than two subnets (AWS allows one per AZ) loses connectivity when
+        that AZ fails. Other endpoint types have no subnets. Endpoints an AWS
+        service created for you (RequesterManaged, e.g. GuardDuty) are skipped:
+        you cannot change their subnets."""
+        key = 'vpcEndpointSingleAz'
+        ep = self.endpoint
+        if ep.get('VpcEndpointType') != 'Interface' or str(ep.get('State', '')).lower() in INACTIVE_STATES:
+            return
+        if ep.get('RequesterManaged'):
+            return
+        subnets = ep.get('SubnetIds') or []
+        if len(subnets) > 1:
+            self.results[key] = [1, f"{len(subnets)} subnets"]
+        else:
+            self.results[key] = [-1, f"{ep.get('ServiceName') or 'endpoint'}: {len(subnets)} subnet(s)"]

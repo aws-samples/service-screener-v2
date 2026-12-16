@@ -111,6 +111,67 @@ class cloudfrontDist(Evaluator):
         else:
             self.results['cloudfrontViewerMinTlsOld'] = [1, 'Viewer and origin TLS policies require TLS 1.2+']
 
+    # Prowler cloudfront_distributions_pqc_tls_enabled default allowlist.
+    PQC_TLS_POLICIES = ('TLSv1.3_2025',)
+
+    def _checkPqcTls(self):
+        key = 'cloudfrontNoPqcTls'
+        viewerCert = self.distConfig.get('DistributionConfig', {}).get('ViewerCertificate') or {}
+        minProto = viewerCert.get('MinimumProtocolVersion') or 'N/A'
+        if viewerCert.get('CloudFrontDefaultCertificate', False):
+            self.results[key] = [-1, 'Default *.cloudfront.net certificate pins the viewer policy to TLSv1; '
+                                     'post-quantum TLS 1.3 needs a custom certificate']
+        elif minProto in self.PQC_TLS_POLICIES:
+            self.results[key] = [1, f'Viewer security policy {minProto} (TLS 1.3, post-quantum key exchange)']
+        else:
+            self.results[key] = [-1, f'Viewer security policy {minProto} is not a TLS 1.3 post-quantum policy']
+
+    SECURITY_HEADERS = (('StrictTransportSecurity', 'Strict-Transport-Security'),
+                        ('ContentTypeOptions', 'X-Content-Type-Options'),
+                        ('FrameOptions', 'X-Frame-Options'))
+
+    def _responseHeadersPolicy(self, policyId):
+        """SecurityHeadersConfig of a response headers policy, read once per scan
+        (many distributions share AWS managed policies)."""
+        return self._sharedMemo(('cloudfront.get_response_headers_policy', policyId),
+                                lambda: (self.cloudfrontClient.get_response_headers_policy(Id=policyId)
+                                         .get('ResponseHeadersPolicy', {})
+                                         .get('ResponseHeadersPolicyConfig', {})
+                                         .get('SecurityHeadersConfig', {})))
+
+    def _checkSecurityHeaders(self):
+        """Prowler cloudfront_distributions_security_headers_enforced: every cache
+        behavior has a response headers policy that sets HSTS,
+        X-Content-Type-Options and X-Frame-Options."""
+        key = 'cloudfrontSecurityHeadersMissing'
+        cfg = self.distConfig.get('DistributionConfig', {})
+        behaviors = [('default cache behavior', cfg.get('DefaultCacheBehavior') or {})]
+        for b in (cfg.get('CacheBehaviors') or {}).get('Items', []) or []:
+            behaviors.append((f"cache behavior {b.get('PathPattern', '?')}", b))
+
+        issues, unreadable = [], []
+        for label, b in behaviors:
+            policyId = b.get('ResponseHeadersPolicyId')
+            if not policyId:
+                issues.append(f'{label} has no response headers policy')
+                continue
+            try:
+                sec = self._responseHeadersPolicy(policyId) or {}
+            except Exception as e:
+                code = getattr(e, 'response', {}).get('Error', {}).get('Code', type(e).__name__)
+                unreadable.append(f'{label} policy {policyId} ({code})')
+                continue
+            missing = [h for field, h in self.SECURITY_HEADERS if field not in sec]
+            if missing:
+                issues.append(f"{label} is missing {', '.join(missing)}")
+
+        if issues:
+            self.results[key] = [-1, '; '.join(issues + unreadable)]
+        elif unreadable:
+            self.results[key] = [0, 'Unable to evaluate (' + '; '.join(unreadable) + ')']
+        else:
+            self.results[key] = [1, 'HSTS, X-Content-Type-Options and X-Frame-Options set on all cache behaviors']
+
     def _checkOriginFailover(self):
         dist = self.dist
         resp = self.distConfig

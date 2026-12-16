@@ -234,3 +234,6 @@ echo "     python main.py --services cloudfront --regions $REGION --sequential 1
 echo "" >&2
 echo "  2. Cleanup when done:" >&2
 echo "     ./cleanup_test_resources.sh $OUTPUT_FILE" >&2
+
+# Prowler-gap seeds (optional: SKIPs what the emulator lacks, never fails this script)
+bash "$(dirname "${BASH_SOURCE[0]}")/prowler_gap_seeds.sh" || echo "SKIP prowler-gap seeds (rc=$?)"

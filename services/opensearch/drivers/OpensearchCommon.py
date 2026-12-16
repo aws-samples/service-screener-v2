@@ -120,6 +120,24 @@ class OpensearchCommon(Evaluator):
                 if 'Enabled' in self.attribute['DomainStatus']['AdvancedSecurityOptions']:
                     self.results["FineGrainedAccessControl"] = [1, "Enabled"]
 
+    def _checkInternalUserDatabaseEnabled(self):
+        # Prowler opensearch_service_domains_internal_user_database_enabled
+        aso = self.attribute['DomainStatus'].get('AdvancedSecurityOptions') or {}
+        if aso.get('InternalUserDatabaseEnabled') is True:
+            self.results['InternalUserDatabaseEnabled'] = [-1, 'Internal user database enabled']
+        else:
+            self.results['InternalUserDatabaseEnabled'] = [1, 'Internal user database disabled']
+
+    def _checkDashboardsAuthNotCognitoOrSaml(self):
+        # Prowler opensearch_service_domains_use_cognito_authentication_for_kibana
+        status = self.attribute['DomainStatus']
+        cognito = (status.get('CognitoOptions') or {}).get('Enabled') is True
+        saml = ((status.get('AdvancedSecurityOptions') or {}).get('SAMLOptions') or {}).get('Enabled') is True
+        if cognito or saml:
+            self.results['DashboardsAuthNotCognitoOrSaml'] = [1, 'Cognito' if cognito else 'SAML']
+        else:
+            self.results['DashboardsAuthNotCognitoOrSaml'] = [-1, 'Neither Cognito nor SAML enabled']
+
     def _checkDomainWithinVpc(self):
         self.results["DomainWithinVPC"] = [-1, "Public"]
         if "DomainStatus" in self.attribute:

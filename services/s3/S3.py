@@ -170,7 +170,12 @@ class S3(Service):
         accountScanned = Config.get('S3_HasAccountScanned', False)
         if accountScanned == False:
             _pi('S3Account')
-            obj = S3Control(self.s3Control)
+            ## Multi-Region Access Points exist only in the aws partition and
+            ## their control plane is served from us-west-2 only.
+            partition = ((Config.get('stsInfo') or {}).get('Arn') or 'arn:aws:').split(':')[1]
+            mrapClient = self.ssBoto.client('s3control', config=self.bConfig,
+                                            region_name='us-west-2') if partition == 'aws' else None
+            obj = S3Control(self.s3Control, mrapClient)
             obj.run(self.__class__)
             objs["Account::Control"] = obj.getInfo()
             

@@ -30,13 +30,14 @@ class CloudwatchTrails(Evaluator):
         },
         {'trailWOMAnoMFA3': [
                 ["$.eventName", "=", "ConsoleLogin"], 
-                ["$.additionalEventData.MFAUsed", "!=", "Yes"], 
-                ["$.userIdentity.type", "=", "IAMUser"], 
-                ["$.responseElements.ConsoleLogin", "=", "Success"]
+                ["$.additionalEventData.MFAUsed", "!=", "Yes"]
+                ## CIS 4.2 also offers a longer form with userIdentity.type /
+                ## responseElements.ConsoleLogin; both forms must pass, so only
+                ## the two common clauses are required (as Prowler does).
             ]
         },
         {'trailWOMAalarm4': [
-                ["$.eventSource", "=", "iam.amazonaws.com"],
+                ## CIS 4.4 has no $.eventSource clause, so none is required.
                 ["$.eventName", "=", "DeleteGroupPolicy"],
                 ["$.eventName", "=", "DeleteRolePolicy"],
                 ["$.eventName", "=", "DeleteUserPolicy"],
@@ -123,7 +124,8 @@ class CloudwatchTrails(Evaluator):
             ]
         },
         {'trailWOMARouteTable13': [
-                ["$.eventSource", "=", "ec2.amazonaws.com"],
+                ## CIS 1.4-2.0 4.13 has no $.eventSource clause (3.0+ adds
+                ## ec2.amazonaws.com); both forms must pass, so none is required.
                 ["$.eventName", "=", "CreateRoute"],
                 ["$.eventName", "=", "CreateRouteTable"],
                 ["$.eventName", "=", "ReplaceRoute"],
@@ -146,6 +148,32 @@ class CloudwatchTrails(Evaluator):
                 ["$.eventName", "=", "DisableVpcClassicLink"],
                 ["$.eventName", "=", "EnableVpcClassicLink"]
             ]
+        },
+        ## Prowler cloudwatch_log_metric_filter_aws_organizations_changes (CIS 4.15).
+        ## The 18 event names of the CIS 4.15 pattern. Prowler also requires
+        ## CancelHandshake, CreateOrganization and EnableAllFeatures, which the
+        ## CIS pattern lacks, so the exact CIS filter would fail; not required here.
+        {'trailWOMAOrg15': [
+                ["$.eventSource", "=", r"organizations\.amazonaws\.com"],
+                ["$.eventName", "=", "AcceptHandshake"],
+                ["$.eventName", "=", "AttachPolicy"],
+                ["$.eventName", "=", "CreateAccount"],
+                ["$.eventName", "=", "CreateOrganizationalUnit"],
+                ["$.eventName", "=", "CreatePolicy"],
+                ["$.eventName", "=", "DeclineHandshake"],
+                ["$.eventName", "=", "DeleteOrganization"],
+                ["$.eventName", "=", "DeleteOrganizationalUnit"],
+                ["$.eventName", "=", "DeletePolicy"],
+                ["$.eventName", "=", "EnablePolicyType"],
+                ["$.eventName", "=", "InviteAccountToOrganization"],
+                ["$.eventName", "=", "LeaveOrganization"],
+                ["$.eventName", "=", "DetachPolicy"],
+                ["$.eventName", "=", "DisablePolicyType"],
+                ["$.eventName", "=", "MoveAccount"],
+                ["$.eventName", "=", "RemoveAccountFromOrganization"],
+                ["$.eventName", "=", "UpdateOrganizationalUnit"],
+                ["$.eventName", "=", "UpdatePolicy"]
+            ]
         }
     ]
     
@@ -163,6 +191,9 @@ class CloudwatchTrails(Evaluator):
         self._resourceName = logname
         
         self.metricsInfo = []
+        ## Per instance: the class-level list was shared, so one log group's
+        ## filters counted for every later log group.
+        self.logMetricsFilterPattern = []
         
         self.CISMetricsMapRegex = Config.get('Logs::CISMetricsMapRegex', {})
         if len(self.CISMetricsMapRegex) == 0:
@@ -177,7 +208,13 @@ class CloudwatchTrails(Evaluator):
     def regexBuilder(self, rules):
         regexPatterns = []
         for rule in rules:
-            regexPattern = r"\\" + rule[0] + r"\s*\\" + rule[1] + r"\s*[\'\"]*" + rule[2] + r"[\'\"]*"
+            ## rule[0] / rule[1] are literal text; rule[2] is a regex fragment.
+            ## (The old r"\\" + "$..." prefix was a literal backslash followed by
+            ## an end-of-string anchor, so no filter pattern ever matched.)
+            ## The lookahead stops a longer name satisfying a shorter one
+            ## (CreateNetworkAclEntry for CreateNetworkAcl, CreateVpcPeeringConnection
+            ## for CreateVpc), as Prowler's \b does.
+            regexPattern = re.escape(rule[0]) + r"\s*" + re.escape(rule[1]) + r"\s*[\'\"]*" + rule[2] + r"[\'\"]*(?![\w])"
             regexPatterns.append(regexPattern)
         
         return regexPatterns

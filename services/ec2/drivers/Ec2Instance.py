@@ -1,6 +1,7 @@
 import boto3
 import botocore
 import datetime
+import ipaddress
 import re
 import time
 from utils.Config import Config
@@ -893,3 +894,116 @@ class Ec2Instance(Evaluator):
             self.results[key] = [1, 'AutoRecovery=default']
         else:
             self.results[key] = [0, 'Unable to evaluate (MaintenanceOptions.AutoRecovery not returned)']
+
+    # ---- Prowler gap (lane L2) ------------------------------------------ #
+    MAX_INSTANCE_AGE_DAYS = 180   # Prowler default max_ec2_instance_age_in_days
+    # Prowler enclave_vsock_ports default: common vsock-proxy TCP ports on enclave hosts
+    VSOCK_PROXY_PORTS = frozenset([5000, *range(8000, 8091), 9000])
+
+    def _checkEc2InstancePublicWithProfile(self):
+        """Prowler ec2_instance_internet_facing_with_instance_profile: an instance with
+        a public IPv4 address and an instance profile. Its role credentials are one
+        exploited service away from the internet (IMDS / SSRF)."""
+        key = 'ec2InstancePublicWithProfile'
+        inst = self.ec2InstanceData
+        if (inst.get('State') or {}).get('Name') == 'terminated':
+            return
+        publicIp = inst.get('PublicIpAddress')
+        profile = (inst.get('IamInstanceProfile') or {}).get('Arn')
+        if publicIp and profile:
+            self.results[key] = [-1, f"Public IP {publicIp} with instance profile {profile.split('/')[-1]}"]
+        else:
+            self.results[key] = [1, 'No public IP' if not publicIp else 'No instance profile']
+
+    def _checkEc2InstanceTooOld(self):
+        """Prowler ec2_instance_older_than_specific_days: running instance launched more
+        than 180 days ago (long-lived hosts drift from patched, current images)."""
+        key = 'ec2InstanceTooOld'
+        inst = self.ec2InstanceData
+        if (inst.get('State') or {}).get('Name') != 'running':
+            return
+        days = self.launchTimeDeltaInDays
+        if days > self.MAX_INSTANCE_AGE_DAYS:
+            self.results[key] = [-1, f"Running for {days} days (> {self.MAX_INSTANCE_AGE_DAYS})"]
+        else:
+            self.results[key] = [1, f"Running for {days} days"]
+
+    def _checkEc2InstanceMultipleEni(self):
+        """Prowler ec2_instance_uses_single_eni (Security Hub EC2.17): more than one
+        interface / efa / trunk ENI attached."""
+        key = 'ec2InstanceMultipleEni'
+        inst = self.ec2InstanceData
+        if (inst.get('State') or {}).get('Name') == 'terminated':
+            return
+        enis = [e.get('NetworkInterfaceId') for e in inst.get('NetworkInterfaces', []) or []
+                if (e.get('InterfaceType') or 'interface') in ('interface', 'efa', 'trunk')]
+        if len(enis) > 1:
+            self.results[key] = [-1, f"{len(enis)} ENIs: {', '.join(str(e) for e in enis)}"]
+        else:
+            self.results[key] = [1, f"{len(enis)} ENI"]
+
+    def _enclaveEnabled(self):
+        return bool((self.ec2InstanceData.get('EnclaveOptions') or {}).get('Enabled'))
+
+    def _checkEc2EnclaveHostNotRunning(self):
+        """Prowler ec2_confidential_workload_host_not_running: a Nitro Enclave parent in
+        stopped / shutting-down / terminated state (its enclaves are gone)."""
+        key = 'ec2EnclaveHostNotRunning'
+        if not self._enclaveEnabled():
+            return
+        state = (self.ec2InstanceData.get('State') or {}).get('Name')
+        if state in ('stopped', 'shutting-down', 'terminated'):
+            self.results[key] = [-1, f"Enclave parent is {state}"]
+        else:
+            self.results[key] = [1, f"Enclave parent is {state}"]
+
+    @staticmethod
+    def _worldCidr(cidr):
+        """Prowler _is_cidr_public: 0.0.0.0/0, ::/0 or any globally routable CIDR."""
+        if cidr in ('0.0.0.0/0', '::/0'):
+            return True
+        try:
+            return ipaddress.ip_network(cidr, strict=False).is_global
+        except ValueError:
+            return False
+
+    def _describeSecurityGroup(self, groupId):
+        """describe_security_groups for one group, shared across instances."""
+        return self._sharedMemo(('ec2', self.ec2Client.meta.region_name, 'describe_security_groups', groupId),
+                                lambda: self.ec2Client.describe_security_groups(GroupIds=[groupId]).get('SecurityGroups', []))
+
+    def _checkEc2EnclaveHostVsockExposed(self):
+        """Prowler ec2_confidential_workload_host_vsock_proxy_exposed: Nitro Enclave
+        parent whose security groups open a likely vsock-proxy TCP port (5000,
+        8000-8090, 9000) to the internet. Heuristic, like Prowler."""
+        key = 'ec2EnclaveHostVsockExposed'
+        inst = self.ec2InstanceData
+        if not self._enclaveEnabled() or (inst.get('State') or {}).get('Name') in ('pending', 'shutting-down', 'terminated'):
+            return
+        exposed, unreadable = set(), []
+        for sg in inst.get('SecurityGroups', []) or []:
+            gid = sg.get('GroupId')
+            try:
+                groups = self._describeSecurityGroup(gid)
+            except botocore.exceptions.ClientError as e:
+                unreadable.append(f"{gid} ({e.response['Error']['Code']})")
+                continue
+            for group in groups:
+                for perm in group.get('IpPermissions', []) or []:
+                    world = any(self._worldCidr(r.get('CidrIp', '')) for r in perm.get('IpRanges', []) or []) or \
+                            any(self._worldCidr(r.get('CidrIpv6', '')) for r in perm.get('Ipv6Ranges', []) or [])
+                    if not world:
+                        continue
+                    proto = perm.get('IpProtocol')
+                    if proto == '-1':
+                        exposed |= self.VSOCK_PROXY_PORTS
+                    elif proto == 'tcp' and perm.get('FromPort') is not None and perm.get('ToPort') is not None:
+                        exposed |= self.VSOCK_PROXY_PORTS.intersection(range(perm['FromPort'], perm['ToPort'] + 1))
+        if exposed:
+            ports = sorted(exposed)
+            shown = ', '.join(str(p) for p in ports[:10]) + (f" (+{len(ports) - 10} more)" if len(ports) > 10 else '')
+            self.results[key] = [-1, f"Internet-open vsock-proxy port(s): {shown}"]
+        elif unreadable:
+            self.results[key] = [0, f"Unable to evaluate security group(s) {', '.join(unreadable)}"]
+        else:
+            self.results[key] = [1, 'No vsock-proxy port open to the internet']

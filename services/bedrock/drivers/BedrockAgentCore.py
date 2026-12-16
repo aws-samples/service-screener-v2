@@ -141,6 +141,26 @@ class BedrockAgentCore(Evaluator):
                 f"All {len(self.runtimes)} runtime(s) configured in VPC"
             ]
 
+    def _checkBedrockACRuntimeJwtNoAuthHeader(self):
+        """Prowler bedrockagentcore_runtime_jwt_identity_propagation_configured.
+        Only runtimes with a custom JWT authorizer are in scope (IAM/SigV4
+        runtimes have no end-user token). A runtime whose get_agent_runtime
+        failed carries no authorizerConfiguration and is skipped."""
+        key = 'bedrockACRuntimeJwtNoAuthHeader'
+        jwt = [rt for rt in self.runtimes
+               if (rt.get('authorizerConfiguration') or {}).get('customJWTAuthorizer')]
+        if not jwt:
+            return
+        bad = []
+        for rt in jwt:
+            allow = (rt.get('requestHeaderConfiguration') or {}).get('requestHeaderAllowlist') or []
+            if not any(str(h).lower() == 'authorization' for h in allow):
+                bad.append(rt.get('agentRuntimeName') or rt.get('agentRuntimeId', 'unknown'))
+        if bad:
+            self.results[key] = [-1, f"JWT runtimes not forwarding the Authorization header: {', '.join(bad)}"]
+        else:
+            self.results[key] = [1, f"All {len(jwt)} JWT runtime(s) forward the Authorization header"]
+
     def _checkBedrockACRuntimeStatusFailed(self):
         if not self.runtimes:
             self.results['bedrockACRuntimeStatusFailed'] = [0, "No agent runtimes in this region"]

@@ -446,5 +446,73 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/view-cloudtrail-events.html"
+	},
+	"cloudtrailThreatPrivilegeEscalation": {
+		"category": "S",
+		"^description": "In {$COUNT} region(s) the CloudTrail event sample of the last 24 hours shows an identity calling more than 20% of a list of privilege-escalation actions (Attach*Policy, PassRole, CreateAccessKey, UpdateAssumeRolePolicy and others). This pattern matches known AWS privilege-escalation techniques. Investigate the identity; if it is not expected, disable its credentials. The check reads a capped sample of recent events (event name and identity only); the scanning identity is skipped.",
+		"shortDesc": "Investigate possible privilege escalation",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"ref": [
+			"[Viewing events with CloudTrail Event history]<https://docs.aws.amazon.com/awscloudtrail/latest/userguide/view-cloudtrail-events.html>",
+			"[Security best practices in IAM]<https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html"
+	},
+	"cloudtrailThreatEnumeration": {
+		"category": "S",
+		"^description": "In {$COUNT} region(s) the CloudTrail event sample of the last 24 hours shows an identity calling more than 30% of a list of reconnaissance actions (Describe*, List*, GetCallerIdentity, GetAccountAuthorizationDetails and others). This pattern is typical of an attacker mapping the account after stealing credentials. Investigate the identity; inventory and security tools can also trigger it. The check reads a capped sample of recent events (event name and identity only); the scanning identity is skipped.",
+		"shortDesc": "Investigate possible account enumeration",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"ref": [
+			"[Viewing events with CloudTrail Event history]<https://docs.aws.amazon.com/awscloudtrail/latest/userguide/view-cloudtrail-events.html>",
+			"[GuardDuty IAM finding types]<https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_finding-types-iam.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html"
+	},
+	"cloudtrailThreatLlmJacking": {
+		"category": "S",
+		"^description": "In {$COUNT} region(s) the CloudTrail event sample of the last 24 hours shows an identity calling more than 40% of a list of Amazon Bedrock actions used in LLM jacking (model access requests, invocation logging changes, InvokeModel and others). Stolen credentials are used this way to run models at the account owner's cost. Investigate the identity and its Bedrock usage. The check reads a capped sample of recent events (event name and identity only); the scanning identity is skipped.",
+		"shortDesc": "Investigate possible LLM jacking",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"ref": [
+			"[Monitor Amazon Bedrock API calls using CloudTrail]<https://docs.aws.amazon.com/bedrock/latest/userguide/logging-using-cloudtrail.html>",
+			"[Viewing events with CloudTrail Event history]<https://docs.aws.amazon.com/awscloudtrail/latest/userguide/view-cloudtrail-events.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/bedrock/latest/userguide/logging-using-cloudtrail.html"
+	},
+	"cloudtrailAgentCoreDataEventsMissing": {
+		"category": "S",
+		"^description": "{$COUNT} region(s) run Amazon Bedrock AgentCore resources (runtimes, memories, gateways, custom code interpreters or browsers) but no logging trail selects their data events. Agent invocations, memory operations and gateway tool calls are then not recorded, so misuse of an agent cannot be investigated. Add an advanced event selector for the AgentCore resource types in use.",
+		"shortDesc": "Log Bedrock AgentCore data events",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 0,
+		"ref": [
+			"[Logging data events in CloudTrail]<https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-data-events-with-cloudtrail.html>",
+			"[Filtering data events with advanced event selectors]<https://docs.aws.amazon.com/awscloudtrail/latest/userguide/filtering-data-events.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-data-events-with-cloudtrail.html"
 	}
 }

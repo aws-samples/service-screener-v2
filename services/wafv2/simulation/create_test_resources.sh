@@ -400,3 +400,6 @@ echo "  1. cd ../../.. && python3 main.py --regions $REGION --services wafv2 --b
 echo "  2. cd services/wafv2/simulation && ./cleanup_test_resources.sh"
 echo ""
 echo -e "${YELLOW}Cost while active: ~\$10/month base (2 WebACLs) + tiny CW logs storage.${NC}"
+
+# Prowler-gap seeds (optional: SKIPs what the emulator lacks, never fails this script)
+bash "$(dirname "${BASH_SOURCE[0]}")/prowler_gap_seeds.sh" || echo "SKIP prowler-gap seeds (rc=$?)"

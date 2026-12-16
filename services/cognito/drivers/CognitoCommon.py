@@ -171,6 +171,26 @@ class CognitoCommon(Evaluator):
             ]
 
     # ------------------------------------------------------------------ #
+    # Prowler: cognito_user_pool_account_recovery_sms_not_preferred
+    # ------------------------------------------------------------------ #
+    def _checkCognitoRecoverySmsPreferred(self):
+        ## The mechanism with the lowest Priority is tried first. With no
+        ## AccountRecoverySetting Cognito uses the legacy behavior, which
+        ## prefers SMS over email (Prowler fails that case too).
+        recovery = self.pool.get('AccountRecoverySetting') or {}
+        mechanisms = [m for m in (recovery.get('RecoveryMechanisms') or []) if 'Priority' in m]
+        if not mechanisms:
+            self.results['cognitoRecoverySmsPreferred'] = [
+                -1, "No AccountRecoverySetting: legacy behavior prefers SMS"
+            ]
+            return
+        preferred = min(mechanisms, key=lambda m: m['Priority'])
+        if preferred.get('Name') == 'verified_phone_number':
+            self.results['cognitoRecoverySmsPreferred'] = [-1, "verified_phone_number has priority 1"]
+        else:
+            self.results['cognitoRecoverySmsPreferred'] = [1, f"{preferred.get('Name')} preferred"]
+
+    # ------------------------------------------------------------------ #
     # 8. Single recovery option (only one mechanism configured)
     # ------------------------------------------------------------------ #
     def _checkCognitoSingleRecoveryOption(self):

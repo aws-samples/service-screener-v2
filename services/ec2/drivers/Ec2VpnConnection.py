@@ -82,3 +82,22 @@ class Ec2VpnConnection(Evaluator):
             self.results[key] = [-1, ' | '.join(findings)]
         else:
             self.results[key] = [1, f"{len(tunnels)} tunnel(s) restricted to IKEv2, SHA2 and strong DH groups"]
+
+    def _checkVpnTunnelDown(self):
+        """Prowler vpc_vpn_connection_tunnels_up: both tunnels of a Site-to-Site
+        VPN connection should be UP (VgwTelemetry), or the connection has no
+        redundancy."""
+        key = 'vpnTunnelDown'
+        vpn = self.vpn
+        if str(vpn.get('State', '')).lower() != 'available':
+            return
+        telemetry = vpn.get('VgwTelemetry') or []
+        if not telemetry:
+            self.results[key] = [0, 'Unable to evaluate (tunnel telemetry not returned)']
+            return
+        down = [f"{t.get('OutsideIpAddress') or i}: {t.get('Status')}"
+                for i, t in enumerate(telemetry, 1) if str(t.get('Status')).upper() != 'UP']
+        if down:
+            self.results[key] = [-1, 'Tunnel(s) not UP: ' + ', '.join(down)]
+        else:
+            self.results[key] = [1, f"{len(telemetry)} tunnel(s) UP"]

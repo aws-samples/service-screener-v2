@@ -150,6 +150,12 @@ def _mocked_client(spec):
     return client, mocks
 
 
+# Result keys of rules added after 5ff30a5 (Prowler gap lane L5). Add new EFS
+# rules here; they are tested on their own in tests/test_efs_prowler_gap.py.
+NEW_RESULT_KEYS = {'AccessPointRootDirectory', 'AccessPointNoPosixUser', 'MountTargetInPublicSubnet'}
+ROUTING = {'subnets': {}, 'subnetVpc': {}, 'mapPublicIp': {}, 'error': None}
+
+
 def _all_checks(cls):
     return sorted(m for m in dir(cls) if m.startswith('_check'))
 
@@ -163,18 +169,23 @@ def test_results_identical_to_original_and_calls_once_under_threads():
             getattr(old, c)()
 
         new_client, new_mocks = _mocked_client(spec)
-        new = EfsDriver(_fs(), new_client)
-        # checks of one driver run concurrently in the real scan
-        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+        new = EfsDriver(_fs(), new_client, mock.MagicMock())
+        # Every check of the current driver runs concurrently, as in the real scan,
+        # so a later rule that reads mount targets or access points without the
+        # memo still breaks the call-once asserts below. New rules may only add
+        # result keys listed in NEW_RESULT_KEYS; original keys must be unchanged.
+        assert set(_all_checks(Orig)) <= set(_all_checks(EfsDriver))
+        with mock.patch('services.efs.drivers.EfsDriver.getSubnetRouting', return_value=ROUTING), \
+                concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
             list(ex.map(lambda c: getattr(new, c)(), _all_checks(EfsDriver)))
 
-        assert _all_checks(Orig) == _all_checks(EfsDriver)
         ## Lifecycle reporting was corrected after the de-duplication: the stray
         ## 'Lifecycle' key (no reporter entry) is gone and EnabledLifecycle always
         ## carries the result. Every other result is unchanged.
         oldR = {k: v for k, v in old.results.items() if k not in ('Lifecycle', 'EnabledLifecycle')}
-        newR = {k: v for k, v in new.results.items() if k != 'EnabledLifecycle'}
+        newR = {k: v for k, v in new.results.items() if k != 'EnabledLifecycle' and k not in NEW_RESULT_KEYS}
         assert newR == oldR, name
+        assert set(new.results) - set(old.results) - {'EnabledLifecycle'} <= NEW_RESULT_KEYS, name
         assert 'Lifecycle' not in new.results
         assert new.results['EnabledLifecycle'] == old.results.get('EnabledLifecycle', [1, 'Enabled']), name
         for op in MEMO_OPS:

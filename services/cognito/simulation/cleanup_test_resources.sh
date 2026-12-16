@@ -150,3 +150,6 @@ done
 echo ""
 echo -e "${GREEN}=== Cleanup complete ===${NC}"
 echo -e "${CYAN}rm $RESOURCE_FILE${NC} to tidy up the manifest."
+
+# Prowler-gap seeds (optional: SKIPs what the emulator lacks, never fails this script)
+bash "$(dirname "${BASH_SOURCE[0]}")/prowler_gap_seeds.sh" --cleanup || echo "SKIP prowler-gap seeds (rc=$?)"

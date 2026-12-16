@@ -408,3 +408,6 @@ echo -e "${YELLOW}stores incur a small per-event charge. Clean up promptly.${NC}
 
 # Cleanup temp files
 rm -f "$SEED_TMP"/${PREFIX}-trust-policy.json "$SEED_TMP"/${PREFIX}-inline-policy.json "$SEED_TMP"/${PREFIX}-gr-min.json "$SEED_TMP"/${PREFIX}-gr-weak.json
+
+# Prowler-gap seeds (optional: SKIPs what the emulator lacks, never fails this script)
+bash "$(dirname "${BASH_SOURCE[0]}")/prowler_gap_seeds.sh" || echo "SKIP prowler-gap seeds (rc=$?)"

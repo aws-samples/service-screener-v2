@@ -16,5 +16,38 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/transfer/latest/userguide/security-policies.html"
+	},
+	"transferServerNotFips": {
+		"category": "S",
+		"^description": "[FIPS / Post-quantum] {$COUNT} Transfer Family server(s) use a security policy that is not FIPS. Workloads under FedRAMP, FIPS 140 or similar rules must use FIPS-validated cryptography. Attach a TransferSecurityPolicy-FIPS-* policy if you have such rules. Only matters where FIPS or post-quantum cryptography is required (for example FedRAMP or a crypto policy); otherwise treat it as informational.",
+		"shortDesc": "FIPS/PQ: Use a FIPS security policy",
+		"criticality": "L",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[Security policies for AWS Transfer Family servers]<https://docs.aws.amazon.com/transfer/latest/userguide/security-policies.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/transfer/latest/userguide/security-policies.html"
+	},
+	"transferServerNoPqSshKex": {
+		"category": "S",
+		"^description": "[FIPS / Post-quantum] {$COUNT} Transfer Family server(s) use a security policy without post-quantum hybrid SSH key exchange (ML-KEM). Traffic recorded today could be decrypted later by a quantum computer. Attach TransferSecurityPolicy-2025-03, TransferSecurityPolicy-FIPS-2025-03 or TransferSecurityPolicy-AS2Restricted-2025-07. Only matters where FIPS or post-quantum cryptography is required (for example FedRAMP or a crypto policy); otherwise treat it as informational.",
+		"shortDesc": "FIPS/PQ: Use a post-quantum SSH policy",
+		"criticality": "L",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[Using hybrid post-quantum key exchange with AWS Transfer Family]<https://docs.aws.amazon.com/transfer/latest/userguide/post-quantum-security-policies.html>",
+			"[Security policies for AWS Transfer Family servers]<https://docs.aws.amazon.com/transfer/latest/userguide/security-policies.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/transfer/latest/userguide/security-policies.html"
 	}
 }

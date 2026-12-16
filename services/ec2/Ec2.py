@@ -935,13 +935,14 @@ class Ec2(Service):
                     objs[f"EBSSnapshot::{snap['SnapshotId']}"] = obj.getInfo()
 
         # Launch template user data
-        if self._ruleSelected('ec2UserDataSecrets'):
+        ltKeys = [k for k in ('ec2UserDataSecrets', 'ec2LaunchTemplatePublicIp') if self._ruleSelected(k)]
+        if ltKeys:
             try:
                 templates = self.getLaunchTemplates()
             except botocore.exceptions.ClientError as e:
                 code = e.response['Error']['Code']
                 _warn("Unable to list launch templates ({})".format(code))
-                objs["LaunchTemplate::unavailable"] = {'results': {'ec2UserDataSecrets': [0, f"Unable to evaluate ({code})"]}, 'info': {}}
+                objs["LaunchTemplate::unavailable"] = {'results': {k: [0, f"Unable to evaluate ({code})"] for k in ltKeys}, 'info': {}}
                 templates = []
             for lt in templates:
                 _pi('EC2::Launch Template', lt['LaunchTemplateId'])
@@ -950,13 +951,14 @@ class Ec2(Service):
                 objs[f"LaunchTemplate::{lt['LaunchTemplateId']}"] = obj.getInfo()
 
         # VPC endpoint policies
-        if self._ruleSelected('vpcEndpointPolicyFullAccess'):
+        epKeys = [k for k in ('vpcEndpointPolicyFullAccess', 'vpcEndpointSingleAz') if self._ruleSelected(k)]
+        if epKeys:
             try:
                 endpoints = self.getVpcEndpoints()
             except botocore.exceptions.ClientError as e:
                 code = e.response['Error']['Code']
                 _warn("Unable to list VPC endpoints ({})".format(code))
-                objs["VPCEndpoint::unavailable"] = {'results': {'vpcEndpointPolicyFullAccess': [0, f"Unable to evaluate ({code})"]}, 'info': {}}
+                objs["VPCEndpoint::unavailable"] = {'results': {k: [0, f"Unable to evaluate ({code})"] for k in epKeys}, 'info': {}}
                 endpoints = []
             if endpoints:
                 support, supportErr = self.getEndpointPolicySupport([ep.get('ServiceName') for ep in endpoints])
@@ -1090,13 +1092,14 @@ class Ec2(Service):
             objs[f"VPC::{vpc['VpcId']}"] = obj.getInfo()
             
         # Site-to-Site VPN tunnel options
-        if self._ruleSelected('vpnWeakTunnelCrypto'):
+        vpnKeys = [k for k in ('vpnWeakTunnelCrypto', 'vpnTunnelDown') if self._ruleSelected(k)]
+        if vpnKeys:
             try:
                 vpns = self.getVpnConnections()
             except botocore.exceptions.ClientError as e:
                 code = e.response['Error']['Code']
                 _warn("Unable to list VPN connections ({})".format(code))
-                objs["VPN::unavailable"] = {'results': {'vpnWeakTunnelCrypto': [0, f"Unable to evaluate ({code})"]}, 'info': {}}
+                objs["VPN::unavailable"] = {'results': {k: [0, f"Unable to evaluate ({code})"] for k in vpnKeys}, 'info': {}}
                 vpns = []
             for vpn in vpns:
                 if vpn.get('State') in ('deleting', 'deleted'):

@@ -28,7 +28,7 @@ This version of Service Screener may not compatible with the Greater China regio
 ### Standard Features (Always Enabled):
 - **⚡ Concurrent Mode**: Parallel check execution for better performance (use `--sequential` to disable)
 - **📊 Enhanced TA Data**: Advanced Trusted Advisor data generation
-- **🔍 Comprehensive Scanning**: All AWS services with Well-Architected best practices
+- **🔍 Comprehensive Scanning**: All AWS services with Well-Architected best practices (1,376 checks across 58 services, including 118 checks that cover Prowler security checks missing before)
 
 Enable beta features with: `--beta 1` (legacy AdminLTE remains default for backward compatibility)
 
@@ -54,6 +54,8 @@ Running this tool is free as it is covered under the AWS Free Tier. If you have 
    - cloudformation:DeleteStack
 
    - (Optional, for full WAFS2027 coverage) the extra read-only actions listed in [frameworks/WAFS2027/README.md](frameworks/WAFS2027/README.md#iam-permissions)
+
+   The CloudTrail threat-detection checks read a capped sample of `cloudtrail:LookupEvents` (event name and identity only), bounded to 60 seconds per scan in total. The Prowler-gap checks use only read-only calls that ReadOnlyAccess covers.
 
 4. (Optional) If you need to run cross-account operations, additional permissions are required:
    - iam:SetSecurityTokenServicePreferences

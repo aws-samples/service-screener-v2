@@ -33,6 +33,37 @@ class DmsEndpoint(Evaluator):
         self.addII('engineName', endpoint.get('EngineName', 'N/A'))
         self.addII('sslMode', endpoint.get('SslMode', 'N/A'))
 
+    def _checkDmsEndpointMongoDbNoAuth(self):
+        ep = self.endpoint
+        if (ep.get('EngineName') or '').lower() != 'mongodb':
+            return
+        key = 'dmsEndpointMongoDbNoAuth'
+        settings = ep.get('MongoDbSettings')
+        if not isinstance(settings, dict):
+            self.results[key] = [0, 'Unable to evaluate (MongoDbSettings not reported)']
+            return
+        ## API default AuthType is "password" when the field is omitted.
+        authType = (settings.get('AuthType') or 'password').lower()
+        if authType == 'no':
+            self.results[key] = [-1, 'MongoDB endpoint has AuthType=no (no authentication)']
+        else:
+            self.results[key] = [1, f'AuthType={authType}']
+
+    def _checkDmsEndpointNeptuneNoIamAuth(self):
+        ep = self.endpoint
+        if (ep.get('EngineName') or '').lower() != 'neptune':
+            return
+        key = 'dmsEndpointNeptuneNoIamAuth'
+        settings = ep.get('NeptuneSettings')
+        if not isinstance(settings, dict):
+            self.results[key] = [0, 'Unable to evaluate (NeptuneSettings not reported)']
+            return
+        ## API default IamAuthEnabled is false.
+        if settings.get('IamAuthEnabled') is True:
+            self.results[key] = [1, 'IamAuthEnabled=true']
+        else:
+            self.results[key] = [-1, 'Neptune endpoint has IamAuthEnabled=false']
+
     def _checkDmsEndpointSslNone(self):
         ep = self.endpoint
         engine = (ep.get('EngineName') or '').lower()

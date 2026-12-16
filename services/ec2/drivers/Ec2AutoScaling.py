@@ -32,6 +32,14 @@ class Ec2AutoScaling(Evaluator):
                                     Versions = [version]
                                 ))
 
+    def _launchConfiguration(self, name):
+        """describe_launch_configurations for one launch configuration; ASGs (and
+        checks) sharing it read it once."""
+        return self._sharedMemo(('autoscaling', self.asgClient.meta.region_name, 'describe_launch_configurations', name),
+                                lambda: self.asgClient.describe_launch_configurations(
+                                    LaunchConfigurationNames = [name]
+                                ))
+
     def _describeImage(self, imageId):
         """describe_images(ImageIds=[imageId]); ASGs using the same AMI read it once
         (a NotFound error is cached and re-raised to each caller)."""
@@ -105,9 +113,7 @@ class Ec2AutoScaling(Evaluator):
         if 'LaunchConfigurationName' in asg:
             launchConfig = asg['LaunchConfigurationName']
             
-            result = self.asgClient.describe_launch_configurations(
-                LaunchConfigurationNames = [launchConfig]
-            )
+            result = self._launchConfiguration(launchConfig)
             
             for config in result['LaunchConfigurations']:
                 imageId = config['ImageId']
@@ -202,3 +208,69 @@ class Ec2AutoScaling(Evaluator):
             self.results['ASGScalingCooldowns'] = [-1, f"{defaultCooldown}s"]
         return
 
+    # ---- Prowler gap (lane L2) ------------------------------------------ #
+    def _checkAsgLaunchConfigPublicIp(self):
+        """Prowler autoscaling_group_launch_configuration_no_public_ip: the ASG's
+        launch configuration sets AssociatePublicIpAddress. Launch templates are
+        covered by ec2LaunchTemplatePublicIp."""
+        key = 'asgLaunchConfigPublicIp'
+        name = self.asg.get('LaunchConfigurationName')
+        if not name:
+            return
+        try:
+            configs = self._launchConfiguration(name).get('LaunchConfigurations', [])
+        except botocore.exceptions.ClientError as e:
+            self.results[key] = [0, f"Unable to evaluate ({e.response['Error']['Code']})"]
+            return
+        if not configs:
+            return
+        if any(c.get('AssociatePublicIpAddress') for c in configs):
+            self.results[key] = [-1, f"Launch configuration {name} assigns a public IP"]
+        else:
+            self.results[key] = [1, f"Launch configuration {name} assigns no public IP"]
+
+    def _checkAsgNotUsingLaunchTemplate(self):
+        """Prowler autoscaling_group_using_ec2_launch_template: the ASG uses neither a
+        launch template nor a mixed instances policy launch template (it uses a
+        launch configuration, which gets no new EC2 features)."""
+        key = 'asgNotUsingLaunchTemplate'
+        asg = self.asg
+        mixed = ((asg.get('MixedInstancesPolicy') or {}).get('LaunchTemplate') or {})
+        if asg.get('LaunchTemplate') or mixed:
+            self.results[key] = [1, 'Launch template']
+        else:
+            lc = asg.get('LaunchConfigurationName')
+            self.results[key] = [-1, f"Launch configuration {lc}" if lc else 'No launch template']
+
+    def _checkAsgCapacityRebalanceDisabled(self):
+        """Prowler autoscaling_group_capacity_rebalance_enabled. Capacity Rebalancing
+        only acts on Spot Instances, so (unlike Prowler, which evaluates ASGs with
+        both classic load balancers and target groups) it is evaluated only for ASGs
+        whose mixed instances policy launches Spot capacity."""
+        key = 'asgCapacityRebalanceDisabled'
+        dist = ((self.asg.get('MixedInstancesPolicy') or {}).get('InstancesDistribution') or {})
+        if not dist or dist.get('OnDemandPercentageAboveBaseCapacity', 100) >= 100:
+            return
+        if self.asg.get('CapacityRebalance'):
+            self.results[key] = [1, 'Enabled']
+        else:
+            self.results[key] = [-1, f"Disabled ({100 - dist.get('OnDemandPercentageAboveBaseCapacity', 100)}% Spot above base)"]
+
+    def _checkAsgSingleInstanceTypePerAz(self):
+        """Prowler autoscaling_group_multiple_instance_types: the running instances
+        span more than one AZ and use at least two instance types in every AZ.
+        An ASG with no instances is informational (Prowler fails it)."""
+        key = 'asgSingleInstanceTypePerAz'
+        azTypes = {}
+        for inst in self.asg.get('Instances', []) or []:
+            azTypes.setdefault(inst.get('AvailabilityZone'), set()).add(inst.get('InstanceType'))
+        if not azTypes:
+            self.results[key] = [0, 'No running instances to evaluate']
+            return
+        single = sorted(str(az) for az, types in azTypes.items() if len(types) < 2)
+        if single:
+            self.results[key] = [-1, f"One instance type in {', '.join(single)}"]
+        elif len(azTypes) < 2:
+            self.results[key] = [-1, f"Instances in one AZ only ({next(iter(azTypes))})"]
+        else:
+            self.results[key] = [1, f"Multiple instance types in {len(azTypes)} AZs"]

@@ -732,5 +732,22 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-exec.html"
+	},
+	"ecsTaskDefinitionLogBlockingMode": {
+		"category": "R",
+		"^description": "{$COUNT} ECS task definition(s) have containers that log in blocking mode. If the log destination is slow or unreachable, the container's writes to stdout and stderr block and the application stops responding. Set the log option mode to non-blocking (with a max-buffer-size), or rely on the account default defaultLogDriverMode=non-blocking.",
+		"shortDesc": "Use non-blocking container logging",
+		"criticality": "L",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[LogConfiguration - mode]<https://docs.aws.amazon.com/AmazonECS/latest/APIReference/API_LogConfiguration.html>",
+			"[Choosing container logging options to avoid backpressure]<https://aws.amazon.com/blogs/containers/choosing-container-logging-options-to-avoid-backpressure/>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AmazonECS/latest/APIReference/API_LogConfiguration.html"
 	}
 }

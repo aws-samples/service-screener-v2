@@ -261,3 +261,6 @@ echo "  cd ../../.. && python3 main.py --regions $REGION --services codebuild --
 echo ""
 echo -e "${YELLOW}Remember to run ./cleanup_test_resources.sh when finished.${NC}"
 echo -e "${YELLOW}No builds are ever started, so no build minutes are consumed.${NC}"
+
+# Prowler-gap seeds (optional: SKIPs what the emulator lacks, never fails this script)
+bash "$(dirname "${BASH_SOURCE[0]}")/prowler_gap_seeds.sh" || echo "SKIP prowler-gap seeds (rc=$?)"

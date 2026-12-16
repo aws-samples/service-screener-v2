@@ -90,19 +90,23 @@ class ApiGatewayRest(Evaluator):
             self.results['IdleAPIGateway'] = [-1, "No stages found"]
             return
         for stage in item:
-            if stage['methodSettings'] == []:
+            # get_stages returns methodSettings as a dict ({} when none are set).
+            methodSettings = stage.get('methodSettings') or {}
+            if not methodSettings:
                 self.results['ExecutionLogging'] = [-1, "Stage name: " + stage['stageName']]
                 self.results['CachingEnabled'] = [-1, "Stage name: " + stage['stageName']]
-            
-            for k, json in stage['methodSettings'].items():
-                for key, value in json.items():
-                    if key == 'loggingLevel' and value != 'INFO' or 'ERROR':
-                        self.results['ExecutionLogging'] = [-1, "Stage name: " + stage['stageName']]    
-                    if key == 'cachingEnabled' and value is True:
+
+            for setting in methodSettings.values():
+                # Execution logging is on only at INFO or ERROR; OFF or a missing level is off.
+                if setting.get('loggingLevel') not in ('INFO', 'ERROR'):
+                    self.results['ExecutionLogging'] = [-1, "Stage name: " + stage['stageName']]
+                if setting.get('cachingEnabled') is True:
+                    # A cached stage must not clear a finding on an earlier
+                    # stage, or the result would depend on stage order.
+                    if self.results.get('CachingEnabled', [None])[0] != -1:
                         self.results['CachingEnabled'] = [1, "Stage name: " + stage['stageName']]
+                    if not setting.get('cacheDataEncrypted'):
                         self.results['EncryptionAtRest'] = [-1, "Stage name: " + stage['stageName']]
-                        if key == 'cacheDataEncrypted' and value is False:
-                            self.results['EncryptionAtRest'] = [-1, "Stage name: " + stage['stageName']]
             
             try:
                 certid = stage['clientCertificateId']

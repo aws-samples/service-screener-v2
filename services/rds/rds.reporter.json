@@ -1474,5 +1474,108 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-getting-started.html"
+	},
+	"rdsIamAuthDisabled": {
+		"category": "S",
+		"^description": "[Security] {$COUNT} MySQL, MariaDB or PostgreSQL DB instance(s)/cluster(s) do not have IAM database authentication enabled. IAM database authentication lets applications connect with short-lived tokens instead of stored passwords, and lets you manage database access centrally in IAM. Standard password authentication keeps working after you enable it. Cluster member instances are evaluated on their cluster.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"criticality": "M",
+		"shortDesc": "Enable IAM database authentication",
+		"ref": [
+			"[IAM database authentication]<https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.html>",
+			"[Enabling IAM database authentication]<https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.Enabling.html>",
+			"[Security Hub RDS.10 / RDS.12]<https://docs.aws.amazon.com/securityhub/latest/userguide/rds-controls.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.Enabling.html"
+	},
+	"rdsCopyTagsToSnapshotDisabled": {
+		"category": "O",
+		"^description": "[Operations] {$COUNT} DB instance(s)/cluster(s) do not copy tags to snapshots. Without it, snapshots lose the tags used for cost allocation, ownership and tag-based access control. Cluster member instances are evaluated on their cluster.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"criticality": "L",
+		"shortDesc": "Enable copy tags to snapshots",
+		"ref": [
+			"[Copying tags to DB snapshots]<https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_Tagging.html#USER_Tagging.CopyTags>",
+			"[Security Hub RDS.16 / RDS.17]<https://docs.aws.amazon.com/securityhub/latest/userguide/rds-controls.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_Tagging.html#USER_Tagging.CopyTags"
+	},
+	"rdsDefaultPort": {
+		"category": "S",
+		"^description": "[Security] {$COUNT} DB instance(s)/cluster(s) listen on the default port of their engine (3306 MySQL/MariaDB, 5432 PostgreSQL, 1433 SQL Server). Automated scans target default ports first. A custom port is not a control on its own, but it reduces noise from untargeted scans. Changing the port needs client connection updates.",
+		"downtime": 1,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"criticality": "L",
+		"shortDesc": "Use a non-default database port",
+		"ref": [
+			"[Modifying a DB instance]<https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.DBInstance.Modifying.html>",
+			"[Security Hub RDS.23]<https://docs.aws.amazon.com/securityhub/latest/userguide/rds-controls.html#rds-23>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.DBInstance.Modifying.html"
+	},
+	"rdsExtendedSupportEnrolled": {
+		"category": "C",
+		"^description": "[Cost] {$COUNT} DB instance(s)/cluster(s) are enrolled in RDS Extended Support (EngineLifecycleSupport=open-source-rds-extended-support) and their engine major version is past the end of standard support, so RDS charges Extended Support fees. Plan a major version upgrade. Enrolled databases still in standard support are not flagged.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 0,
+		"criticality": "M",
+		"shortDesc": "Review RDS Extended Support enrollment",
+		"ref": [
+			"[Viewing Extended Support enrollment]<https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/extended-support-viewing.html>",
+			"[Extended Support charges]<https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/extended-support-charges.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/extended-support-viewing.html"
+	},
+	"rdsNotInVpc": {
+		"category": "S",
+		"^description": "[Security] {$COUNT} DB instance(s) are not deployed in a VPC. Instances outside a VPC cannot use VPC security groups, private subnets or network ACLs. Move the instance into a VPC.",
+		"downtime": 1,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"criticality": "H",
+		"shortDesc": "Deploy DB instances in a VPC",
+		"ref": [
+			"[Working with a DB instance in a VPC]<https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_VPC.WorkingWithRDSInstanceinaVPC.html>",
+			"[Security Hub RDS.18]<https://docs.aws.amazon.com/securityhub/latest/userguide/rds-controls.html#rds-18>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_VPC.WorkingWithRDSInstanceinaVPC.html"
+	},
+	"auroraBacktrackDisabled": {
+		"category": "R",
+		"^description": "[Reliability] {$COUNT} Aurora MySQL cluster(s) do not have Backtrack enabled. Backtrack rewinds the cluster to an earlier time in minutes, without restoring from a backup, after a bad change or accidental delete. Backtrack can only be turned on when you create or restore a cluster, and adds a small cost for stored change records. Serverless v1, global database and cross-Region replica clusters are skipped because they do not support Backtrack.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 0,
+		"criticality": "L",
+		"shortDesc": "Enable Backtrack on Aurora MySQL",
+		"ref": [
+			"[Backtracking an Aurora DB cluster]<https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraMySQL.Managing.Backtrack.html>",
+			"[Security Hub RDS.14]<https://docs.aws.amazon.com/securityhub/latest/userguide/rds-controls.html#rds-14>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraMySQL.Managing.Backtrack.html"
 	}
 }

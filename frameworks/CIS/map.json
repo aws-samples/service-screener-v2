@@ -119,7 +119,8 @@
                 "securityhub.shubNotEnabled",
                 "securityhub.shubNoStandardsEnabled",
                 "securityhub.shubCISStandardDisabled",
-                "securityhub.shubAutoEnableControlsDisabled"
+                "securityhub.shubAutoEnableControlsDisabled",
+                "config.configRecorderNotServiceLinkedRole"
             ]
         },
         "EC2.": {

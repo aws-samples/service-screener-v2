@@ -274,5 +274,57 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Redis-Global-Datastore.html"
+	},
+	"AutoMinorVersionUpgrade": {
+		"category": "S",
+		"^description": "[Security] {$COUNT} Valkey/Redis OSS replication group(s) do not have automatic minor version upgrades enabled. Minor versions carry security and stability fixes; without automatic upgrades the nodes keep running versions with known issues.",
+		"downtime": 0,
+		"slowness": 1,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"criticality": "H",
+		"shortDesc": "Enable auto minor version upgrade",
+		"ref": [
+			"[Version management for ElastiCache]<https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/VersionManagement.html>",
+			"[Security Hub ElastiCache.2]<https://docs.aws.amazon.com/securityhub/latest/userguide/elasticache-controls.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/VersionManagement.html"
+	},
+	"RedisAuthDisabled": {
+		"category": "S",
+		"^description": "[Security] {$COUNT} Valkey or Redis OSS replication group(s) have neither an AUTH token nor an RBAC user group. Any client that can reach the endpoint can then connect as the default user and run commands without a password. Before Redis OSS 6.0, enable AUTH (needs in-transit encryption). On Redis OSS 6.0+ and Valkey, attach a user group (role-based access control) or enable AUTH.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"criticality": "M",
+		"shortDesc": "Enable Redis AUTH",
+		"ref": [
+			"[Authenticating with the Valkey and Redis OSS AUTH command]<https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/auth.html>",
+			"[Role-Based Access Control (RBAC)]<https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Clusters.RBAC.html>",
+			"[Security Hub ElastiCache.6]<https://docs.aws.amazon.com/securityhub/latest/userguide/elasticache-controls.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/auth.html"
+	},
+	"PublicSubnet": {
+		"category": "S",
+		"^description": "[Security] {$COUNT} ElastiCache cluster(s) use a subnet whose route table sends 0.0.0.0/0 or ::/0 to an internet gateway. Caches should sit in private subnets so a mistake in a security group cannot expose them to the internet.",
+		"downtime": 1,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"criticality": "M",
+		"shortDesc": "Place caches in private subnets",
+		"ref": [
+			"[Subnets and subnet groups]<https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/SubnetGroups.html>",
+			"[Access patterns for an ElastiCache cache in an Amazon VPC]<https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/elasticache-vpc-accessing.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/SubnetGroups.html"
 	}
 }

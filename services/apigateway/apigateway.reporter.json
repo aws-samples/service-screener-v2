@@ -499,5 +499,21 @@
 		"remediation": "aws apigatewayv2 update-authorizer --api-id <api-id> --authorizer-id <authorizer-id> --jwt-configuration Audience=<client-id>,Issuer=https://<issuer>",
 		"remediation_risk": "medium",
 		"remediation_doc": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html"
+	},
+	"PostQuantumTLS": {
+		"category": "S",
+		"^description": "[FIPS / Post-quantum] {$COUNT} API Gateway custom domain name(s) use a TLS security policy without post-quantum key exchange. Traffic recorded today could be decrypted later by a quantum computer. Choose a SecurityPolicy_TLS13_1_2_*_PQ_2025_09 policy. Only matters where FIPS or post-quantum cryptography is required (for example FedRAMP or a crypto policy); otherwise treat it as informational.",
+		"shortDesc": "FIPS/PQ: Use a post-quantum TLS policy",
+		"criticality": "L",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[Security policies for REST APIs in API Gateway]<https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-security-policies.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-security-policies.html"
 	}
 }

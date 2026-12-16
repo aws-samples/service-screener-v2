@@ -1,6 +1,7 @@
 import json
 import re
 import urllib.parse
+from datetime import datetime, timezone
 
 import botocore
 
@@ -469,6 +470,49 @@ class CodebuildProject(Evaluator):
                 "loop or a push storm can start unbounded parallel builds, "
                 "consuming the account's build minutes without a ceiling"
             ]
+
+    # ------------------------------------------------------------------ #
+    # Prowler: codebuild_project_user_controlled_buildspec
+    # ------------------------------------------------------------------ #
+    ## A buildspec value that is a file name (not inline YAML/JSON) is read
+    ## from the source repository, so whoever can push to it controls the
+    ## build commands. Same test as Prowler: the value ends in .yml/.yaml.
+    BUILDSPEC_FILE_RE = re.compile(r'\.ya?ml$', re.IGNORECASE)
+
+    def _checkCbUserControlledBuildspec(self):
+        buildspec = (self.source.get('buildspec') or '').strip()
+        if buildspec and '\n' not in buildspec and self.BUILDSPEC_FILE_RE.search(buildspec):
+            self.results['cbUserControlledBuildspec'] = [
+                -1, f"Project '{self.name}' reads its buildspec from the source repository ({buildspec})"
+            ]
+
+    # ------------------------------------------------------------------ #
+    # Prowler: codebuild_project_older_90_days
+    # ------------------------------------------------------------------ #
+    UNUSED_DAYS = 90
+
+    def _checkCbProjectNotBuiltRecently(self):
+        key = 'cbProjectNotBuilt90Days'
+        try:
+            ids = self.cbClient.list_builds_for_project(
+                projectName=self.name, sortOrder='DESCENDING').get('ids') or []
+            if not ids:
+                self.results[key] = [-1, f"Project '{self.name}' has never been built"]
+                return
+            builds = self.cbClient.batch_get_builds(ids=ids[:1]).get('builds') or []
+        except botocore.exceptions.ClientError as e:
+            self.results[key] = [0, f"Unable to evaluate ({e.response.get('Error', {}).get('Code', 'Unknown')})"]
+            return
+        start = builds[0].get('startTime') if builds else None
+        if not isinstance(start, datetime):
+            return
+        if start.tzinfo is None:
+            start = start.replace(tzinfo=timezone.utc)
+        days = (datetime.now(timezone.utc) - start).days
+        if days > self.UNUSED_DAYS:
+            self.results[key] = [-1, f"Project '{self.name}' last built {days} days ago"]
+        else:
+            self.results[key] = [1, f"Project '{self.name}' last built {days} days ago"]
 
     # ------------------------------------------------------------------ #
     # 14. No tags

@@ -14,7 +14,7 @@ import botocore
 
 from services.Evaluator import Evaluator, _isTransient
 from utils.Config import Config
-from utils.PolicyPrincipal import iterStatements, statementIsPublic
+from utils.PolicyPrincipal import iterStatements, statementAllowsAction, statementIsPublic
 
 
 def _errCode(e):
@@ -305,6 +305,67 @@ class CloudwatchAccount(Evaluator):
             self.results[key] = [1, f'Monitoring account: {len(sinks)} OAM sink(s) configured']
         else:
             self.results[key] = [-1, f'No CloudWatch cross-account observability link or sink in {self.region}']
+
+    OAM_LINK_ACTIONS = ['oam:CreateLink', 'oam:UpdateLink']
+
+    def _checkOamSinkPublic(self):
+        """Prowler oam_sink_not_publicly_accessible: a sink policy statement
+        lets any AWS account create or update a link without a scoping
+        condition (aws:PrincipalOrgID, aws:SourceAccount, ...). Statements
+        that grant only non-link actions are ignored."""
+        key = 'oamSinkPublic'
+        sinks, err = self._cached('oamSinks', lambda: self._paginate('oam', 'list_sinks', 'Items'))
+        if err:
+            self.results[key] = [0, f'Unable to evaluate ({err})']
+            return
+        if not sinks:
+            return
+        public, errors = [], []
+        for s in sinks:
+            ident = s.get('Arn') or s.get('Id')
+            try:
+                doc = self._client('oam').get_sink_policy(SinkIdentifier=ident).get('Policy')
+            except botocore.exceptions.ClientError as e:
+                if _errCode(e) != 'ResourceNotFoundException':
+                    errors.append(f"{s.get('Name', ident)} ({_errCode(e)})")
+                continue
+            except Exception as e:
+                errors.append(f"{s.get('Name', ident)} ({_errCode(e)})")
+                continue
+            if any(statementIsPublic(st) and statementAllowsAction(st, self.OAM_LINK_ACTIONS)
+                   for st in iterStatements(doc)):
+                public.append(s.get('Name') or ident)
+        if public:
+            self.results[key] = [-1, 'OAM sink policy lets any AWS account link: ' + ', '.join(public)]
+        elif errors:
+            self.results[key] = [0, 'Unable to evaluate (' + ', '.join(errors) + ')']
+        else:
+            self.results[key] = [1, f'{len(sinks)} OAM sink(s); none allow any AWS account to link']
+
+    CROSS_ACCOUNT_SHARING_ROLE = 'CloudWatch-CrossAccountSharingRole'
+
+    def _checkCrossAccountSharingRole(self):
+        """Prowler cloudwatch_cross_account_sharing_disabled: the IAM role
+        CloudWatch-CrossAccountSharingRole exists, so other accounts can view
+        this account's metrics, dashboards and alarms. IAM is global: the
+        check runs in the first scanned Region only."""
+        key = 'cwCrossAccountSharingEnabled'
+        regions = [r for r in (Config.get('REGIONS_SELECTED', []) or []) if r != 'GLOBAL']
+        if regions and self.region != regions[0]:
+            return
+        try:
+            role = self._client('iam').get_role(RoleName=self.CROSS_ACCOUNT_SHARING_ROLE).get('Role', {})
+        except botocore.exceptions.ClientError as e:
+            if _errCode(e) == 'NoSuchEntity':
+                self.results[key] = [1, f'IAM role {self.CROSS_ACCOUNT_SHARING_ROLE} does not exist']
+            else:
+                self.results[key] = [0, f'Unable to evaluate ({_errCode(e)})']
+            return
+        except Exception as e:
+            self.results[key] = [0, f'Unable to evaluate ({_errCode(e)})']
+            return
+        self.results[key] = [-1, f"IAM role {role.get('Arn') or self.CROSS_ACCOUNT_SHARING_ROLE} exists: "
+                                 'CloudWatch data is shared with other accounts']
 
     def _checkAuditLogGroupEncryption(self):
         key = 'cwLogGroupNotKmsEncrypted'

@@ -193,3 +193,6 @@ echo ""
 echo "If you saved resource IDs in test_resources.env, you can delete that file:"
 echo "  rm test_resources.env"
 echo ""
+
+# Prowler-gap seeds (optional: SKIPs what the emulator lacks, never fails this script)
+bash "$(dirname "${BASH_SOURCE[0]}")/prowler_gap_seeds.sh" --cleanup || echo "SKIP prowler-gap seeds (rc=$?)"

@@ -88,6 +88,18 @@ class EndpointConfigDriver(Evaluator):
             print(f"Error checking production variant instance count for endpoint config {configName}: {e}")
             self.results['ProductionVariantInstanceCount'] = [0, f'Error: {str(e)}']
     
+    def _checkEndpointConfigKmsEncryption(self):
+        """
+        Prowler sagemaker_endpoint_config_kms_encryption_enabled: KmsKeyId set
+        on the endpoint configuration (encrypts the ML storage volumes).
+        Reporter JSON key: EndpointConfigKmsEncryption
+        """
+        kmsKeyId = self.endpointConfig.get('KmsKeyId')
+        if kmsKeyId:
+            self.results['EndpointConfigKmsEncryption'] = [1, f'KMS key: {kmsKeyId}']
+        else:
+            self.results['EndpointConfigKmsEncryption'] = [-1, 'No KMS key configured']
+
     def _checkDataCaptureEnabled(self):
         """
         Check if data capture is enabled for model monitoring.

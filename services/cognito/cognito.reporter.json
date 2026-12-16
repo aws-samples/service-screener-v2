@@ -663,5 +663,22 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-identity-federation.html"
+	},
+	"cognitoRecoverySmsPreferred": {
+		"category": "S",
+		"^description": "{$COUNT} Cognito user pool(s) prefer SMS for account recovery, or have no recovery setting (which falls back to SMS first). SMS codes can be stolen through SIM swapping, so an attacker can reset a user's password. Make verified_email (or admin-only recovery) priority 1.",
+		"shortDesc": "Do not prefer SMS for account recovery",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"ref": [
+			"[Recovering user accounts]<https://docs.aws.amazon.com/cognito/latest/developerguide/how-to-recover-a-user-account.html>",
+			"[AccountRecoverySettingType]<https://docs.aws.amazon.com/cognito-user-identity-pools/latest/APIReference/API_AccountRecoverySettingType.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/cognito/latest/developerguide/how-to-recover-a-user-account.html"
 	}
 }

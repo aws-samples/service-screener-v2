@@ -13,6 +13,30 @@ from services.Evaluator import Evaluator
 ## the open-ended list of metadata suffixes a substring match needs.
 _NAME_TOKEN_RE = re.compile(r'[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|\d+')
 
+## CDK bootstrap stack: Prowler checks the stack named CDKToolkit (the CDK
+## default) for a BootstrapVersion output below 21.
+CDK_TOOLKIT_STACK_NAME = 'CDKToolkit'
+CDK_MIN_BOOTSTRAP_VERSION = 21
+
+
+def cdkBootstrapVersion(stack):
+    """BootstrapVersion output of the CDKToolkit stack as int, else None."""
+    if stack.get('StackName') != CDK_TOOLKIT_STACK_NAME:
+        return None
+    for out in stack.get('Outputs') or []:
+        if out.get('OutputKey') == 'BootstrapVersion':
+            try:
+                return int(str(out.get('OutputValue')).strip())
+            except ValueError:
+                return None
+    return None
+
+
+def cdkBootstrapOutdated(stack):
+    version = cdkBootstrapVersion(stack)
+    return version is not None and version < CDK_MIN_BOOTSTRAP_VERSION
+
+
 ## Final words that are a credential on their own. A single all-lowercase word
 ## ("dbpassword") is matched by suffix for the long forms.
 SECRET_WORDS = ('password', 'passwd', 'passphrase', 'secret', 'token',
@@ -185,6 +209,17 @@ class CloudformationStack(Evaluator):
     # ------------------------------------------------------------------ #
     # 1. Termination protection
     # ------------------------------------------------------------------ #
+    def _checkCfnCdkBootstrapOutdated(self):
+        ## Prowler: cloudformation_stack_cdktoolkit_bootstrap_version
+        version = cdkBootstrapVersion(self.stack)
+        if version is None:
+            return
+        if version < CDK_MIN_BOOTSTRAP_VERSION:
+            self.results['cfnCdkBootstrapOutdated'] = [
+                -1, f"CDKToolkit BootstrapVersion {version} (< {CDK_MIN_BOOTSTRAP_VERSION})"]
+        else:
+            self.results['cfnCdkBootstrapOutdated'] = [1, f"CDKToolkit BootstrapVersion {version}"]
+
     def _checkCfnTerminationProtectionDisabled(self):
         if self.stack.get('EnableTerminationProtection') is True:
             self.results['cfnTerminationProtectionDisabled'] = [

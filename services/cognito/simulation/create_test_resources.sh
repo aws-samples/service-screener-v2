@@ -475,3 +475,6 @@ echo "  3. cd services/cognito/simulation && ./cleanup_test_resources.sh"
 rm -f "$SEED_TMP"/${PREFIX}-cognito-lambda-trust.json "$SEED_TMP"/${PREFIX}-cognito-lambda-src.py \
       "$SEED_TMP"/${PREFIX}-cognito-group-trust.json "$SEED_TMP"/${PREFIX}-cognito-group-wild.json \
       "$LAMBDA_ZIP"
+
+# Prowler-gap seeds (optional: SKIPs what the emulator lacks, never fails this script)
+bash "$(dirname "${BASH_SOURCE[0]}")/prowler_gap_seeds.sh" || echo "SKIP prowler-gap seeds (rc=$?)"

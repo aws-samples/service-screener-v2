@@ -55,3 +55,37 @@ class FsxFileSystem(Evaluator):
             self.results[key] = [-1, f'{fsType}: AutomaticBackupRetentionDays is 0']
         else:
             self.results[key] = [1, f'{fsType}: automatic backups retained {days} day(s)']
+
+    def _checkFsxCopyTagsToBackupsDisabled(self):
+        # Prowler fsx_file_system_copy_tags_to_backups_enabled (Lustre, Windows,
+        # OpenZFS; ONTAP has no file-system-level setting). Lustre scratch file
+        # systems have no backups, so they are skipped.
+        key = 'fsxCopyTagsToBackupsDisabled'
+        fsType = self.fs.get('FileSystemType')
+        if fsType not in ('LUSTRE', 'WINDOWS', 'OPENZFS'):
+            return
+        cfg = self.fs.get(self.TYPE_CONFIG_KEY[fsType]) or {}
+        if fsType == 'LUSTRE' and cfg.get('DeploymentType') in self.LUSTRE_NO_BACKUP_DEPLOYMENTS:
+            return
+        if cfg.get('CopyTagsToBackups') is True:
+            self.results[key] = [1, f'{fsType}: CopyTagsToBackups on']
+        else:
+            self.results[key] = [-1, f'{fsType}: CopyTagsToBackups off']
+
+    def _checkFsxCopyTagsToVolumesDisabled(self):
+        # Prowler fsx_file_system_copy_tags_to_volumes_enabled (OpenZFS only)
+        if self.fs.get('FileSystemType') != 'OPENZFS':
+            return
+        cfg = self.fs.get('OpenZFSConfiguration') or {}
+        key = 'fsxCopyTagsToVolumesDisabled'
+        self.results[key] = [1, 'CopyTagsToVolumes on'] if cfg.get('CopyTagsToVolumes') is True else [-1, 'CopyTagsToVolumes off']
+
+    def _checkFsxWindowsSingleAz(self):
+        # Prowler fsx_windows_file_system_multi_az_enabled (Multi-AZ = more than one subnet)
+        if self.fs.get('FileSystemType') != 'WINDOWS':
+            return
+        deployment = (self.fs.get('WindowsConfiguration') or {}).get('DeploymentType', 'unknown')
+        if len(self.fs.get('SubnetIds') or []) > 1:
+            self.results['fsxWindowsSingleAz'] = [1, deployment]
+        else:
+            self.results['fsxWindowsSingleAz'] = [-1, deployment]

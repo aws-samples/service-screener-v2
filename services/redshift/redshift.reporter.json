@@ -335,5 +335,22 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/redshift/latest/mgmt/managing-vpc-security-groups.html"
+	},
+	"MultiAZDisabled": {
+		"category": "R",
+		"^description": "[Reliability] {$COUNT} RA3 Redshift cluster(s) do not have Multi-AZ enabled. A Multi-AZ deployment runs compute in two Availability Zones and fails over automatically on an AZ failure. It doubles compute cost; ignore it for clusters whose recovery objectives are met by snapshots or AZ relocation. Non-RA3 clusters are skipped because they do not support Multi-AZ.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 0,
+		"criticality": "M",
+		"shortDesc": "Enable Multi-AZ for RA3 clusters",
+		"ref": [
+			"[Multi-AZ deployment]<https://docs.aws.amazon.com/redshift/latest/mgmt/managing-cluster-multi-az.html>",
+			"[Overview of Multi-AZ]<https://docs.aws.amazon.com/redshift/latest/mgmt/overview-multi-az.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/redshift/latest/mgmt/managing-cluster-multi-az.html"
 	}
 }

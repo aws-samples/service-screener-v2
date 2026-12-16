@@ -86,8 +86,9 @@ class EcsTaskDefinition(Evaluator):
     ULIMIT_NPROC_MAX = 4096
 
     def __init__(self, task_def, secrets_client, ssm_client, cluster_has_fargate_cmk,
-                 iam_client=None, role_cache=None):
+                 iam_client=None, role_cache=None, ecs_client=None):
         super().__init__()
+        self.ecsClient = ecs_client
         self.td = task_def or {}
         self.secretsClient = secrets_client
         self.ssmClient = ssm_client
@@ -421,6 +422,48 @@ class EcsTaskDefinition(Evaluator):
         else:
             self.results['ecsTaskDefinitionLogDriverAwslogs'] = [
                 1, "All log drivers are durable (awslogs / awsfirelens / splunk)"
+            ]
+
+    # ------------------------------------------------------------------ #
+    # ecsTaskDefinitionLogBlockingMode (Prowler: ecs_task_definitions_logging_block_mode)
+    # ------------------------------------------------------------------ #
+    def _accountDefaultLogDriverMode(self):
+        """Effective defaultLogDriverMode account setting, or None if unreadable."""
+        if self.ecsClient is None:
+            return None
+        region = self.ecsClient.meta.region_name
+
+        def load():
+            try:
+                resp = self.ecsClient.list_account_settings(name='defaultLogDriverMode', effectiveSettings=True)
+            except botocore.exceptions.ClientError:
+                return None
+            for s in resp.get('settings') or []:
+                if s.get('name') == 'defaultLogDriverMode':
+                    return s.get('value')
+            return None
+        return self._sharedMemo(('ecs', region, 'list_account_settings', 'defaultLogDriverMode'), load)
+
+    def _checkEcsTaskDefinitionLogBlockingMode(self):
+        ## Prowler fails any container without mode=non-blocking. Since June
+        ## 2025 a container with no mode uses the account's defaultLogDriverMode
+        ## (non-blocking unless changed), so an unset mode fails only when that
+        ## setting reads 'blocking'.
+        blocking, unset = [], []
+        for c in self._containers:
+            lc = c.get('logConfiguration') or {}
+            if not lc.get('logDriver'):
+                continue  # covered by ecsTaskDefinitionLoggingConfigured
+            mode = (lc.get('options') or {}).get('mode')
+            if mode is None:
+                unset.append(c.get('name', '?'))
+            elif mode != 'non-blocking':
+                blocking.append(c.get('name', '?'))
+        if unset and self._accountDefaultLogDriverMode() == 'blocking':
+            blocking += [f"{n} (account default)" for n in unset]
+        if blocking:
+            self.results['ecsTaskDefinitionLogBlockingMode'] = [
+                -1, "Blocking log mode: " + ", ".join(blocking[:5])
             ]
 
     # ------------------------------------------------------------------ #

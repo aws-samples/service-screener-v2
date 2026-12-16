@@ -67,5 +67,56 @@
         "remediation": null,
         "remediation_risk": null,
         "remediation_doc": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/getting-started.html"
+    },
+    "networkFirewallDeletionProtectionDisabled": {
+        "category": "R",
+        "^description": "{$COUNT} Network Firewall firewall(s) do not have deletion protection enabled. Anyone with network-firewall:DeleteFirewall permission can delete the firewall by mistake or on purpose, which removes traffic inspection for every subnet routed through it.",
+        "shortDesc": "Enable Network Firewall deletion protection",
+        "criticality": "M",
+        "downtime": 0,
+        "slowness": 0,
+        "additionalCost": 0,
+        "needFullTest": 0,
+        "ref": [
+            "[Firewall settings in Network Firewall]<https://docs.aws.amazon.com/network-firewall/latest/developerguide/firewall-settings.html>",
+            "[Security Hub control NetworkFirewall.9]<https://docs.aws.amazon.com/securityhub/latest/userguide/networkfirewall-controls.html>"
+        ],
+        "remediation": null,
+        "remediation_risk": null,
+        "remediation_doc": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/firewall-settings.html"
+    },
+    "networkFirewallSingleAz": {
+        "category": "R",
+        "^description": "{$COUNT} Network Firewall firewall(s) have endpoints in only one Availability Zone. If that zone has a problem, all traffic routed through the firewall stops or must bypass inspection. Add a firewall subnet in each Availability Zone that hosts protected workloads.",
+        "shortDesc": "Deploy Network Firewall across multiple AZs",
+        "criticality": "H",
+        "downtime": 0,
+        "slowness": 0,
+        "additionalCost": 1,
+        "needFullTest": 1,
+        "ref": [
+            "[Architecture for Network Firewall]<https://docs.aws.amazon.com/network-firewall/latest/developerguide/architectures.html>",
+            "[Security Hub control NetworkFirewall.1]<https://docs.aws.amazon.com/securityhub/latest/userguide/networkfirewall-controls.html>"
+        ],
+        "remediation": null,
+        "remediation_risk": null,
+        "remediation_doc": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/vpc-config-subnets.html"
+    },
+    "networkFirewallPolicyNoRuleGroups": {
+        "category": "S",
+        "^description": "{$COUNT} Network Firewall firewall(s) use a firewall policy with no stateless and no stateful rule groups. Traffic is then handled only by the policy default actions, so no inspection rule is applied to it.",
+        "shortDesc": "Associate rule groups with the firewall policy",
+        "criticality": "H",
+        "downtime": 0,
+        "slowness": 0,
+        "additionalCost": 0,
+        "needFullTest": 1,
+        "ref": [
+            "[Firewall policies in Network Firewall]<https://docs.aws.amazon.com/network-firewall/latest/developerguide/firewall-policies.html>",
+            "[Security Hub controls NetworkFirewall.3 and NetworkFirewall.4]<https://docs.aws.amazon.com/securityhub/latest/userguide/networkfirewall-controls.html>"
+        ],
+        "remediation": null,
+        "remediation_risk": null,
+        "remediation_doc": "https://docs.aws.amazon.com/network-firewall/latest/developerguide/firewall-policy-updating.html"
     }
 }

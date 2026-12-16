@@ -222,5 +222,22 @@
         "remediation": null,
         "remediation_risk": null,
         "remediation_doc": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stacksets-drift.html"
+    },
+    "cfnCdkBootstrapOutdated": {
+        "category": "S",
+        "^description": "{$COUNT} CDKToolkit bootstrap stack(s) have a BootstrapVersion below 21. Older bootstrap templates create roles with wider trust and miss later security fixes. Run cdk bootstrap again with a current CDK CLI to update the stack.",
+        "shortDesc": "Update the CDK bootstrap stack",
+        "criticality": "H",
+        "downtime": 0,
+        "slowness": 0,
+        "additionalCost": 0,
+        "needFullTest": 1,
+        "ref": [
+            "[AWS CDK bootstrapping]<https://docs.aws.amazon.com/cdk/v2/guide/bootstrapping.html>",
+            "[Customize AWS CDK bootstrapping]<https://docs.aws.amazon.com/cdk/v2/guide/bootstrapping-customizing.html>"
+        ],
+        "remediation": null,
+        "remediation_risk": null,
+        "remediation_doc": "https://docs.aws.amazon.com/cdk/v2/guide/bootstrapping-env.html"
     }
 }

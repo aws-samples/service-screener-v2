@@ -8,6 +8,7 @@ from botocore.config import Config as bConfig
 from services.Service import Service
 from services.cloudtrail.drivers.CloudtrailCommon import CloudtrailCommon
 from services.cloudtrail.drivers.CloudtrailAccount import CloudtrailAccount
+from services.cloudtrail.drivers import CloudtrailThreatHelper as threat
 
 from utils.Tools import _pi
 
@@ -52,6 +53,12 @@ class Cloudtrail(Service):
         return finalArr
         
     
+    def _noRetryConfig(self):
+        noRetry = bConfig(retries={'mode': 'standard', 'max_attempts': 1},
+                          connect_timeout=threat.CONNECT_TIMEOUT_SECONDS,
+                          read_timeout=threat.READ_TIMEOUT_SECONDS)
+        return self.bConfig.merge(noRetry) if self.bConfig else noRetry
+
     def advise(self):
         ## Will loop through all trail, and set to True if any has MultiRegion
         ## Trails already evaluated in an earlier region are skipped below (CloudTrail_ranList),
@@ -65,7 +72,7 @@ class Cloudtrail(Service):
             Config.set('CloudTrail_ranList', [])
         for k, v in [('CloudTrail_hasOneMultiRegion', False), ('CloudTrail_hasGlobalServEnabled', False),
                      ('CloudTrail_listGlobalServEnabled', []), ('CloudTrail_hasManagementEventsCaptured', False),
-                     ('CloudTrail_hasDataEventsCaptured', False)]:
+                     ('CloudTrail_hasDataEventsCaptured', False), ('CloudTrail_threatSpent', 0.0)]:
             if resetAll or Config.get(k, None) is None:
                 Config.set(k, v)
         
@@ -92,7 +99,10 @@ class Cloudtrail(Service):
         _pi('CloudTrail:Common')
         obj = CloudtrailAccount(self.ctClient, len(trails), s3Client=self.s3Client,
                                 cfgClient=self.ssBoto.client('config', config=self.bConfig),
-                                orgClient=self.ssBoto.client('organizations', config=self.bConfig))
+                                orgClient=self.ssBoto.client('organizations', config=self.bConfig),
+                                ## no retries: a throttled LookupEvents ends the threat sample at once
+                                lookupClient=self.ssBoto.client('cloudtrail', config=self._noRetryConfig()),
+                                agentcoreClient=self.ssBoto.client('bedrock-agentcore-control', config=self.bConfig))
         obj.run(self.__class__)
         objs['Cloudtrail::General'] = obj.getInfo()
         del obj

@@ -385,5 +385,38 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/ac.html"
+	},
+	"InternalUserDatabaseEnabled": {
+		"category": "S",
+		"^description": "[Security] {$COUNT} OpenSearch domain(s) have the fine-grained access control internal user database enabled. Internal users are local username/password accounts that are managed outside IAM or your identity provider. Prefer IAM, SAML or Amazon Cognito users and turn the internal user database off.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"criticality": "M",
+		"shortDesc": "Disable the internal user database",
+		"ref": [
+			"[Fine-grained access control]<https://docs.aws.amazon.com/opensearch-service/latest/developerguide/fgac.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/fgac.html"
+	},
+	"DashboardsAuthNotCognitoOrSaml": {
+		"category": "S",
+		"^description": "[Security] {$COUNT} OpenSearch domain(s) use neither Amazon Cognito nor SAML authentication for OpenSearch Dashboards. Without them, Dashboards users sign in with internal accounts or signed requests instead of your identity provider.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"criticality": "M",
+		"shortDesc": "Use Cognito or SAML for Dashboards",
+		"ref": [
+			"[Configuring Amazon Cognito authentication for OpenSearch Dashboards]<https://docs.aws.amazon.com/opensearch-service/latest/developerguide/cognito-auth.html>",
+			"[SAML authentication for OpenSearch Dashboards]<https://docs.aws.amazon.com/opensearch-service/latest/developerguide/saml.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/cognito-auth.html"
 	}
 }

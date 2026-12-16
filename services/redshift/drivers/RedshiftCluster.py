@@ -113,6 +113,15 @@ class RedshiftCluster(Evaluator):
         if az_status != 'enabled':
             self.results['AZRelocation'] = [-1, f"AZ Relocation is {az_status or 'not enabled'}"]
     
+    def _checkMultiAZDisabled(self):
+        # Prowler redshift_cluster_multi_az_enabled. Multi-AZ is only supported on
+        # RA3 node types, so other clusters are skipped (no false positives).
+        nodeType = self.cluster.get('NodeType') or ''
+        if not nodeType.startswith('ra3.'):
+            return
+        multiAz = self.cluster.get('MultiAZ') or 'Disabled'
+        self.results['MultiAZDisabled'] = [1 if multiAz == 'Enabled' else -1, 'MultiAZ ' + multiAz]
+
     def _checkParameterGroups(self):
         """Check parameter group settings using cached data"""
         self.results['EncryptedInTransit'] = [-1, "Redshift cluster is not encrypted in transit"]
