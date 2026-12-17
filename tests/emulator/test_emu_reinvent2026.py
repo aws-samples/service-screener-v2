@@ -1,10 +1,9 @@
 """Flag -> fix -> re-run tests for the re:Invent 2026 rule updates the AWS Emulator
-can drive (emulator 1.0.1016, boto3 >= 1.44.16).
+can drive (emulator 1.0.1288, boto3 >= 1.44.16).
 
-- Athena DuckDB runs only on botocore <= 1.44.16 (the e2e job's pin): 1.44.17
-  moved Athena to the rest-json protocol and emulator 1.0.1016 still expects
-  awsJson (x-amz-target), so every Athena call fails with SerializationException.
-  On newer botocore that test skips; tests/test_stub_reinvent2026.py covers it.
+- Athena DuckDB needs emulator 1.0.1288 or newer on botocore >= 1.44.17: that
+  botocore sends Athena as rest-json, and emulator 1.0.1016 accepts only awsJson
+  (x-amz-target), so every Athena call fails with SerializationException there.
 
 Not here, and why (covered by tests/test_stub_reinvent2026.py):
 - Glue 6.1: the emulator rejects GlueVersion 6.1 ("is invalid"); 6.0 is used.
@@ -13,9 +12,6 @@ Not here, and why (covered by tests/test_stub_reinvent2026.py):
 - EBSMultiAZCandidate: needs an instance with a data volume attached; the stub
   tests pin the root / Auto Scaling / multi-attach paths.
 """
-import boto3
-import pytest
-
 from tests.emulator.conftest import assertFlagFixCycle, runCheck, REGION
 
 
@@ -135,8 +131,6 @@ def test_glue_python_shell_end_of_life(emu, uid):
         glue.delete_job(JobName=name)
 
 
-@pytest.mark.skipif(boto3.client('athena', region_name=REGION).meta.service_model.protocol != 'json',
-                    reason='botocore >= 1.44.17 speaks rest-json to Athena; emulator 1.0.1016 accepts awsJson only')
 def test_athena_duckdb_needs_max_dpu_count(emu, uid):
     athena = emu.client('athena')
     name = f'ss-duck-{uid}'

@@ -87,18 +87,17 @@ def test_codeartifact_package_origin_unrestricted(emu, uid):
 
 
 def test_codeartifact_not_used(emu, uid):
-    """The emulator does not implement list_repositories. With no owned domain
-    the account may still administer repositories in a shared domain, so the
-    check must not FAIL on that unreadable listing. The FAIL state (both
-    listings readable and empty) is covered by tests/test_low_mix2.py."""
+    """No owned domain and no repository: FAIL (-1); an owned domain: PASS.
+    Emulator 1.0.1288 implements list_repositories, so both listings are
+    readable and empty. The 'Unable to evaluate' path (list_repositories
+    denied) is covered by tests/test_low_mix2.py."""
     ca = emu.client('codeartifact')
-    if ca.list_domains().get('domains'):
-        pytest.skip('emulator already has CodeArtifact domains; cannot assert the "not used" state')
+    if ca.list_domains().get('domains') or ca.list_repositories().get('repositories'):
+        pytest.skip('emulator already has CodeArtifact domains or repositories; cannot assert the "not used" state')
     domain = f'ss-dom-{uid}'
     try:
         before = runCheck(emu, 'codeartifact', 'codeartifactNotUsed', 'CodeArtifact::Account')
-        res = before.results['CodeArtifact::Account']['codeartifactNotUsed']
-        assert res[0] == 0 and res[1].startswith('Unable to evaluate ('), res
+        assert before.statuses() == {'CodeArtifact::Account': -1}, before.results
         ca.create_domain(domain=domain)
         after = runCheck(emu, 'codeartifact', 'codeartifactNotUsed', 'CodeArtifact::Account')
         assert after.statuses() == {'CodeArtifact::Account': 1}

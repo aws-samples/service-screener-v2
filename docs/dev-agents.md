@@ -231,9 +231,9 @@ EMU_PORT=$PORT E2E_SERVICES=fast AWS_EMULATOR_BIN=<path>/aws-emulator scripts/e2
   (a tracked file the ec2 seed appends to), then delete the untracked `created_resources_*.txt`,
   `resources.env` and `.last_test_timestamp` files under `services/*/simulation/`, and
   `usecases/wa-summarizer/wafr_report/`. `git status` must show only your change.
-- Pin `botocore==1.44.16` and `boto3==1.44.16` for e2e. botocore 1.44.17 sends Athena as
-  rest-json and the pinned emulator only accepts awsJson; the script fails on
-  `SerializationException`.
+- Use the emulator release pinned in `.github/workflows/e2e-emulator.yml` (1.0.1288 or newer).
+  botocore 1.44.17 and newer send Athena as rest-json, and emulator 1.0.1016 accepts only
+  awsJson; on it the script fails on `SerializationException`.
 
 ### Simulation on real AWS
 
@@ -303,8 +303,9 @@ Workflows: `.github/workflows/`.
 
 - `boto3>=1.44.16` in `requirements.txt` is a floor that checks depend on. Raise it when a
   check reads a field only newer botocore models have. Do not lower it.
-- The e2e job pins `botocore==1.44.16` (see End-to-end scan). Remove the pin only when the
-  emulator accepts rest-json Athena.
+- The e2e job installs the newest botocore that `requirements.txt` allows, as users do.
+  Do not add an upper bound: Athena's move to rest-json (botocore 1.44.17) was an
+  emulator gap, fixed by emulator 1.0.1288.
 - Pin GitHub Actions by full commit SHA, as the existing workflows do.
 - Add a new dependency only when a few lines of code cannot do the job.
 
