@@ -27,6 +27,16 @@ class DateTimeEncoder(json.JSONEncoder):
         # print(json.dumps(self.ec2InstanceData, indent=4, cls=DateTimeEncoder))
 
 
+def _toYear(val):
+    """2016, '2016' or '2016 SP3' -> 2016; anything else ('13.0', None, True) -> None."""
+    if isinstance(val, bool):
+        return None
+    if isinstance(val, int):
+        return val
+    m = re.match(r'\s*(\d{4})(?!\d)', val) if isinstance(val, str) else None
+    return int(m.group(1)) if m else None
+
+
 class Ec2Instance(Evaluator):
     def __init__(self, ec2InstanceData,ec2Client, cwClient):
         super().__init__()
@@ -199,19 +209,24 @@ class Ec2Instance(Evaluator):
     
     # checks
     def _checkSQLServerEdition(self):
-        EolVersion = Config.get('SQLEolVersion', 2012)
+        # Newest EOL SQL Server year, set by Ec2.getOutdateSQLVersion. Older
+        # runs stored text ('2016') or an engine version ('13.0'), so parse it.
+        eolYear = _toYear(Config.get('SQLEolVersion', 2012))
 
         if self.ec2ImageInfo == None:
             return 
             
         image = self.ec2ImageInfo
+        name = image.get('Name') or ''
         
-        if 'PlatformDetails' in image and image['PlatformDetails'].find('SQL Server') > 0:
-            pos = image['Name'].find('SQL')
+        if str(image.get('PlatformDetails') or '').find('SQL Server') > 0:
+            pos = name.find('SQL')
             if pos > 0:
-                sqlVers = image['Name'][pos+4:pos+8]
+                # AWS license-included AMIs: '...-SQL_2016_SP3_Standard-...'
+                sqlVers = name[pos+4:pos+8]
                 self.addII('SQLServer', sqlVers)
-                if EolVersion >= sqlVers:
+                year = _toYear(sqlVers)
+                if eolYear is not None and year is not None and eolYear >= year:
                     self.results['SQLServerEOL'] = [-1, image['Name']]
     
     def _checkWindowsServerEdition(self):
@@ -230,7 +245,9 @@ class Ec2Instance(Evaluator):
                 return
             
             if len(nameInfo[1]) == 4:
-                EolVersion = Config.get('WindowsEolVersion', 2012)
+                EolVersion = Config.get('WindowsEolVersion', None)
+                if not isinstance(EolVersion, dict):
+                    return
                 
                 if not nameInfo[1] in EolVersion:
                     _warn("Windows Edition not found in EOL Lookup: {}".format(nameInfo[1]))
