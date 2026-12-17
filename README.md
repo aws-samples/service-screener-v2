@@ -356,6 +356,9 @@ Besides the HTML report, you can also find two JSON files that record the findin
 - `api-raw.json`: Contains the raw findings
 - `api-full.json`: Contains the full results in JSON format
 
+### Modernize page
+The Cloudscape report's Modernize page (`#/page/modernize`) reuses the findings of the scan; it makes no extra AWS calls. It groups resources flagged by existing checks into tracks: Graviton (Arm), newer generation, end of life / support, older patterns and database moves. Each track shows a Sankey diagram (track → pathway → suggested target) and a table with the service, the number of flagged resources, the suggested target and why. Each pathway links to its check on the Findings page. Suppressed findings are not counted, and pathways with no resources are hidden. The mapping lives in `utils/CustomPage/Pages/Modernize/pathways.json`.
+
 ## Contributing to service-screener
 We encourage public contributions! Please review [CONTRIBUTING](./CONTRIBUTING.md) for details on our code of conduct and development process.
 

@@ -445,12 +445,8 @@ class Screener:
             'suppressed': suppressed_list  # TODO: Add suppressed findings if needed
         }
         
-        # Generate basic modernize data (placeholder)
-        custom_data['customPage_modernize'] = {
-            'Computes': {
-                'nodes': ['Resources (100)', 'Computes (80)', 'EC2 (75)'],
-                'links': [{'source': 0, 'target': 1, 'value': 80}, {'source': 1, 'target': 2, 'value': 75}]
-            }
-        }
+        # Modernize reuses the findings rows above
+        from utils.CustomPage.Pages.Modernize.Modernize import buildPathways
+        custom_data['customPage_modernize'] = buildPathways(findings_list)
         
         return custom_data

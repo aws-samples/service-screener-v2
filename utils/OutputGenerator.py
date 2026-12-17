@@ -608,7 +608,7 @@ window.__CONTENT_ENRICHMENT_DATA__ = {escaped_content_data};'''
             _info("CustomPage data extraction skipped (disabled via --disable-custom-pages)")
             # Set empty data structures for Cloudscape UI compatibility
             api_result_array['customPage_findings'] = {'error': 'CustomPage processing disabled', 'findings': []}
-            api_result_array['customPage_modernize'] = {'error': 'CustomPage processing disabled', 'computes': {}, 'databases': {}}
+            api_result_array['customPage_modernize'] = {'error': 'CustomPage processing disabled', 'tracks': [], 'total': 0}
             api_result_array['customPage_ta'] = {'error': 'CustomPage processing disabled', 'pillars': {}}
             api_result_array['customPage_coh'] = {'error': 'CustomPage processing disabled', 'executive_summary': {}, 'recommendations': []}
             return
@@ -618,9 +618,8 @@ window.__CONTENT_ENRICHMENT_DATA__ = {escaped_content_data};'''
             _info("Extracting CPFindings from Excel...")
             api_result_array['customPage_findings'] = self._extract_findings_from_excel()
             
-            # Extract CPModernize from JSON files
-            _info("Extracting CPModernize from JSON files...")
-            api_result_array['customPage_modernize'] = self._extract_modernize_from_json()
+            # Modernize reuses the findings above
+            api_result_array['customPage_modernize'] = self._extract_modernize(api_result_array['customPage_findings'])
             
             # Extract CPTA from JSON files
             _info("Extracting CPTA from JSON files...")
@@ -710,57 +709,19 @@ window.__CONTENT_ENRICHMENT_DATA__ = {escaped_content_data};'''
             traceback.print_exc()
             return {'columns': [], 'findings': [], 'suppressed': []}
     
-    def _extract_modernize_from_json(self):
+    def _extract_modernize(self, findings_data):
         """
-        Extract modernization data from CustomPage.Modernize.*.json files.
-        Returns dict with Computes and Databases Sankey diagram data.
+        Build the Modernize page from the scan's active findings (the rows the
+        Findings page shows). Returns {'tracks': [...], 'total': N}.
         """
         try:
-            import glob
-            
-            modernize_files = glob.glob(_C.FORK_DIR + '/CustomPage.Modernize.*.json')
-            
-            if not modernize_files:
-                _info("No Modernize JSON files found")
-                return {}
-            
-            # Import and use the Modernize class to process the data
-            from utils.CustomPage.Pages.Modernize.Modernize import Modernize
-            
-            # Collect all service data
-            all_data = {}
-            for file_path in modernize_files:
-                try:
-                    with open(file_path, 'r') as f:
-                        service_data = json.load(f)
-                        # Extract service name from filename (e.g., "ec2" from "CustomPage.Modernize.ec2.json")
-                        service_name = os.path.basename(file_path).split('.')[2]
-                        all_data[service_name] = service_data
-                        _info(f"Loaded modernize data for {service_name}")
-                except Exception as e:
-                    _warn(f"Failed to read {file_path}: {e}")
-            
-            if not all_data:
-                _info("No valid modernize data found")
-                return {}
-            
-            # Create Modernize instance and process the data
-            modernize = Modernize()
-            modernize.setData(all_data)  # Set the raw data
-            modernize.build()  # Process into Sankey diagram data
-            
-            # Extract the processed Sankey data
-            sankey_data = modernize.ds  # This contains {Computes: {nodes: [], links: []}, Databases: {...}}
-            
-            _info(f"Processed Modernize data with sections: {list(sankey_data.keys())}")
-            
-            return sankey_data
-            
+            from utils.CustomPage.Pages.Modernize.Modernize import buildPathways
+            data = buildPathways((findings_data or {}).get('findings', []))
+            _info(f"Modernize: {len(data['tracks'])} track(s), {data['total']} flagged resource(s)")
+            return data
         except Exception as e:
-            _warn(f"Failed to extract Modernize data: {e}")
-            import traceback
-            traceback.print_exc()
-            return {}
+            _warn(f"Failed to build Modernize data: {e}")
+            return {'tracks': [], 'total': 0}
     
     def _extract_ta_data(self):
         """
