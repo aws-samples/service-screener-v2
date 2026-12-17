@@ -61,4 +61,4 @@ print(f'  EC2_AGENT_MANAGEMENT: {ac(\"RUNTIME_MONITORING\",\"EC2_AGENT_MANAGEMEN
 " 2>/dev/null || echo "  (could not read detector features)"
 fi
 echo ""; echo -e "${GREEN}=== Report Complete — nothing created ===${NC}"
-echo "  cd ../../.. && python3 main.py --regions $REGION --services guardduty --beta 1 --sequential 1"
+echo "  cd ../../.. && python3 main.py --regions $REGION --services guardduty --sequential 1"

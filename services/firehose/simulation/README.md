@@ -53,7 +53,7 @@ chmod +x create_test_resources.sh cleanup_test_resources.sh
 
 # Wait ~30-60s for the delivery stream to reach ACTIVE, then:
 cd ../../..
-python3 main.py --regions ap-southeast-1 --services firehose --beta 1 --sequential 1
+python3 main.py --regions ap-southeast-1 --services firehose --sequential 1
 
 cd services/firehose/simulation
 ./cleanup_test_resources.sh --force

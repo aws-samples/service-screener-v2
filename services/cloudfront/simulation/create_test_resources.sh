@@ -230,7 +230,7 @@ echo "" >&2
 echo "Next steps:" >&2
 echo "  1. Run screener:" >&2
 echo "     cd /Users/kuettai/Documents/project/ssvsprowler/service-screener-v2" >&2
-echo "     python main.py --services cloudfront --regions $REGION --sequential 1 --beta 1" >&2
+echo "     python main.py --services cloudfront --regions $REGION --sequential 1" >&2
 echo "" >&2
 echo "  2. Cleanup when done:" >&2
 echo "     ./cleanup_test_resources.sh $OUTPUT_FILE" >&2

@@ -17,7 +17,7 @@ cd services/inspector/simulation
 chmod +x create_test_resources.sh cleanup_test_resources.sh
 ./create_test_resources.sh --region ap-southeast-1   # read-only prediction
 cd ../../..
-python3 main.py --regions ap-southeast-1 --services inspector --beta 1 --sequential 1
+python3 main.py --regions ap-southeast-1 --services inspector --sequential 1
 ```
 
 ## Cost

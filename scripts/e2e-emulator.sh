@@ -8,7 +8,8 @@
 # Uses an emulator already healthy on 127.0.0.1:$EMU_PORT, or starts one from
 # $AWS_EMULATOR_BIN (default: aws-emulator on PATH), bound to 127.0.0.1 only,
 # and stops it on exit. Seeds each service from its own simulation folder, runs
-# the scan, then checks: every seed ok, scan exit 0, output.zip holds an index.html.
+# the scan (building the Cloudscape UI first if needed), then checks: every seed ok,
+# scan exit 0, output.zip holds index.html (Cloudscape) and index-legacy.html.
 # Seed logs and summary.txt go to $E2E_LOG_DIR. Seeds write their resource-ID
 # files next to themselves, so the work tree is not clean afterwards.
 set -euo pipefail
@@ -114,10 +115,17 @@ for svc in "${SVC_LIST[@]}"; do
 done
 [ "$FAILED" = 0 ] || { echo "FAIL: seed failed; see $SUMMARY and $LOG_DIR/seed-*.log" >&2; exit 1; }
 
-echo "== Scanning $SERVICES"
 cd "$ROOT"
+# The Cloudscape UI is the default report, but only when it is built.
+if [ ! -f cloudscape-ui/dist/index.html ]; then
+    echo "== Building the Cloudscape UI"
+    (cd cloudscape-ui && npm ci && npm run build) >"$LOG_DIR/ui-build.log" 2>&1 \
+        || { tail -20 "$LOG_DIR/ui-build.log" >&2; echo "FAIL: Cloudscape UI build; see $LOG_DIR/ui-build.log" >&2; exit 1; }
+fi
+
+echo "== Scanning $SERVICES"
 start=$SECONDS
-python3 main.py --regions "$REGION" --services "$SERVICES" --beta 1 --resume 0 2>&1 | tee "$LOG_DIR/scan.log"
+python3 main.py --regions "$REGION" --services "$SERVICES" --resume 0 2>&1 | tee "$LOG_DIR/scan.log"
 echo "scan ok $((SECONDS - start))s: $(grep -m1 'Total Resources scanned' "$LOG_DIR/scan.log")" | tee -a "$SUMMARY"
 # A protocol mismatch between botocore and the emulator fails every call of that
 # service, yet the scan exits 0. Seen with Athena: botocore >= 1.44.17 sends
@@ -130,6 +138,6 @@ if grep -q 'SerializationException' "$LOG_DIR/scan.log"; then
 fi
 
 [ -f output.zip ] || { echo "FAIL: output.zip missing" >&2; exit 1; }
-python3 -c "import sys, zipfile; n = zipfile.ZipFile('output.zip').namelist(); sys.exit(0 if any(p.endswith('/index.html') or p == 'index.html' for p in n) else 'FAIL: no index.html in output.zip')"
+python3 -c "import sys, zipfile; n = zipfile.ZipFile('output.zip').namelist(); has = lambda f: any(p.endswith('/' + f) or p == f for p in n); sys.exit(0 if has('index.html') and has('index-legacy.html') else 'FAIL: output.zip needs index.html (Cloudscape) and index-legacy.html (AdminLTE)')"
 echo "total ${SECONDS}s" | tee -a "$SUMMARY"
-echo "== PASS: ${#SVC_LIST[@]} services seeded, scan exit 0, output.zip has index.html"
+echo "== PASS: ${#SVC_LIST[@]} services seeded, scan exit 0, output.zip has index.html and index-legacy.html"

@@ -60,7 +60,7 @@ chmod +x create_test_resources.sh cleanup_test_resources.sh
 ./create_test_resources.sh --region ap-southeast-1
 # no IAM propagation wait needed — SNS is immediately consistent
 cd ../../..
-python3 main.py --regions ap-southeast-1 --services sns --beta 1 --sequential 1
+python3 main.py --regions ap-southeast-1 --services sns --sequential 1
 cd services/sns/simulation
 ./cleanup_test_resources.sh --force
 ```

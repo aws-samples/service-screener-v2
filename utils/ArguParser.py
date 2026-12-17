@@ -81,8 +81,8 @@ class ArguParser:
         },
         'beta': {
             "required": False,
-            "default": False,
-            "help": "Enable Beta features (API Buttons, Cloudscape UI)"
+            "default": None,
+            "help": "Deprecated, ignored: the Cloudscape UI is now the default. Will be removed in a future release."
         },
         'suppress_file': {
             "required": False,
@@ -99,6 +99,11 @@ class ArguParser:
             "default": False,
             "help": "Disable custom pages processing (COH, TA, Findings, Modernize) for faster scans. Only core service analysis will be performed."
         },
+        'disable-content-enrichment': {
+            "required": False,
+            "default": False,
+            "help": "Skip fetching AWS blog feeds for the Cloudscape UI's content tab (use for offline or no-egress scans): --disable-content-enrichment 1"
+        },
         'resume': {
             "required": False,
             "default": None,
@@ -110,6 +115,8 @@ class ArguParser:
             "help": "Scan named groups of services, e.g. --scan-groups core,data. 'foundation' is always added. Combines with --services. Use --scan-groups list to show the groups."
         }
     }
+
+    BETA_DEPRECATION = "WARNING: --beta is no longer needed; Cloudscape is now the default. The flag is ignored."
 
     SCAN_GROUPS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scan_groups.json')
     ALWAYS_GROUP = 'foundation'
@@ -177,7 +184,10 @@ class ArguParser:
             # --services parses with no default so we can tell whether it was
             # passed (needed to union it with --scan-groups); filled in below.
             default = None if k == 'services' else v['default']
-            if short_opt:
+            if k == 'beta':
+                # Deprecated no-op: also accept a bare --beta.
+                parser.add_argument('--beta', nargs='?', const='1', default=None, help=v['help'])
+            elif short_opt:
                 parser.add_argument('-' + short_opt, '--' + k, required=v['required'], default=default, help=v.get('help', None))
             else:
                 parser.add_argument('--' + k, required=v['required'], default=default, help=v.get('help', None))
@@ -211,7 +221,11 @@ class ArguParser:
             args['services'] = ','.join(serviceList)
             print("--scan-groups {} -> scanning {} services: {}".format(
                 args['scan_groups'], len(serviceList), args['services']))
-        
+
+        # --beta is accepted (any value) for one release, then removed.
+        if args.pop('beta', None) is not None:
+            print(ArguParser.BETA_DEPRECATION, file=sys.stderr)
+
         return args
         
 if __name__ == "__main__":

@@ -47,7 +47,7 @@ chmod +x create_test_resources.sh cleanup_test_resources.sh
 sleep 30
 
 cd ../../..
-python3 main.py --regions ap-southeast-1 --services eventbridge --beta 1 --sequential 1
+python3 main.py --regions ap-southeast-1 --services eventbridge --sequential 1
 
 cd services/eventbridge/simulation
 ./cleanup_test_resources.sh --force

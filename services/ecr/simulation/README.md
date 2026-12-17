@@ -58,7 +58,7 @@ chmod +x create_test_resources.sh cleanup_test_resources.sh
 
 # Run the screener
 cd ../../..
-python3 main.py --regions ap-southeast-1 --services ecr --beta 1 --sequential 1
+python3 main.py --regions ap-southeast-1 --services ecr --sequential 1
 
 # Clean up (uses most-recent manifest by default)
 cd services/ecr/simulation

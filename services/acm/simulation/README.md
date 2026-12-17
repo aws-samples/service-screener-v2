@@ -63,7 +63,7 @@ Run Service Screener against just the ACM checks:
 
 ```bash
 cd ../../../   # back to project root
-python3 main.py --regions ap-southeast-1 --services acm --beta 1 --sequential 1
+python3 main.py --regions ap-southeast-1 --services acm --sequential 1
 ```
 
 Clean up when done:

@@ -54,7 +54,6 @@ class PageBuilder:
     }
 
     isHome = False
-    isBeta = False
     
     colorCustomHex = None
     colorCustomRGB = None
@@ -227,12 +226,8 @@ $(document).ready(function() {
 
         output.append("<div id='{}' class='card {} {}'>".format(pid, lteCardClass, defaultCollapseClass))
         
-        genAiButton = ''
-        if self.isBeta and pid[:8]=="SUMMARY_":
-            genAiButton = '<span class="beta-genai" data-toggle="modal" data-target="#genai-modal"><i class="fas fa-question-circle"></i> '
-
         if title:
-            output.append("<div class='card-header'><h3 class='card-title'>{}{}</h3>".format(genAiButton, title))
+            output.append("<div class='card-header'><h3 class='card-title'>{}</h3>".format(title))
 
             if collapse:
                 output.append("<div class='card-tools'><button type='button' class='btn btn-tool' data-card-widget='collapse'><i class='fas fa-{}'></i></button></div>".format(defaultCollapseIcon))
@@ -868,107 +863,8 @@ $('#changeAcctId').change(function(){
         
         return s
     
-    def genaiModalHtml(self):
-        genAIJS = """serv = $('h1').text()
-activeAcct = $('#changeAcctId').val()
-        
-$('.beta-genai').click(function(){
-  t = $(this)
-  currentInfo = {'activeAcct': activeAcct, 'service': serv,'title': t.parent().text().trim(),'resources': {}, 'href': []}
-  t.parent().parent().parent().find('.card-body dd').each(function(index, el){
-    _t = $(this)
-    cls = _t.attr('class')
-    tmpText = _t.text()
-
-    if(cls == 'detail-desc'){
-      currentInfo['desc'] = tmpText.trim()
-    }
-
-    if(cls == 'detail-regions'){
-      let colonIndex = tmpText.indexOf(':')
-      region = tmpText.substring(0, colonIndex)
-      resources = tmpText.substring(colonIndex+2) //include : and space
-
-      currentInfo['resources'][region] = resources.split(' | ')
-    }
-
-    if(cls == 'detail-href'){
-      _t.find('a').each(function(){
-        __t = $(this)
-        currentInfo['href'].push(__t.attr('href'))
-      })
-    }
-  })
-})
-
-genaiResp = $('#genai-modal-response')
-$('#genai-savequery').click(function(){
-  sbtn = $(this)
-  genaikeys = $('#genai-key').val().split('|')
-  
-  if((genaikeys.length < 2) || (genaikeys.length > 2)){
-    alert('invalid keys')
-    return
-  }
-
-  sbtn.prop('disabled', true)
-  myJsonData = {'api_data': currentInfo}
-  genaiResp.text("... generating results, it can take times, please be patient ...\\n\\nData sent are as below:\\n" + JSON.stringify(myJsonData, null, 4))
-  
-  a_url = genaikeys[0]
-  a_key = genaikeys[1]
-
-  
-  $.ajax({
-    url: a_url,
-    // headers: {'x-api-key': a_key},
-    type: 'POST',
-    data: JSON.stringify(myJsonData),
-    contentType: 'application/json',
-    dataType: 'json',
-    success: function(response) {
-      genaiResp.text(response['response'])
-      sbtn.prop('disabled', false)
-    },
-    error: function(xhr, status, error) {
-      sbtn.prop('disabled', false)    
-      genaiResp.text("Error..., check console.log")
-      console.error('Error:', error);
-    }
-  });
-})"""
-
-        self.addJS(genAIJS)
-
-        return '''<div class="modal fade" id="genai-modal" tabindex="-1" role="dialog" aria-labelledby="genai-modal" aria-hidden="true">
-  <div class="modal-dialog modal-xl modal-dialog-centered" role="document">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="genai-modalTitle">Beta - Calls API</h5>
-        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-          <span aria-hidden="true">&times;</span>
-        </button>
-      </div>
-      <div class="modal-body">
-        Provide your API endpoints, follows by API Key. E.g: https://xxxx.execute-api.ap-southeast-1.amazonaws.com/prod|mysampleApiKeyHere
-        <input type="text" id="genai-key" name="genai-key" style="width:100%">
-        <br>Response:<br>
-        <textarea id="genai-modal-response" readonly style="color: #b55d00; width: 100%; background: #ededed; height: 500px; font-family: monospace; font-size: 12px;"></textarea>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-        <button type="button" class="btn btn-primary" id="genai-savequery">Save and Query</button>
-      </div>
-    </div>
-  </div>
-</div>'''
-
     def buildContentSummary_default(self):
         output = []
-
-        self.isBeta = Config.get('beta', False)
-        if self.isBeta == True:
-            output.append(self.genaiModalHtml())
 
         ## KPI Building, 2023-10-16
         items = []

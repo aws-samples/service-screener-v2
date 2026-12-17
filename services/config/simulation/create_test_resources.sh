@@ -199,7 +199,7 @@ echo ""
 echo -e "${GREEN}=== Report Complete — nothing was created or modified ===${NC}"
 echo ""
 echo "Run the real scan to confirm:"
-echo "  cd ../../.. && python3 main.py --regions $REGION --services config --beta 1 --sequential 1"
+echo "  cd ../../.. && python3 main.py --regions $REGION --services config --sequential 1"
 echo ""
 echo -e "${CYAN}cleanup_test_resources.sh is a no-op, provided for interface parity.${NC}"
 

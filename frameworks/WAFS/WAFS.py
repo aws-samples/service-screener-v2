@@ -9,10 +9,8 @@ from frameworks.helper.WATools import WATools
 class WAFS(Framework):
     WATools = None
     ResultCache = {}
-    isBeta = False
     def __init__(self, data):
         super().__init__(data)
-        self.isBeta = Config.get('beta', False)
 
         # Filename of the latest Well-Architected Framework Review report PDF
         # written by ``_hookPostBuildContentDetail``. Lives on the framework

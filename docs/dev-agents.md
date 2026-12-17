@@ -38,7 +38,7 @@ Code, Codex, Copilot, Amazon Q) and for people.
 | `services/<svc>/<svc>.reporter.json` | Metadata for every check the drivers can emit. |
 | `services/<svc>/simulation/` | `create_test_resources.sh`, `cleanup_test_resources.sh`, `README.md`: seed misconfigured resources. |
 | `frameworks/<NAME>/map.json` | Maps framework controls to `<svc>.<check>`. `frameworks/not_mappable.json` lists checks left out on purpose. |
-| `cloudscape-ui/` | React UI for `--beta 1` (Vite, Vitest). |
+| `cloudscape-ui/` | React UI, the default report (Vite, Vitest). |
 | `adminlte/`, `templates/` | Legacy HTML report assets. |
 | `tests/` | Pytest. `tests/test_stub_*.py` use botocore `Stubber`. `tests/emulator/` needs the AWS Emulator. |
 | `scripts/` | `validate_reporter.py`, `validate_frameworks.py`, `e2e-emulator.sh`, `CreateService.py`, helpers. |

@@ -73,7 +73,7 @@ Status should be "Deployed" before running Service Screener.
 
 ```bash
 cd ../../..  # Back to service-screener-v2 root
-python3 main.py --regions us-east-1 --services cloudfront --beta 1 --sequential 1
+python3 main.py --regions us-east-1 --services cloudfront --sequential 1
 ```
 
 ### Cleanup Resources
@@ -188,7 +188,7 @@ CloudFront distributions can take 15-20 minutes to deploy or disable. This is no
 3. **Run Service Screener** (~1 minute)
    ```bash
    cd ../../..
-   python3 main.py --regions us-east-1 --services cloudfront --beta 1 --sequential 1
+   python3 main.py --regions us-east-1 --services cloudfront --sequential 1
    ```
 
 4. **Verify Results**

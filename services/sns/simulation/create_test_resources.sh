@@ -272,7 +272,7 @@ echo -e "${GREEN}=========================================${NC}"
 cat "$OUTPUT_FILE" | sed 's/^/  /'
 echo ""
 echo "Next:"
-echo "  1. cd ../../.. && python3 main.py --regions $REGION --services sns --beta 1 --sequential 1"
+echo "  1. cd ../../.. && python3 main.py --regions $REGION --services sns --sequential 1"
 echo "  2. cd services/sns/simulation && ./cleanup_test_resources.sh"
 
 rm -f "$SEED_TMP"/${PREFIX}-sns-policy.json "$SEED_TMP"/${PREFIX}-sqs-policy.json

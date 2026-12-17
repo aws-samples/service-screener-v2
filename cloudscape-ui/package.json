@@ -6,6 +6,8 @@
     "node": ">=22.22.0"
   },
   "scripts": {
+    "preinstall": "node check-node.cjs",
+    "prebuild": "node check-node.cjs",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",

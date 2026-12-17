@@ -107,5 +107,5 @@ aws athena create-work-group --name "$WG_DUCK_DPU" \
     || echo -e "${YELLOW}⚠ create-work-group (DuckDB, max-dpu-count) failed${NC}"
 
 echo ""; echo -e "${GREEN}=== Creation Complete ===${NC}"
-echo "  cd ../../.. && python3 main.py --regions $REGION --services athena --beta 1 --sequential 1"
+echo "  cd ../../.. && python3 main.py --regions $REGION --services athena --sequential 1"
 echo -e "${YELLOW}No queries are ever run, so no Athena scan charges are incurred.${NC}"

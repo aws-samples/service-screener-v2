@@ -43,7 +43,7 @@ production infrastructure.
 cd services/cloudformation/simulation
 chmod +x create_test_resources.sh cleanup_test_resources.sh
 ./create_test_resources.sh --region ap-southeast-1
-cd ../../.. && python3 main.py --regions ap-southeast-1 --services cloudformation --beta 1 --sequential 1
+cd ../../.. && python3 main.py --regions ap-southeast-1 --services cloudformation --sequential 1
 cd services/cloudformation/simulation && ./cleanup_test_resources.sh --force
 ```
 

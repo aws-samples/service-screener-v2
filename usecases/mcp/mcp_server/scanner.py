@@ -79,10 +79,9 @@ def _build_scan_cmd(
     if profile:
         cmd.extend(["--profile", profile])
 
-    # macOS requires --sequential 1 (multiprocess fork issues) and --beta 1
+    # macOS requires --sequential 1 (multiprocess fork issues)
     if platform == "darwin":
         cmd.extend(["--sequential", "1"])
-        cmd.extend(["--beta", "1"])
 
     return cmd
 

@@ -8,29 +8,30 @@ Using a coding agent? It reads [AGENTS.md](AGENTS.md) to run the tool and [docs/
 
 This version of Service Screener may not compatible with the Greater China region. Our community folks have made it work [here](https://github.com/lijh-aws-tools/service-screener-cn). 
 
-## 🎉 NEW: Enhanced Beta Features (v2.5.0-beta)
+## Report UI: AWS Cloudscape Design System
+The report opens in a modern React UI built on the AWS Cloudscape Design System:
+- Self-contained single HTML file (~2.7MB with embedded React and data)
+- Enhanced GuardDuty reporting with interactive charts
+- Cross-service findings aggregation with advanced filtering
+- Interactive modernization recommendations (Sankey diagrams)
+- Trusted Advisor integration with pillar-based organization
+- Framework compliance reporting with visualizations
+- AWS best practices and security insights for the services found in the scan
+- Built on AWS Cloudscape Design System (designed for accessibility)
+- Mobile responsive design
 
-**Enable beta features with `--beta 1`!**
+The Cloudscape UI is built once during setup (see [Installing service-screener V2](#installing-service-screener-v2)). The previous AdminLTE report is still written next to it as `index-legacy.html`. If the Cloudscape UI is not built, the scan writes the AdminLTE report as `index.html` and prints the build command.
 
-### Latest Beta Features:
-- **🆕 AWS Cloudscape Design System UI**: Modern React-based interface
-  - Self-contained single HTML file (~2.7MB with embedded React and data)
-  - Enhanced GuardDuty reporting with interactive charts
-  - Cross-service findings aggregation with advanced filtering
-  - Interactive modernization recommendations (Sankey diagrams)
-  - Trusted Advisor integration with pillar-based organization
-  - Framework compliance reporting with visualizations
-  - Built on AWS Cloudscape Design System (designed for accessibility)
-  - Mobile responsive design
+`--beta` is no longer needed. It is ignored, prints a warning, and will be removed in a future release.
 
-- **🔧 API Buttons**: Interactive API call functionality in service pages
+The scan does not rebuild the Cloudscape UI. After you update the code (`git pull`), rebuild it; the scan prints a warning when the build is older than the UI source.
+
+The best practices and security insights come from AWS blog RSS feeds, fetched during the scan. To skip that (offline or no-egress environments), add `--disable-content-enrichment 1`.
 
 ### Standard Features (Always Enabled):
 - **⚡ Concurrent Mode**: Parallel check execution for better performance (use `--sequential` to disable)
 - **📊 Enhanced TA Data**: Advanced Trusted Advisor data generation
 - **🔍 Comprehensive Scanning**: All AWS services with Well-Architected best practices (1,383 checks across 58 services, including 125 checks that cover Prowler security checks missing before)
-
-Enable beta features with: `--beta 1` (legacy AdminLTE remains default for backward compatibility)
 
 ## Overview
 Service Screener is a tool that runs automated checks on AWS environments and provides recommendations based on AWS and community best practices. 
@@ -90,7 +91,7 @@ The stack is automatically created at the start of each run with a unique name (
    pip install -r requirements.txt
    python3.13 scripts/unzip_botocore_lambda_runtime.py
    
-   # Build Cloudscape UI (required for --beta 1 mode)
+   # Build the Cloudscape UI (the report UI; needs Node.js 22.22 or later)
    cd cloudscape-ui
    npm install
    npm run build
@@ -99,9 +100,19 @@ The stack is automatically created at the start of each run with a unique name (
    alias screener='python3 $(pwd)/main.py'
    ```
 
-   **Note:** AWS CloudShell comes with Node.js pre-installed. The Cloudscape UI build takes approximately 30-60 seconds.
-   
-   **Important:** If you skip the Cloudscape UI build step, the `--beta 1` flag will still work but will only generate the legacy AdminLTE UI. To use the new Cloudscape UI features, you must complete the build step above.
+   **Note:** The Cloudscape UI build takes approximately 30-60 seconds. AWS CloudShell comes with Node.js pre-installed, but AWS does not publish which version, and the build needs Node.js 22.22 or later. Check it with `node --version`. If it is older, `npm install` stops with an error that says so. Install a newer Node.js with [nvm](https://github.com/nvm-sh/nvm) (it goes in your home folder, so it stays across CloudShell sessions), then run the build step again:
+   ``` bash
+   curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.41.0/install.sh | bash
+   source ~/.nvm/nvm.sh
+   cd /tmp/service-screener-v2/cloudscape-ui
+   nvm install        # reads .nvmrc
+   npm install
+   npm run build
+   cd ..
+   ```
+   In a new CloudShell session, run `source ~/.nvm/nvm.sh` before you build again.
+
+   **Important:** If you skip the Cloudscape UI build step, the scan still works, but `index.html` is the AdminLTE report. To get the Cloudscape UI, complete the build step above. Rebuild it after you update the code.
 
 5. (Recommended for large accounts or long scans) CloudShell vends credentials through a local proxy that can get overwhelmed under sustained load, causing a scan to fail with `CredentialRetrievalError`. Export static credentials once before running Service Screener to avoid depending on that proxy for the rest of the scan:
    ``` bash
@@ -114,12 +125,7 @@ When running Service Screener, you will need to specify the regions and services
 
 We recommend running it in all regions where you have workloads deployed in. Adjust the commands below to suit your needs then copy and paste it into CloudShell to run Service Screener. 
 
-**Example 1: (Recommended) Run in the Singapore region, check all services with NEW Cloudscape UI enabled**
-``` bash
-screener --regions ap-southeast-1 --beta 1
-``` 
-
-**Example 1a: Run in the Singapore region, check all services with legacy AdminLTE UI**
+**Example 1: (Recommended) Run in the Singapore region, check all services**
 ``` bash
 screener --regions ap-southeast-1
 ```
@@ -199,7 +205,7 @@ This skips processing of:
 
 **Example: Fast security scan**
 ``` bash
-screener --regions us-east-1 --services ec2,iam,s3 --disable-custom-pages 1 --beta 1
+screener --regions us-east-1 --services ec2,iam,s3 --disable-custom-pages 1
 ```
 
 ## Resuming an Interrupted Scan
@@ -299,7 +305,7 @@ Parameters:
 Usage:
 
 ``` bash
-screener --regions ap-southeast-1 --beta 1 --others '{"WA": {"region": "ap-southeast-1", "reportName": "SS_Report", "newMileStone": 1}}'
+screener --regions ap-southeast-1 --others '{"WA": {"region": "ap-southeast-1", "reportName": "SS_Report", "newMileStone": 1}}'
 ```
 
 ### Combining Parameters
@@ -328,9 +334,9 @@ screener --regions ap-southeast-1 --others '{"WA": {"region": "ap-southeast-1", 
 The output is generated as a ~/service-screener-v2/output.zip file. 
 You can [download the file](https://docs.aws.amazon.com/cloudshell/latest/userguide/working-with-cloudshell.html#files-storage) in the CloudShell console by clicking the *Download file* button under the *Actions* menu on the top right of the CloudShell console. 
 
-Once downloaded, unzip the file and open 'index.html' in your browser. You should see a page like [this](https://dev.d11el1twchxpia.amplifyapp.com/961319563195/index.html).
+Once downloaded, unzip the file and open 'index.html' in your browser. The AdminLTE report is in 'index-legacy.html' in the same folder. You should see a page like [this](https://dev.d11el1twchxpia.amplifyapp.com/961319563195/index.html).
 
-The new Cloudscape UI (enabled with `--beta 1`) includes:
+The Cloudscape UI includes:
 - **GuardDuty Special Handling** - Dedicated charts, settings, and grouped findings
 - **Cross-Service Findings** - Aggregated findings across all services with advanced filtering
 - **Modernization Recommendations** - Interactive Sankey diagrams showing modernization pathways

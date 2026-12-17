@@ -396,7 +396,7 @@ echo -e "${GREEN}=========================================${NC}"
 cat "$OUTPUT_FILE" | sed 's/^/  /'
 echo ""
 echo "Next:"
-echo "  1. cd ../../.. && python3 main.py --regions $REGION --services wafv2 --beta 1 --sequential 1"
+echo "  1. cd ../../.. && python3 main.py --regions $REGION --services wafv2 --sequential 1"
 echo "  2. cd services/wafv2/simulation && ./cleanup_test_resources.sh"
 echo ""
 echo -e "${YELLOW}Cost while active: ~\$10/month base (2 WebACLs) + tiny CW logs storage.${NC}"

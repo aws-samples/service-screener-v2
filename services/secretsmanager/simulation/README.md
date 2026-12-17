@@ -49,7 +49,7 @@ chmod +x create_test_resources.sh cleanup_test_resources.sh
 sleep 30
 
 cd ../../..
-python3 main.py --regions ap-southeast-1 --services secretsmanager --beta 1 --sequential 1
+python3 main.py --regions ap-southeast-1 --services secretsmanager --sequential 1
 
 cd services/secretsmanager/simulation
 ./cleanup_test_resources.sh --force
