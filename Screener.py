@@ -446,7 +446,7 @@ class Screener:
         }
         
         # Modernize reuses the findings rows above
-        from utils.CustomPage.Pages.Modernize.Modernize import buildPathways
-        custom_data['customPage_modernize'] = buildPathways(findings_list)
+        from utils.CustomPage.Pages.Modernize.Modernize import buildPathways, serviceDetails
+        custom_data['customPage_modernize'] = buildPathways(findings_list, details=serviceDetails(apiResultArray))
         
         return custom_data

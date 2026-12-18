@@ -37,6 +37,36 @@ def _toYear(val):
     return int(m.group(1)) if m else None
 
 
+# Well-known message broker ports. A security group on the instance that
+# accepts one of them suggests the broker runs on the instance itself
+# (self-managed). Inferred from ports only, so the check says "likely".
+# Databases, caches and search engines are not here: selfManagedDataStoreOnEc2
+# (Ec2SSM.py) already flags them, and the Modernize page reuses its findings.
+MESSAGING_PORTS = {9092: 'Kafka', 5672: 'RabbitMQ'}
+# Same cut-off as DATASTORE_MAX_RANGE in Ec2SSM.py: all-traffic and wide ranges
+# (e.g. 0-65535, 1024-65535) say nothing about the engine, so they are ignored.
+MESSAGING_MAX_RANGE = 10
+
+
+def messagingPorts(groups):
+    """['Kafka 9092 (sg-1)', ...] for TCP ingress rules (any source) on the
+    ports of MESSAGING_PORTS. 'All traffic' and wide ranges are skipped."""
+    hits = []
+    for group in groups or []:
+        gid = group.get('GroupId', '')
+        for perm in group.get('IpPermissions', []) or []:
+            if str(perm.get('IpProtocol')) != 'tcp':
+                continue
+            lo, hi = perm.get('FromPort'), perm.get('ToPort')
+            if not isinstance(lo, int) or not isinstance(hi, int) or hi - lo > MESSAGING_MAX_RANGE:
+                continue
+            for port, name in MESSAGING_PORTS.items():
+                hit = f"{name} {port} ({gid})"
+                if lo <= port <= hi and hit not in hits:
+                    hits.append(hit)
+    return hits
+
+
 class Ec2Instance(Evaluator):
     def __init__(self, ec2InstanceData,ec2Client, cwClient):
         super().__init__()
@@ -1024,3 +1054,33 @@ class Ec2Instance(Evaluator):
             self.results[key] = [0, f"Unable to evaluate security group(s) {', '.join(unreadable)}"]
         else:
             self.results[key] = [1, 'No vsock-proxy port open to the internet']
+
+    def _instanceGroups(self):
+        """Every security group on the instance and its network interfaces. Reads
+        the region-wide describe_security_groups cache of Ec2.py when it is
+        filled, else one shared describe per group. Unreadable groups are skipped."""
+        inst = self.ec2InstanceData
+        ids = {g.get('GroupId') for g in inst.get('SecurityGroups', []) or []}
+        for eni in inst.get('NetworkInterfaces', []) or []:
+            ids.update(g.get('GroupId') for g in eni.get('Groups', []) or [])
+        cached = Config.get(acctKey('ec2::allsgs::' + self.ec2Client.meta.region_name), None) or {}
+        groups = []
+        for gid in sorted(i for i in ids if i):
+            if gid in cached:
+                groups.append(cached[gid])
+                continue
+            try:
+                groups.extend(self._describeSecurityGroup(gid))
+            except botocore.exceptions.ClientError:
+                continue
+        return groups
+
+    def _checkEC2LikelySelfManagedMessaging(self):
+        """Kafka / RabbitMQ broker likely on the instance, from the ports its
+        security groups accept. One finding per instance, naming each broker."""
+        key = 'EC2LikelySelfManagedMessaging'
+        if (self.ec2InstanceData.get('State') or {}).get('Name') in ('shutting-down', 'terminated'):
+            return
+        hits = messagingPorts(self._instanceGroups())
+        if hits:
+            self.results[key] = [-1, 'Security group accepts ' + ', '.join(hits)]

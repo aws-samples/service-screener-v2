@@ -5,6 +5,7 @@ import Box from '@cloudscape-design/components/box';
 import Table from '@cloudscape-design/components/table';
 import Link from '@cloudscape-design/components/link';
 import SpaceBetween from '@cloudscape-design/components/space-between';
+import Badge from '@cloudscape-design/components/badge';
 import SankeyDiagram from './SankeyDiagram';
 import { findingsLinkFor } from './FindingsByCheckPage';
 
@@ -39,14 +40,28 @@ export const trackToSankey = (track) => {
   return { nodes, links };
 };
 
-const columnDefinitions = [
+const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+/**
+ * Estimated monthly savings as text, e.g. "$1,234.50/month".
+ * @param {number} amount
+ * @returns {string}
+ */
+export const formatSavings = (amount) => `${usd.format(amount)}/month`;
+
+const hasSavings = (x) => typeof x?.savings === 'number' && x.savings > 0;
+
+const baseColumns = [
   {
     id: 'pathway',
     header: 'Pathway',
     cell: p => (
-      <Link href={pathwayLink(p)} target="_blank" ariaLabel={`Open ${p.check} findings in a new tab`}>
-        {p.name}
-      </Link>
+      <SpaceBetween direction="horizontal" size="xs">
+        <Link href={pathwayLink(p)} target="_blank" ariaLabel={`Open ${p.check} findings in a new tab`}>
+          {p.name}
+        </Link>
+        {p.likely && <Badge color="blue">Likely</Badge>}
+      </SpaceBetween>
     )
   },
   { id: 'service', header: 'Service', cell: p => p.service },
@@ -54,6 +69,22 @@ const columnDefinitions = [
   { id: 'target', header: 'Suggested target', cell: p => p.target || '-' },
   { id: 'why', header: 'Why', cell: p => p.why || '-' }
 ];
+
+const savingsColumn = {
+  id: 'savings',
+  // COH savings of any recommendation on the pathway's resources, not of this
+  // specific move; one recommendation can show on several rows.
+  header: 'COH savings on these resources',
+  cell: p => (hasSavings(p) ? formatSavings(p.savings) : '-')
+};
+
+/**
+ * Table columns for a track. The savings column is only shown when
+ * Cost Optimization Hub matched at least one of the track's resources.
+ * @param {Object} track
+ * @returns {Array<Object>}
+ */
+export const columnsFor = (track) => (hasSavings(track) ? [...baseColumns, savingsColumn] : baseColumns);
 
 /**
  * ModernizePage component
@@ -63,6 +94,7 @@ const columnDefinitions = [
 const ModernizePage = ({ data }) => {
   const pageData = data?.customPage_modernize || {};
   const tracks = Array.isArray(pageData.tracks) ? pageData.tracks : [];
+  const anyLikely = tracks.some(t => (t.pathways || []).some(p => p.likely));
 
   return (
     <SpaceBetween size="l">
@@ -76,6 +108,20 @@ const ModernizePage = ({ data }) => {
           Next step: open a pathway to list its resources on the Findings page, then plan the move
           to the suggested target. Start with End of life / support: those resources no longer get security patches.
         </Box>
+        {anyLikely && (
+          <Box variant="p">
+            Pathways marked Likely are inferred from security group ports, or from SSM Inventory packages
+            where the instance has them. Confirm on the instance.
+          </Box>
+        )}
+        {hasSavings(pageData) && (
+          <Box variant="p">
+            Estimated savings from Cost Optimization Hub for the flagged resources: <b>{formatSavings(pageData.savings)}</b>.
+            Each recommendation is counted once in the totals. A row shows the savings of any
+            COH recommendation on its resources, not only this move, so one recommendation can
+            show on several rows.
+          </Box>
+        )}
       </Container>
 
       {tracks.length === 0 ? (
@@ -96,7 +142,13 @@ const ModernizePage = ({ data }) => {
           <Container
             key={track.id}
             header={
-              <Header variant="h2" counter={`(${track.count})`} description={track.description}>
+              <Header
+                variant="h2"
+                counter={`(${track.count})`}
+                description={hasSavings(track)
+                  ? `${track.description} Estimated savings (Cost Optimization Hub): ${formatSavings(track.savings)}.`
+                  : track.description}
+              >
                 {track.name}
               </Header>
             }
@@ -110,7 +162,7 @@ const ModernizePage = ({ data }) => {
               <Table
                 variant="embedded"
                 wrapLines
-                columnDefinitions={columnDefinitions}
+                columnDefinitions={columnsFor(track)}
                 items={track.pathways}
                 trackBy="id"
                 ariaLabels={{ tableLabel: `${track.name} pathways` }}

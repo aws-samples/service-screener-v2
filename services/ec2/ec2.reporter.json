@@ -2370,5 +2370,22 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-listeners.html"
+	},
+	"EC2LikelySelfManagedMessaging": {
+		"category": "O",
+		"^description": "Likely self-managed message broker on EC2: {$COUNT} instance(s) have a security group that accepts Kafka (9092) or RabbitMQ / AMQP (5672). This is inferred from ports, not from the software on the instance. Amazon MSK runs Kafka brokers for you, and Amazon MQ for RabbitMQ runs RabbitMQ brokers. Databases, caches and search engines on EC2 are reported by selfManagedDataStoreOnEc2.",
+		"downtime": 1,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "I",
+		"needFullTest": 1,
+		"shortDesc": "Likely self-managed Kafka / RabbitMQ on EC2",
+		"ref": [
+			"[Amazon MSK]<https://docs.aws.amazon.com/msk/latest/developerguide/what-is-msk.html>",
+			"[Amazon MQ for RabbitMQ]<https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/working-with-rabbitmq.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/msk/latest/developerguide/what-is-msk.html"
 	}
 }

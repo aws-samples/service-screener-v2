@@ -31,7 +31,7 @@ The best practices and security insights come from AWS blog RSS feeds, fetched d
 ### Standard Features (Always Enabled):
 - **⚡ Concurrent Mode**: Parallel check execution for better performance (use `--sequential` to disable)
 - **📊 Enhanced TA Data**: Advanced Trusted Advisor data generation
-- **🔍 Comprehensive Scanning**: All AWS services with Well-Architected best practices (1,383 checks across 58 services, including 125 checks that cover Prowler security checks missing before)
+- **🔍 Comprehensive Scanning**: All AWS services with Well-Architected best practices (1,384 checks across 58 services, including 125 checks that cover Prowler security checks missing before)
 
 ## Overview
 Service Screener is a tool that runs automated checks on AWS environments and provides recommendations based on AWS and community best practices. 
@@ -358,6 +358,8 @@ Besides the HTML report, you can also find two JSON files that record the findin
 
 ### Modernize page
 The Cloudscape report's Modernize page (`#/page/modernize`) reuses the findings of the scan; it makes no extra AWS calls. It groups resources flagged by existing checks into tracks: Graviton (Arm), newer generation, end of life / support, older patterns and database moves. Each track shows a Sankey diagram (track → pathway → suggested target) and a table with the service, the number of flagged resources, the suggested target and why. Each pathway links to its check on the Findings page. Suppressed findings are not counted, and pathways with no resources are hidden. The mapping lives in `utils/CustomPage/Pages/Modernize/pathways.json`.
+
+The self-managed to managed track lists EC2 instances that likely run an engine themselves. Databases, caches and search engines come from the existing `selfManagedDataStoreOnEc2` check (a server package in SSM Inventory, or a security group that opens the default port), split by the engine its finding names: MySQL / MariaDB / PostgreSQL / SQL Server / Oracle (RDS or Aurora), Redis / Valkey / Memcached (ElastiCache), Elasticsearch / OpenSearch (OpenSearch Service), MongoDB (DocumentDB) and Cassandra (Keyspaces). Message brokers come from `EC2LikelySelfManagedMessaging`, which flags a security group that accepts Kafka 9092 (MSK) or RabbitMQ 5672 (Amazon MQ), using the same 10-port range cut-off. So each instance gets one finding per check, never two for the same port. These pathways are marked Likely: confirm on the instance. When the scan has Cost Optimization Hub data, each pathway and track also shows the estimated monthly savings of the COH recommendations for its flagged resources (each recommendation counted once in the track and page totals). A pathway row shows the savings of any COH recommendation on its resources, not only of that move, so one recommendation can show on several rows. Without COH data no savings are shown.
 
 ## Contributing to service-screener
 We encourage public contributions! Please review [CONTRIBUTING](./CONTRIBUTING.md) for details on our code of conduct and development process.

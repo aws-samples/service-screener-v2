@@ -1,5 +1,5 @@
 {
-  "_comment": "Modernize page model. Each pathway counts the resources one existing check flagged (active findings only). 'service' is the scanner service name and 'rule' the check id in services/<service>/<service>.reporter.json; tests/test_modernize_pathways.py fails if a rule id goes missing.",
+  "_comment": "Modernize page model. Each pathway counts the resources one existing check flagged (active findings only). 'service' is the scanner service name and 'rule' the check id in services/<service>/<service>.reporter.json; tests/test_modernize_pathways.py fails if a rule id goes missing. 'likely': true marks a pathway inferred from indirect signals (ports), shown as Likely on the page. 'match' (lower-case words) splits one check by engine: the pathway counts only resources whose finding text for the check holds one of the words.",
   "tracks": [
     {
       "id": "graviton",
@@ -121,6 +121,41 @@
         {"id": "aurora-standard", "name": "Aurora I/O-Optimized to Standard", "service": "rds", "rule": "AuroraStorageTypeToUseStnd",
          "target": "Aurora Standard",
          "why": "I/O is low; Standard storage likely costs less."}
+      ]
+    },
+    {
+      "id": "managed",
+      "name": "Self-managed to managed",
+      "description": "Engines that likely run on EC2. Databases, caches and search engines come from selfManagedDataStoreOnEc2 (a server package in SSM Inventory, or a security group that opens the engine's port), message brokers from the ports security groups accept. Confirm on the instance before you plan the move.",
+      "pathways": [
+        {"id": "ec2-cache-to-elasticache", "name": "Redis / Valkey / Memcached on EC2", "service": "ec2", "rule": "selfManagedDataStoreOnEc2", "likely": true,
+         "match": ["redis", "valkey", "memcached"],
+         "target": "Amazon ElastiCache (Valkey / Redis OSS / Memcached)",
+         "why": "A cache package is installed, or a security group opens 6379 or 11211. ElastiCache takes over patching, failover and backups."},
+        {"id": "ec2-search-to-opensearch", "name": "Elasticsearch / OpenSearch on EC2", "service": "ec2", "rule": "selfManagedDataStoreOnEc2", "likely": true,
+         "match": ["elasticsearch", "opensearch"],
+         "target": "Amazon OpenSearch Service",
+         "why": "A search package is installed, or a security group opens 9200. OpenSearch Service handles nodes, upgrades and snapshots."},
+        {"id": "ec2-db-to-rds", "name": "MySQL / PostgreSQL / SQL Server / Oracle on EC2", "service": "ec2", "rule": "selfManagedDataStoreOnEc2", "likely": true,
+         "match": ["mysql", "mariadb", "percona", "postgresql", "sql server", "oracle"],
+         "target": "Amazon RDS or Aurora",
+         "why": "A database server package is installed, or a security group opens 3306, 5432, 1433 or 1521. RDS takes over patching, backups and Multi-AZ failover."},
+        {"id": "ec2-mongo-to-docdb", "name": "MongoDB on EC2", "service": "ec2", "rule": "selfManagedDataStoreOnEc2", "likely": true,
+         "match": ["mongodb"],
+         "target": "Amazon DocumentDB (with MongoDB compatibility)",
+         "why": "A MongoDB server package is installed, or a security group opens 27017. DocumentDB runs the cluster and storage for you."},
+        {"id": "ec2-cassandra-to-keyspaces", "name": "Cassandra on EC2", "service": "ec2", "rule": "selfManagedDataStoreOnEc2", "likely": true,
+         "match": ["cassandra"],
+         "target": "Amazon Keyspaces (for Apache Cassandra)",
+         "why": "A Cassandra package is installed, or a security group opens 9042. Keyspaces is serverless, so there are no nodes to run."},
+        {"id": "ec2-kafka-to-msk", "name": "Kafka on EC2", "service": "ec2", "rule": "EC2LikelySelfManagedMessaging", "likely": true,
+         "match": ["kafka"],
+         "target": "Amazon MSK",
+         "why": "A security group accepts 9092. MSK runs the brokers and the cluster metadata for you."},
+        {"id": "ec2-rabbitmq-to-amazonmq", "name": "RabbitMQ on EC2", "service": "ec2", "rule": "EC2LikelySelfManagedMessaging", "likely": true,
+         "match": ["rabbitmq"],
+         "target": "Amazon MQ for RabbitMQ",
+         "why": "A security group accepts 5672. Amazon MQ runs the brokers for you."}
       ]
     }
   ]

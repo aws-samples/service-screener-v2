@@ -251,13 +251,30 @@ SG_ID=$(aws_ec2 create-security-group \
     --query 'GroupId' --output text)
 save_resource "SG_ID" "$SG_ID"
 
+# Modernize managed track: the instances below accept Redis 6379 and MySQL 3306
+# (selfManagedDataStoreOnEc2) and Kafka 9092 (EC2LikelySelfManagedMessaging)
+# from inside the VPC.
+# A separate group, so the ALB that shares SG_ID keeps its ELBSGRulesMatch result.
+DATASTORE_SG_ID=$(aws_ec2 create-security-group \
+    --group-name "ss-ec2-sim-datastore-sg" \
+    --description "Service Screener EC2 simulation self-managed engine ports" \
+    --vpc-id "$DEFAULT_VPC_ID" \
+    --tag-specifications "$(tag_spec security-group)" \
+    --query 'GroupId' --output text)
+save_resource "DATASTORE_SG_ID" "$DATASTORE_SG_ID"
+aws_ec2 authorize-security-group-ingress --group-id "$DATASTORE_SG_ID" --ip-permissions \
+    'IpProtocol=tcp,FromPort=6379,ToPort=6379,IpRanges=[{CidrIp=172.31.0.0/16}]' \
+    'IpProtocol=tcp,FromPort=9092,ToPort=9092,IpRanges=[{CidrIp=172.31.0.0/16}]' \
+    'IpProtocol=tcp,FromPort=3306,ToPort=3306,IpRanges=[{CidrIp=172.31.0.0/16}]' >/dev/null \
+    || log "SKIP self-managed port rules on $DATASTORE_SG_ID"
+
 # FAIL scenario: t2.micro without explicit EBS optimization
 # t2.micro supports EBS optimization but doesn't enable it by default
 INSTANCE_NO_EBS_OPT=$(aws_ec2 run-instances \
     --image-id "$AMI_ID" \
     --instance-type t2.micro \
     --subnet-id "$SUBNET_AZ1" \
-    --security-group-ids "$SG_ID" \
+    --security-group-ids "$SG_ID" "$DATASTORE_SG_ID" \
     --no-ebs-optimized \
     --tag-specifications "$(tag_spec instance)" \
     --query 'Instances[0].InstanceId' --output text)
@@ -268,7 +285,7 @@ INSTANCE_EBS_OPT=$(aws_ec2 run-instances \
     --image-id "$AMI_ID" \
     --instance-type t3.micro \
     --subnet-id "$SUBNET_AZ1" \
-    --security-group-ids "$SG_ID" \
+    --security-group-ids "$SG_ID" "$DATASTORE_SG_ID" \
     --tag-specifications "$(tag_spec instance)" \
     --query 'Instances[0].InstanceId' --output text)
 save_resource "INSTANCE_EBS_OPT" "$INSTANCE_EBS_OPT"

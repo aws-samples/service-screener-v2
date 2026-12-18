@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 
-import ModernizePage, { trackToSankey, pathwayLink } from '../components/ModernizePage';
+import ModernizePage, { trackToSankey, pathwayLink, columnsFor, formatSavings } from '../components/ModernizePage';
 import CustomPage from '../components/CustomPage';
 
 beforeAll(() => {
@@ -106,6 +106,52 @@ describe('ModernizePage', () => {
   it('says why when custom pages were disabled', () => {
     render(<ModernizePage data={{ customPage_modernize: { error: 'CustomPage processing disabled', tracks: [], total: 0 } }} />);
     expect(screen.getByText(/not available: CustomPage processing disabled/)).toBeTruthy();
+  });
+
+  it('shows no savings column or Likely note without COH data', () => {
+    const { container } = render(<ModernizePage data={DATA} />);
+    expect(screen.queryByText('COH savings on these resources')).toBeNull();
+    expect(container.textContent).not.toMatch(/Cost Optimization Hub/);
+    expect(container.textContent).not.toMatch(/Likely/);
+    expect(columnsFor(DATA.customPage_modernize.tracks[0]).map(c => c.id)).not.toContain('savings');
+  });
+
+  it('marks likely pathways and shows COH savings when matched', () => {
+    const data = {
+      customPage_modernize: {
+        total: 3,
+        savings: 57.75,
+        tracks: [
+          {
+            id: 'managed', name: 'Self-managed to managed', description: 'Inferred from ports.', count: 2, savings: 7.25,
+            pathways: [
+              { ...pathway('ec2-cache', 'Redis / Valkey / Memcached on EC2', 'EC2', 'selfManagedDataStoreOnEc2', 1, 'Amazon ElastiCache'),
+                likely: true, savings: 7.25 },
+              { ...pathway('ec2-kafka', 'Kafka on EC2', 'EC2', 'EC2LikelySelfManagedMessaging', 1, 'Amazon MSK'), likely: true }
+            ]
+          },
+          DATA.customPage_modernize.tracks[1]
+        ]
+      }
+    };
+    render(<ModernizePage data={data} />);
+    const table = screen.getByRole('table', { name: 'Self-managed to managed pathways' });
+    expect(within(table).getByText('COH savings on these resources')).toBeTruthy();
+    const rows = within(table).getAllByRole('row');
+    expect(within(rows[1]).getByText('Likely')).toBeTruthy();
+    expect(within(rows[1]).getByText('$7.25/month')).toBeTruthy();
+    expect(within(rows[2]).getByText('-')).toBeTruthy();
+    expect(screen.getByText('$57.75/month')).toBeTruthy();
+    expect(screen.getByText(/Estimated savings \(Cost Optimization Hub\): \$7\.25\/month/)).toBeTruthy();
+    // A track without matched savings keeps the plain columns.
+    const db = screen.getByRole('table', { name: 'Database moves pathways' });
+    expect(within(db).queryByText('COH savings on these resources')).toBeNull();
+    expect(screen.getByText(/inferred from security group ports, or from SSM Inventory/)).toBeTruthy();
+    expect(screen.getByText(/one recommendation can\s+show on several rows/)).toBeTruthy();
+  });
+
+  it('formats savings in US dollars per month', () => {
+    expect(formatSavings(1234.5)).toBe('$1,234.50/month');
   });
 
   it('is what #/page/modernize renders', () => {
