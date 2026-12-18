@@ -77,8 +77,8 @@ class Ec2Instance(Evaluator):
                 Dimensions=dimensions,
                 Namespace='AWS/EC2',
                 MetricName=metricName,
-                StartTime=datetime.datetime.utcnow() - timedelta(days=verifyDay),
-                EndTime=datetime.datetime.utcnow(),
+                StartTime=datetime.datetime.now(datetime.timezone.utc) - timedelta(days=verifyDay),
+                EndTime=datetime.datetime.now(datetime.timezone.utc),
                 Period=24 * 60 * 60,
                 Statistics=statistics,
             )
@@ -376,8 +376,8 @@ class Ec2Instance(Evaluator):
     #         Dimensions=dimensions,
     #         Namespace='AWS/EC2',
     #         MetricName='CPUUtilization',
-    #         StartTime=datetime.datetime.utcnow() - datetime.timedelta(days=verifyDay),
-    #         EndTime=datetime.datetime.utcnow(),
+    #         StartTime=datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=verifyDay),
+    #         EndTime=datetime.datetime.now(datetime.timezone.utc),
     #         Period=verifyDay * 24 * 60 * 60,
     #         Statistics=['Average']
     #     )

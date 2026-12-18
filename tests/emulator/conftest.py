@@ -104,6 +104,51 @@ def runCheck(emu, service, check, resource=None):
     return CheckRunner.run(service, check, region=REGION, session=emu, resource=resource, emulator=True)
 
 
+def serviceRole(emu, name, service, managedPolicies=()):
+    """Create an IAM role that `service` can assume, with AWS managed policies.
+
+    Emulator 1.0.1288 checks a passed role the way AWS does (it must exist,
+    trust the service and allow the action); older releases accepted any ARN.
+    Returns the role ARN. Delete it with deleteServiceRole()."""
+    import json
+    iam = emu.client('iam')
+    arn = iam.create_role(RoleName=name, AssumeRolePolicyDocument=json.dumps({
+        'Version': '2012-10-17',
+        'Statement': [{'Effect': 'Allow', 'Principal': {'Service': service}, 'Action': 'sts:AssumeRole'}]}))['Role']['Arn']
+    for p in managedPolicies:
+        iam.attach_role_policy(RoleName=name, PolicyArn=f'arn:aws:iam::aws:policy/{p}')
+    return arn
+
+
+def deleteServiceRole(emu, name):
+    iam = emu.client('iam')
+    try:
+        for p in iam.list_attached_role_policies(RoleName=name)['AttachedPolicies']:
+            iam.detach_role_policy(RoleName=name, PolicyArn=p['PolicyArn'])
+        iam.delete_role(RoleName=name)
+    except Exception:
+        pass
+
+
+def ensureOrgManagementAccount(emu):
+    """Make the caller the management account of its own Organization.
+
+    Emulator 1.0.1288 starts the caller (000000000000) as a MEMBER of an
+    organization managed by another account, so management-only reads such as
+    ListRoots are AccessDenied. Older releases made the caller the management
+    account. Emulator only: leaving an organization is never done on AWS here."""
+    assertEmulatorOnly(emu)
+    org = emu.client('organizations')
+    me = emu.client('sts').get_caller_identity()['Account']
+    try:
+        if org.describe_organization()['Organization']['MasterAccountId'] == me:
+            return
+        org.leave_organization()
+    except org.exceptions.AWSOrganizationsNotInUseException:
+        pass
+    org.create_organization(FeatureSet='ALL')
+
+
 def assertFlagFixCycle(emu, service, check, resource, misconfigure, fix, expectAfter=1):
     """The standard test for every new check:
     1. misconfigure() -> check must return -1 for `resource`

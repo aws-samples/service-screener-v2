@@ -1,6 +1,7 @@
 """Flag -> fix -> re-run tests for the IAM AWS Organizations checks that the
-AWS Emulator can drive. The emulator's Organization has the caller
-(000000000000) as management account, FeatureSet ALL and a root with no OUs.
+AWS Emulator can drive. Each test first makes the caller (000000000000) the
+management account of an Organization with FeatureSet ALL and a root with no
+OUs (ensureOrgManagementAccount: emulator 1.0.1288 starts it as a member).
 
 Checks whose APIs the emulator does not implement (list_policies,
 list_accounts, list_accounts_for_parent, enable_policy_type, IAM
@@ -8,9 +9,16 @@ list_organizations_features) are covered in tests/test_stub_iam_org.py.
 """
 import json
 
-from tests.emulator.conftest import assertFlagFixCycle, runCheck
+import pytest
+
+from tests.emulator.conftest import assertFlagFixCycle, ensureOrgManagementAccount, runCheck
 
 RES = 'Account::Config'
+
+
+@pytest.fixture(autouse=True)
+def _caller_is_management_account(emu):
+    ensureOrgManagementAccount(emu)
 
 
 def test_mgmt_account_hosts_workloads(emu, uid):

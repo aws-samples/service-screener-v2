@@ -212,8 +212,8 @@ class LambdaCommon(Evaluator):
             Dimensions=dimensions,
             Namespace='AWS/Lambda',
             MetricName='Invocations',
-            StartTime=datetime.utcnow() - timedelta(days=day),
-            EndTime=datetime.utcnow(),
+            StartTime=datetime.now(timezone.utc) - timedelta(days=day),
+            EndTime=datetime.now(timezone.utc),
             Period=day * 24 * 60 * 60,
             Statistics=['SampleCount']
         )
@@ -672,9 +672,9 @@ class LambdaCommon(Evaluator):
             | stats max(@maxMemoryUsed) as maxMemory
             """
             
-            from datetime import datetime, timedelta
-            start_time = int((datetime.utcnow() - timedelta(days=7)).timestamp())
-            end_time = int(datetime.utcnow().timestamp())
+            from datetime import datetime, timedelta, timezone
+            start_time = int((datetime.now(timezone.utc) - timedelta(days=7)).timestamp())
+            end_time = int(datetime.now(timezone.utc).timestamp())
             
             response = logs_client.start_query(
                 logGroupName=log_group_name,
@@ -732,15 +732,15 @@ class LambdaCommon(Evaluator):
             # Get CloudWatch metrics for Duration
             cw_client = Config.get('CWClient')
             
-            from datetime import datetime, timedelta
+            from datetime import datetime, timedelta, timezone
             response = cw_client.get_metric_statistics(
                 Namespace='AWS/Lambda',
                 MetricName='Duration',
                 Dimensions=[
                     {'Name': 'FunctionName', 'Value': self.function_name}
                 ],
-                StartTime=datetime.utcnow() - timedelta(days=7),
-                EndTime=datetime.utcnow(),
+                StartTime=datetime.now(timezone.utc) - timedelta(days=7),
+                EndTime=datetime.now(timezone.utc),
                 Period=604800,  # 7 days in seconds
                 Statistics=['Maximum', 'Average']
             )
@@ -883,8 +883,8 @@ class LambdaCommon(Evaluator):
                 response = cw_client.get_metric_statistics(
                     Namespace='AWS/Lambda',
                     MetricName='ConcurrentExecutions',
-                    StartTime=datetime.utcnow() - timedelta(days=7),
-                    EndTime=datetime.utcnow(),
+                    StartTime=datetime.now(timezone.utc) - timedelta(days=7),
+                    EndTime=datetime.now(timezone.utc),
                     Period=604800,
                     Statistics=['Maximum']
                 )
@@ -916,7 +916,7 @@ class LambdaCommon(Evaluator):
         try:
             # Check for throttles in CloudWatch metrics
             cw_client = Config.get('CWClient')
-            from datetime import datetime, timedelta
+            from datetime import datetime, timedelta, timezone
             
             response = cw_client.get_metric_statistics(
                 Namespace='AWS/Lambda',
@@ -924,8 +924,8 @@ class LambdaCommon(Evaluator):
                 Dimensions=[
                     {'Name': 'FunctionName', 'Value': self.function_name}
                 ],
-                StartTime=datetime.utcnow() - timedelta(days=7),
-                EndTime=datetime.utcnow(),
+                StartTime=datetime.now(timezone.utc) - timedelta(days=7),
+                EndTime=datetime.now(timezone.utc),
                 Period=604800,
                 Statistics=['Sum']
             )

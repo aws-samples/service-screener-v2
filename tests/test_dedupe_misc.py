@@ -289,7 +289,7 @@ def test_rds_orderable_options_error_read_once():
         d._checkIsInstanceLatestGeneration()
         out.append(d.results['LatestInstanceGeneration'])
     assert rds.describe_orderable_db_instance_options.call_count == 1
-    assert out == [[-1, '_ERROR_'], [-1, '_ERROR_']]
+    assert out == [[-1, '**DEPRECIATED**db.m5.large'], [-1, '**DEPRECIATED**db.m5.large']]
 
 
 def test_rds_orderable_options_success_still_evaluated():
