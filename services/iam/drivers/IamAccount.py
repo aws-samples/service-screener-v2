@@ -339,6 +339,42 @@ class IamAccount(IamCommon):
             if ecode == 'SubscriptionRequiredException':
                 self.results['supportPlanLowTier'] = [-1, '']
     
+    # ------------------------------------------------------------------ #
+    # Scanning identity, from utils/ScanRoleCheck.py (run in main.py at scan
+    # start, per account). No result when the check was skipped.
+    # ------------------------------------------------------------------ #
+    def _scanRole(self):
+        return Config.get('scanRoleCheck', None) or None
+
+    def _checkScannerRoleOverPermissive(self):
+        r = self._scanRole()
+        if not r:
+            return
+        key = 'scannerRoleOverPermissive'
+        if r.get('over'):
+            lines = ['Scan identity: ' + r.get('arn', '')] + list(r['over'])
+            self.results[key] = [-1, self._detail(lines)]
+        elif r.get('error'):
+            self.results[key] = [0, 'Unable to evaluate ({})'.format(r['error'])]
+        else:
+            self.results[key] = [1, 'The scan identity has no permissions beyond what the scan needs']
+
+    def _checkScannerRoleMissingPermissions(self):
+        r = self._scanRole()
+        if not r:
+            return
+        key = 'scannerRoleMissingPermissions'
+        if r.get('missing'):
+            from utils.ScanRoleCheck import missingLines
+            lines = ['Scan identity: ' + r.get('arn', ''),
+                     'May be missing {} permission(s):'.format(len(r['missing']))] + missingLines(r['missing'], limit=30)
+            self.results[key] = [-1, self._detail(lines)]
+        elif r.get('missingChecked'):
+            self.results[key] = [1, 'The scan identity has the permissions the scan uses']
+        else:
+            self.results[key] = [0, 'Unable to evaluate ({})'.format(
+                r.get('error') or 'policy simulator not allowed or timed out')]
+
     def _checkHasUsers(self):
         # has at least 1 for all account (root)
         if self.noOfUsers < 2:

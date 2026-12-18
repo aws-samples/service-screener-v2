@@ -1330,6 +1330,9 @@
       ],
       "set_security_token_service_preferences": [
         "iam:SetSecurityTokenServicePreferences"
+      ],
+      "simulate_principal_policy": [
+        "iam:SimulatePrincipalPolicy"
       ]
     },
     "identitystore": {

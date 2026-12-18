@@ -31,7 +31,7 @@ The best practices and security insights come from AWS blog RSS feeds, fetched d
 ### Standard Features (Always Enabled):
 - **⚡ Concurrent Mode**: Parallel check execution for better performance (use `--sequential` to disable)
 - **📊 Enhanced TA Data**: Advanced Trusted Advisor data generation
-- **🔍 Comprehensive Scanning**: All AWS services with Well-Architected best practices (1,384 checks across 58 services, including 125 checks that cover Prowler security checks missing before)
+- **🔍 Comprehensive Scanning**: All AWS services with Well-Architected best practices (1,386 checks across 58 services, including 125 checks that cover Prowler security checks missing before)
 
 ## Overview
 Service Screener is a tool that runs automated checks on AWS environments and provides recommendations based on AWS and community best practices. 

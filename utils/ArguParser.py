@@ -109,6 +109,11 @@ class ArguParser:
             "default": None,
             "help": "Resume a previously interrupted scan (1) or force a fresh scan (0). If omitted and a matching incomplete scan is found in __fork/checkpoint, you'll be prompted."
         },
+        'skip-role-check': {
+            "required": False,
+            "default": False,
+            "help": "Skip the scan-start check of the scanning identity's permissions (over-permissive or missing): --skip-role-check 1"
+        },
         'scan-groups': {
             "required": False,
             "default": None,

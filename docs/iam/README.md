@@ -24,6 +24,8 @@ The old setup, the AWS managed `ReadOnlyAccess` policy, still works and also cov
 
 The CloudTrail threat-detection checks read a capped sample of `cloudtrail:LookupEvents` (event name and identity only), bounded to 60 seconds per scan in total.
 
+At scan start, Service Screener checks the identity it runs as. It warns if that identity can do more than the scan needs (for example `AdministratorAccess`, `ReadOnlyAccess` or the root user) or may be missing some of these reads, and adds the IAM findings `scannerRoleOverPermissive` and `scannerRoleMissingPermissions` to the report. It never stops the scan; turn it off with `--skip-role-check 1`.
+
 ## Cross-account scans
 
 (Optional) If you need to run cross-account operations, additional permissions are required:

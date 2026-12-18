@@ -1980,5 +1980,39 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/awssupport/latest/user/accessing-support.html"
+	},
+	"scannerRoleOverPermissive": {
+		"category": "S",
+		"^description": "The identity that ran this scan can do more than the scan needs: it has write access, data reads (for example S3 objects or secret values), admin policies, or it is the root user. The scan only reads settings. Anyone who gets this identity's credentials (for example from a shell session or a scheduled job) gets all of that access. The detail lists the policies and actions found. The check reads the identity's attached, inline and group policies with read-only IAM calls at scan start.",
+		"shortDesc": "Scan with a least-privilege role",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"ref": [
+			"[SecurityAudit managed policy]<https://docs.aws.amazon.com/aws-managed-policy/latest/reference/SecurityAudit.html>",
+			"[ViewOnlyAccess managed policy]<https://docs.aws.amazon.com/aws-managed-policy/latest/reference/ViewOnlyAccess.html>",
+			"[Apply least-privilege permissions]<https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html#grant-least-privilege>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html#grant-least-privilege"
+	},
+	"scannerRoleMissingPermissions": {
+		"category": "O",
+		"^description": "The identity that ran this scan may be missing read permissions the scan uses, so the checks that need them were skipped or say Unable to evaluate. The IAM policy simulator found these actions not allowed. It does not see every service control policy, permissions boundary or session policy, so treat the list as 'may be missing'. Attach the AWS managed SecurityAudit and ViewOnlyAccess policies and the customer managed policy in docs/iam/ServiceScreenerExtraRead.json, then scan again.",
+		"shortDesc": "Give the scan role the reads it needs",
+		"criticality": "L",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"ref": [
+			"[IAM policy simulator]<https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_testing-policies.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_testing-policies.html"
 	}
 }

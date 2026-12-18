@@ -232,6 +232,7 @@ def main():
     disable_custom_pages = _cli_options['disable_custom_pages']
     disable_enrichment = _cli_options['disable_content_enrichment'] in _C.CLI_TRUE_KEYWORD_ARRAY or _cli_options['disable_content_enrichment'] is True
     resume = _cli_options['resume']
+    skip_role_check = _cli_options.get('skip_role_check') in _C.CLI_TRUE_KEYWORD_ARRAY or _cli_options.get('skip_role_check') is True
 
     # print(crossAccounts)
     DEBUG = True if debugFlag in _C.CLI_TRUE_KEYWORD_ARRAY or debugFlag is True else False
@@ -377,6 +378,18 @@ def main():
         print("Processing the following account id: " + acctInfo['Account'])
         print("=================================================")
         print("")
+
+        # Warn when the scanning identity is over-permissive or may miss reads.
+        # Per account (cross-account: the assumed role there). Never blocks the scan;
+        # IamAccount reports it as scannerRoleOverPermissive / scannerRoleMissingPermissions.
+        Config.set('scanRoleCheck', None)
+        if not skip_role_check:
+            try:
+                from utils.ScanRoleCheck import runCheck
+                Config.set('scanRoleCheck', runCheck(Config.get('ssBoto'), acctInfo))
+            except Exception as _e:
+                print("[info] Scan role check skipped ({})".format(type(_e).__name__))
+            print("")
 
         # Initialize per-run slow-checks log. Overwritten on each scan start;
         # Evaluator.runSingleCheck / Evaluator.run() append rows when a check
