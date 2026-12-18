@@ -3,6 +3,7 @@
 Needs aws-cdk-lib (usecases/scheduler/src/infra/requirements.txt); skipped without it,
 except when SSV2_REQUIRE_IAC_TESTS is set (CI), where a missing dependency fails.
 """
+import json
 import os
 import sys
 
@@ -160,6 +161,29 @@ def test_synth_only_expected_star_resources(monkeypatch):
     star = {a for _, acts, rs in _statements(tpl) if '*' in rs for a in acts}
     assert 'iam:SetSecurityTokenServicePreferences' in star, star
     assert star - {'s3:PutBucketNotification'} == {'iam:SetSecurityTokenServicePreferences', 'ecr:GetAuthorizationToken'}, star
+
+
+def _job_role(tpl):
+    roles = [r for r in tpl['Resources'].values() if r['Type'] == 'AWS::IAM::Role'
+             and r['Properties'].get('Description') == 'Screener ECS JOB Scheduler Role']
+    assert len(roles) == 1
+    return roles[0]
+
+
+def test_synth_job_role_least_privilege_reads(monkeypatch):
+    tpl = _template(monkeypatch)
+    arns = json.dumps(_job_role(tpl)['Properties']['ManagedPolicyArns'])
+    assert ':iam::aws:policy/SecurityAudit' in arns
+    assert ':iam::aws:policy/job-function/ViewOnlyAccess' in arns
+    assert 'ReadOnlyAccess' not in arns
+    managed = [r for r in tpl['Resources'].values() if r['Type'] == 'AWS::IAM::ManagedPolicy']
+    assert len(managed) == 1
+    with open(os.path.join(os.path.dirname(__file__), '..', 'docs', 'iam', 'ServiceScreenerExtraRead.json')) as f:
+        want = json.load(f)['Statement']
+    # CDK writes a one-item Action list as a plain string
+    got = [dict(st, Action=st['Action'] if isinstance(st['Action'], list) else [st['Action']])
+           for st in managed[0]['Properties']['PolicyDocument']['Statement']]
+    assert got == want
 
 
 def test_synth_removed_actions(monkeypatch):

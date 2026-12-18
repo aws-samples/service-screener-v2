@@ -29,6 +29,7 @@ from aws_cdk.aws_lambda_python_alpha import (
 )
 from os import path, environ
 import hashlib
+import json
 import re
 # subprocess only runs git with fixed arguments (see _git)
 import subprocess  # nosec B404
@@ -91,6 +92,11 @@ def screenerImage():
         if not tag or tag == "latest":
             raise ValueError("SCREENER_IMAGE must be pinned by digest (@sha256:...) or a fixed tag, not latest: " + image)
     return image
+
+def extraReadPolicy():
+    """The scan's reads that SecurityAudit and ViewOnlyAccess miss, kept in the repo."""
+    with open(path.join(REPO_ROOT, "docs", "iam", "ServiceScreenerExtraRead.json")) as f:
+        return json.load(f)
 
 SUBNET_ID = re.compile(r"subnet-[0-9a-f]{8,17}")
 VPC_ID = re.compile(r"vpc-[0-9a-f]{8,17}")
@@ -229,7 +235,14 @@ class ServiceScreenerAutomationStack(Stack):
             resources=crossAccountRoleArns(),
             actions=["sts:AssumeRole"]
         ))
-        job_role_.add_managed_policy(iam.ManagedPolicy.from_aws_managed_policy_name("ReadOnlyAccess"))
+        # Scan reads: AWS managed SecurityAudit and ViewOnlyAccess, plus the few
+        # reads they miss (docs/iam/ServiceScreenerExtraRead.json)
+        job_role_.add_managed_policy(iam.ManagedPolicy.from_aws_managed_policy_name("SecurityAudit"))
+        job_role_.add_managed_policy(iam.ManagedPolicy.from_aws_managed_policy_name("job-function/ViewOnlyAccess"))
+        job_role_.add_managed_policy(iam.ManagedPolicy(self, "ScreenerExtraRead",
+            description="Service Screener read-only calls not in SecurityAudit or ViewOnlyAccess",
+            document=iam.PolicyDocument.from_json(extraReadPolicy())
+        ))
         # utils/CfnTrail.py creates (and may delete) an empty "ssv2-" stack
         job_role_.add_to_policy(iam.PolicyStatement(
             resources=["arn:aws:cloudformation:*:"+self.account+":stack/ssv2-*"],

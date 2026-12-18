@@ -31,8 +31,11 @@ Two small writes are by design:
   If `cloudscape-ui/dist/index.html` is missing, the scan writes the AdminLTE report as
   `index.html` and prints the build command. The scan never runs npm itself, so rebuild
   after you change or pull `cloudscape-ui/`.
-- An IAM identity with the AWS managed policy `ReadOnlyAccess`, plus
-  `cloudformation:CreateStack` on `ssv2-*` stacks. The tool does not call
+- An IAM identity with the AWS managed policies `SecurityAudit` and `ViewOnlyAccess`, the
+  customer managed policy [docs/iam/ServiceScreenerExtraRead.json](docs/iam/ServiceScreenerExtraRead.json),
+  plus `cloudformation:CreateStack` on `ssv2-*` stacks. `ReadOnlyAccess` also works but can
+  read data. A new boto3 call in a check must pass `tests/test_iam_policy_sync.py`; see
+  `scripts/iam_policy_sync.py`. The tool does not call
   `cloudformation:DeleteStack` today; you need it only to clean up the marker stacks.
 - No AWS account? Run it on the local AWS Emulator: see "AWS Emulator tests" in
   [docs/dev-agents.md](docs/dev-agents.md#aws-emulator-tests).

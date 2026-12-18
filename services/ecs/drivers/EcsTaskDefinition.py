@@ -484,6 +484,7 @@ class EcsTaskDefinition(Evaluator):
 
         broken = []
         checked = 0
+        unknown = 0
         # Cap probes to avoid explosion on very large task defs
         MAX_PROBES = 10
         for cname, sname, vf in refs[:MAX_PROBES]:
@@ -492,12 +493,21 @@ class EcsTaskDefinition(Evaluator):
             if status == 'broken':
                 broken.append(f"{cname}:{sname} → {vf}")
             elif status == 'unknown':
-                # Skip malformed/unknown ARNs; don't fail the check on lookup issues.
-                continue
+                # Malformed ARN or lookup error (e.g. AccessDenied): don't fail the check.
+                unknown += 1
         if broken:
             self.results['ecsTaskDefinitionSecretReferences'] = [
                 -1,
                 f"{len(broken)} broken secret reference(s): {'; '.join(broken[:3])}"
+            ]
+        elif unknown == checked:
+            self.results['ecsTaskDefinitionSecretReferences'] = [
+                0, f"Unable to evaluate ({unknown} secret reference(s) could not be looked up)"
+            ]
+        elif unknown:
+            self.results['ecsTaskDefinitionSecretReferences'] = [
+                1, f"{checked - unknown} of {checked} probed secret reference(s) resolve; "
+                   f"{unknown} could not be looked up"
             ]
         else:
             self.results['ecsTaskDefinitionSecretReferences'] = [
@@ -511,6 +521,18 @@ class EcsTaskDefinition(Evaluator):
         hold a parameter value) is not kept."""
         key = (client.meta.region_name, op, tuple(sorted(params.items())))
         self._sharedMemo(key, lambda: getattr(client, op)(**params) and None)
+
+    def _probeParameter(self, *names):
+        """'ok' | 'broken' | 'unknown' for an SSM parameter (any of names), from its
+        metadata only (DescribeParameters), so the scan never reads a parameter value."""
+        key = (self.ssmClient.meta.region_name, 'describe_parameters', names)
+        try:
+            found = self._sharedMemo(key, lambda: bool(self.ssmClient.describe_parameters(
+                ParameterFilters=[{'Key': 'Name', 'Option': 'Equals', 'Values': list(names)}]
+            ).get('Parameters')))
+        except botocore.exceptions.ClientError:
+            return 'unknown'
+        return 'ok' if found else 'broken'
 
     def _probeSecret(self, value_from):
         """
@@ -539,28 +561,12 @@ class EcsTaskDefinition(Evaluator):
                         return 'broken'
                     return 'unknown'
             elif ':ssm:' in value_from and ':parameter/' in value_from:
-                param_name = value_from.split(':parameter', 1)[1]
-                # get_parameter expects the name (with leading /)
-                if not param_name.startswith('/'):
-                    param_name = '/' + param_name
-                try:
-                    self._sharedRead(self.ssmClient, 'get_parameter', Name=param_name, WithDecryption=False)
-                    return 'ok'
-                except botocore.exceptions.ClientError as e:
-                    code = e.response.get('Error', {}).get('Code', '')
-                    if code in ('ParameterNotFound',):
-                        return 'broken'
-                    return 'unknown'
+                # Full ARN: 'parameter/a/b' is '/a/b'; 'parameter/x' is 'x' or '/x'
+                rest = value_from.split(':parameter/', 1)[1]
+                return self._probeParameter('/' + rest, *([] if '/' in rest else [rest]))
             elif value_from.startswith('/') or not value_from.startswith('arn:'):
                 # Plain SSM parameter name
-                try:
-                    self._sharedRead(self.ssmClient, 'get_parameter', Name=value_from, WithDecryption=False)
-                    return 'ok'
-                except botocore.exceptions.ClientError as e:
-                    code = e.response.get('Error', {}).get('Code', '')
-                    if code in ('ParameterNotFound',):
-                        return 'broken'
-                    return 'unknown'
+                return self._probeParameter(value_from)
             else:
                 return 'unknown'
         except Exception:

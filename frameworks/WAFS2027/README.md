@@ -85,32 +85,13 @@ python -m pytest tests/test_wafs2027.py -q
 
 ## IAM permissions
 
-The scanning identity needs the AWS managed `ReadOnlyAccess` policy (see the main README). A few
-WAFS2027 checks call APIs that `ReadOnlyAccess` does not include. Without them those checks report
-`Unable to evaluate` instead of a result; nothing fails. For full coverage add:
-
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [{
-    "Sid": "ServiceScreenerWAFS2027Extras",
-    "Effect": "Allow",
-    "Action": [
-      "access-analyzer:ListFindingsV2",
-      "cognito-identity:GetPrincipalTagAttributeMap",
-      "controltower:GetLandingZone",
-      "controltower:ListLandingZones",
-      "controltower:ListEnabledBaselines",
-      "controltower:ListEnabledControls",
-      "cur:DescribeReportDefinitions",
-      "lakeformation:DescribeLakeFormationIdentityCenterConfiguration",
-      "security-ir:GetMembership",
-      "security-ir:ListMemberships"
-    ],
-    "Resource": "*"
-  }]
-}
-```
+The scanning identity needs the recommended Service Screener permissions from the main README:
+the AWS managed `SecurityAudit` and `ViewOnlyAccess` policies plus
+[docs/iam/ServiceScreenerExtraRead.json](../../docs/iam/ServiceScreenerExtraRead.json). That set
+includes the calls WAFS2027 checks make that the managed policies miss, so no extra policy is
+needed. The few reads it leaves out on purpose are listed in the main README. (`access-analyzer:ListFindingsV2`,
+listed here before, is not an IAM action: the ListFindingsV2 call is allowed by
+`access-analyzer:ListFindings`.)
 
 Organizations-level checks give a full answer only from the management account or a delegated
 administrator account; elsewhere they report `Not evaluable from member account`.

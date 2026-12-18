@@ -1,0 +1,15 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ServiceScreenerOptionalDataRead",
+      "Effect": "Allow",
+      "Action": [
+        "glue:GetConnections",
+        "logs:GetQueryResults",
+        "logs:StartQuery"
+      ],
+      "Resource": "*"
+    }
+  ]
+}

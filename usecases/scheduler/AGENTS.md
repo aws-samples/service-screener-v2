@@ -322,7 +322,8 @@ aws ec2 describe-nat-gateways --filter Name=state,Values=pending,available \
   `aws sts get-caller-identity` and `AWS_REGION` first.
 - Never change VPC Block Public Access or add exclusions to make scans work. Pick the
   network mode instead.
-- The job role has `ReadOnlyAccess`, `s3:PutObject` on the results bucket, `sts:AssumeRole`
+- The job role has `SecurityAudit`, `ViewOnlyAccess`, a managed policy from
+  `docs/iam/ServiceScreenerExtraRead.json`, `s3:PutObject` on the results bucket, `sts:AssumeRole`
   on the `CROSS_ACCOUNT_ROLE_NAMES` roles, `iam:SetSecurityTokenServicePreferences`, and
   create/delete on `ssv2-*` stacks. Keep `CROSS_ACCOUNT_ROLE_NAMES` to the names you use.
 - Both buckets block all public access and require TLS. Do not add a bucket policy or
