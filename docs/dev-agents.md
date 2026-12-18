@@ -139,6 +139,27 @@ It writes `services/<svc>/<Svc>.py`, `<svc>.reporter.json` and `drivers/<Svc>Com
 
 Use a venv one folder above the clone (as in `../AGENTS.md`). Run from the repo root.
 
+### Local gate (all PR checks in one run)
+
+`scripts/local-gate.sh` runs the checks below the way CI does and prints a
+`Local test results` block for the PR body. It makes or reuses its own venv
+(`SSV2_GATE_VENV`, default `.venv-gate` in the repo, gitignored).
+
+```bash
+scripts/local-gate.sh --dry-run          # list the steps, run nothing
+scripts/local-gate.sh --quick            # venv, pytest, bandit
+scripts/local-gate.sh                    # + vitest, validators, README check count
+AWS_EMULATOR_BIN=<path>/aws-emulator scripts/local-gate.sh --e2e --out ../results.md
+```
+
+- `--e2e` picks a free port itself (never 9797) and runs `scripts/e2e-emulator.sh`
+  with `E2E_SERVICES=fast` (override with `E2E_SERVICES`). Afterwards it removes the
+  seed and `wafr_report/` files the run made and restores `simulation.log` (see
+  "End-to-end scan"). Check `git status` anyway.
+- pytest fails on any skip other than the shellcheck tests. The venv gets
+  `shellcheck-py`, so those run too.
+- Exit code 0 = no step failed. Step logs: `SSV2_GATE_LOG_DIR` (default a new temp dir).
+
 ### Pytest (CI: `pytest (3.13)`, `pytest (3.14)`)
 
 ```bash
@@ -289,6 +310,8 @@ Workflows: `.github/workflows/`.
 
 - One PR per change, branched from the latest `main`. No stacked PRs.
 - Keep the diff to the change. No drive-by reformatting.
+- Run `scripts/local-gate.sh --e2e --out ../results.md` on the PR's head commit and paste
+  the `Local test results` block into the PR body (see "Local gate").
 - Resolve every review thread, bot threads included, before merge.
 - Update `CHANGELOG.md` under `## [Unreleased]`, in the right section (Upgrade notes and
   behaviour changes, New checks, Updated checks, Security fixes, Dependencies, CI and

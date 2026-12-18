@@ -1,6 +1,7 @@
 # AGENTS.md: run Service Screener
 
 Changing the code? Read [docs/dev-agents.md](docs/dev-agents.md).
+Before a pull request, run `scripts/local-gate.sh --e2e` and paste its results block.
 
 This file tells a coding agent how to run Service Screener v2. People can use it too.
 The full human guide is [README.md](README.md).

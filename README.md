@@ -373,6 +373,7 @@ The self-managed to managed track lists EC2 instances that likely run an engine 
 
 ## Contributing to service-screener
 We encourage public contributions! Please review [CONTRIBUTING](./CONTRIBUTING.md) for details on our code of conduct and development process.
+Before you open a pull request, run `scripts/local-gate.sh` to run the tests CI runs (see [docs/dev-agents.md](./docs/dev-agents.md#local-gate-all-pr-checks-in-one-run)).
 
 ## Development Guide
 A comprehensive development guide is available at [Development Guide](./docs/DevelopmentGuide.md).
