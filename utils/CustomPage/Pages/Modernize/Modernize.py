@@ -17,6 +17,11 @@ service 'detail', region -> resource -> {check: text}) holds one of the words.
 selfManagedDataStoreOnEc2 names the engine (port name or server package), so
 the managed track maps it to RDS, ElastiCache, OpenSearch and so on without a
 second finding on the same instance.
+
+A 'match' pathway also gets 'confirmed': how many of its resources were found
+in SSM Inventory (the finding text starts with an inventory prefix and names
+the engine before the first ';'). The rest come from security group ports
+only, so the page shows them as Likely.
 """
 import json
 import os
@@ -86,9 +91,21 @@ def serviceDetails(apiResultArray):
     return out
 
 
+# Finding texts that start with one of these come from SSM Inventory (an
+# installed server package), not from security group ports. Lower case.
+CONFIRMED_PREFIXES = ('confirmed by ssm inventory', 'data store server package(s) installed')
+
+
+def _confirmed(text, words):
+    """True when the lower-cased finding text names one of words as found in
+    SSM Inventory. Port text after the first ';' is not inventory evidence."""
+    return text.startswith(CONFIRMED_PREFIXES) and any(w in text.split(';', 1)[0] for w in words)
+
+
 def _matchedResources(details, service, rule, words):
-    """{(region, resource id)} whose finding text for rule holds one of words."""
-    hits = set()
+    """{(region, resource id): confirmed} for the resources whose finding text
+    for rule holds one of words; confirmed is True when SSM Inventory found it."""
+    hits = {}
     regions = (details or {}).get(service)
     for region, resources in (regions.items() if isinstance(regions, dict) else ()):
         for rid, checks in (resources.items() if isinstance(resources, dict) else ()):
@@ -99,7 +116,7 @@ def _matchedResources(details, service, rule, words):
             value = checks[rule]
             text = str(value.get('value', '') if isinstance(value, dict) else value).lower()
             if any(w in text for w in words):
-                hits.add((region, rid))
+                hits[(region, rid)] = _confirmed(text, words)
     return hits
 
 
@@ -153,7 +170,9 @@ def buildPathways(findings, model=None, coh=None, details=None):
                 hits = _matchedResources(details, service, rule, words)
                 n = len(hits)
                 flagged = {resourceKey(rid) for _, rid in hits}
+                confirmed = sum(hits.values())
             else:
+                confirmed = None
                 n = counts.get((service, rule), 0)
                 flagged = resources.get((service, rule), ())
             if n <= 0:
@@ -170,6 +189,8 @@ def buildPathways(findings, model=None, coh=None, details=None):
             }
             if p.get('likely'):
                 item['likely'] = True
+            if confirmed is not None:
+                item['confirmed'] = confirmed
             saved = _matchSavings(flagged, index)
             if saved:
                 item['savings'] = round(sum(saved.values()), 2)

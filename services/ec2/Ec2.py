@@ -1187,15 +1187,19 @@ class Ec2(Service):
         # If the managed-instance lookup failed (getSSMManagedInstances returns
         # None) EC2SSMNotManaged is skipped to avoid false positives;
         # ec2InstanceWithKeyPair then reports "Unable to evaluate".
+        # selfManagedDataStoreOnEc2 and EC2LikelySelfManagedMessaging share the
+        # instance's security groups and one SSM Inventory read (Ec2SSM).
+        needSgs = (self._ruleSelected('selfManagedDataStoreOnEc2')
+                   or self._ruleSelected('EC2LikelySelfManagedMessaging'))
         if (ssmManagedSet is not None or self._ruleSelected('ec2InstanceWithKeyPair')
-                or self._ruleSelected('ec2SshdRunning') or self._ruleSelected('selfManagedDataStoreOnEc2')):
+                or self._ruleSelected('ec2SshdRunning') or needSgs):
             for instanceArr in instances:
                 for instanceData in instanceArr['Instances']:
                     if instanceData['State']['Name'] not in ('running', 'stopped'):
                         continue
                     _pi('EC2::SSM Check', instanceData['InstanceId'])
                     instSgs, instSgError = (self.getInstanceAllSecurityGroups(instanceData)
-                                            if self._ruleSelected('selfManagedDataStoreOnEc2') else (None, None))
+                                            if needSgs else (None, None))
                     obj = Ec2SSM(instanceData['InstanceId'], ssmManagedSet, instanceData,
                                  getattr(self, 'ssmError', None), getattr(self, 'ssmPingStatus', None),
                                  self.ssmClient, getattr(self, 'ssmPlatform', None),

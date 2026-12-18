@@ -51,6 +51,27 @@ export const formatSavings = (amount) => `${usd.format(amount)}/month`;
 
 const hasSavings = (x) => typeof x?.savings === 'number' && x.savings > 0;
 
+/**
+ * Evidence badges for a pathway row. 'confirmed' (match pathways only) counts
+ * the resources found in SSM Inventory; the rest are Likely (ports only).
+ * Rows without 'confirmed' keep the plain Likely badge when marked likely.
+ * @param {Object} p pathway
+ * @returns {Array<{label: string, color: string}>}
+ */
+export const evidenceBadges = (p) => {
+  const count = Number.isInteger(p?.count) ? p.count : 0;
+  if (!Number.isInteger(p?.confirmed)) {
+    return p?.likely ? [{ label: 'Likely', color: 'blue' }] : [];
+  }
+  const confirmed = Math.min(Math.max(p.confirmed, 0), count);
+  if (confirmed === 0) return [{ label: 'Likely', color: 'blue' }];
+  if (confirmed === count) return [{ label: 'Confirmed', color: 'green' }];
+  return [
+    { label: `${confirmed} confirmed`, color: 'green' },
+    { label: `${count - confirmed} likely`, color: 'blue' }
+  ];
+};
+
 const baseColumns = [
   {
     id: 'pathway',
@@ -60,7 +81,7 @@ const baseColumns = [
         <Link href={pathwayLink(p)} target="_blank" ariaLabel={`Open ${p.check} findings in a new tab`}>
           {p.name}
         </Link>
-        {p.likely && <Badge color="blue">Likely</Badge>}
+        {evidenceBadges(p).map(b => <Badge key={b.label} color={b.color}>{b.label}</Badge>)}
       </SpaceBetween>
     )
   },
@@ -110,8 +131,9 @@ const ModernizePage = ({ data }) => {
         </Box>
         {anyLikely && (
           <Box variant="p">
-            Pathways marked Likely are inferred from security group ports, or from SSM Inventory packages
-            where the instance has them. Confirm on the instance.
+            Confirmed means SSM Inventory lists the server package on the instance.
+            Likely means the instance has no inventory, so it is inferred from the ports its security groups accept.
+            Confirm Likely rows on the instance.
           </Box>
         )}
         {hasSavings(pageData) && (

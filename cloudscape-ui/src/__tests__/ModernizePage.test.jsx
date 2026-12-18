@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 
-import ModernizePage, { trackToSankey, pathwayLink, columnsFor, formatSavings } from '../components/ModernizePage';
+import ModernizePage, { trackToSankey, pathwayLink, columnsFor, formatSavings, evidenceBadges } from '../components/ModernizePage';
 import CustomPage from '../components/CustomPage';
 
 beforeAll(() => {
@@ -146,8 +146,38 @@ describe('ModernizePage', () => {
     // A track without matched savings keeps the plain columns.
     const db = screen.getByRole('table', { name: 'Database moves pathways' });
     expect(within(db).queryByText('COH savings on these resources')).toBeNull();
-    expect(screen.getByText(/inferred from security group ports, or from SSM Inventory/)).toBeTruthy();
+    expect(screen.getByText(/Confirmed means SSM Inventory lists the server package/)).toBeTruthy();
     expect(screen.getByText(/one recommendation can\s+show on several rows/)).toBeTruthy();
+  });
+
+  it('shows Confirmed, Likely or both counts from the confirmed field', () => {
+    const managed = (pathways) => ({
+      customPage_modernize: {
+        total: 6,
+        tracks: [{ id: 'managed', name: 'Self-managed to managed', description: 'd', count: 6, pathways }]
+      }
+    });
+    render(<ModernizePage data={managed([
+      { ...pathway('ec2-kafka', 'Kafka on EC2', 'EC2', 'EC2LikelySelfManagedMessaging', 1, 'Amazon MSK'), likely: true, confirmed: 1 },
+      { ...pathway('ec2-rabbit', 'RabbitMQ on EC2', 'EC2', 'EC2LikelySelfManagedMessaging', 2, 'Amazon MQ'), likely: true, confirmed: 0 },
+      { ...pathway('ec2-db', 'MySQL on EC2', 'EC2', 'selfManagedDataStoreOnEc2', 3, 'Amazon RDS'), likely: true, confirmed: 1 }
+    ])} />);
+    const rows = within(screen.getByRole('table', { name: 'Self-managed to managed pathways' })).getAllByRole('row');
+    expect(within(rows[1]).getByText('Confirmed')).toBeTruthy();
+    expect(within(rows[1]).queryByText('Likely')).toBeNull();
+    expect(within(rows[2]).getByText('Likely')).toBeTruthy();
+    expect(within(rows[2]).queryByText('Confirmed')).toBeNull();
+    expect(within(rows[3]).getByText('1 confirmed')).toBeTruthy();
+    expect(within(rows[3]).getByText('2 likely')).toBeTruthy();
+  });
+
+  it('builds evidence badges from odd input without crashing', () => {
+    expect(evidenceBadges({ likely: true })).toEqual([{ label: 'Likely', color: 'blue' }]);
+    expect(evidenceBadges({})).toEqual([]);
+    expect(evidenceBadges(undefined)).toEqual([]);
+    expect(evidenceBadges({ count: 2, confirmed: 5 })).toEqual([{ label: 'Confirmed', color: 'green' }]);
+    expect(evidenceBadges({ count: 2, confirmed: -1 })).toEqual([{ label: 'Likely', color: 'blue' }]);
+    expect(evidenceBadges({ count: 2, confirmed: 'x', likely: true })).toEqual([{ label: 'Likely', color: 'blue' }]);
   });
 
   it('formats savings in US dollars per month', () => {

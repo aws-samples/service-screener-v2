@@ -1,8 +1,9 @@
 """Modernize phase 2: the self-managed to managed track (selfManagedDataStoreOnEc2
-findings split by engine, plus the EC2LikelySelfManagedMessaging port check) and
+findings split by engine, plus EC2LikelySelfManagedMessaging: SSM Inventory first,
+security group ports as the 'Likely' fallback), Confirmed / Likely counts, and
 Cost Optimization Hub savings on the Modernize page.
 
-EC2 clients are real botocore clients wrapped by Stubber, pointed at an
+EC2 and SSM clients are real botocore clients wrapped by Stubber, pointed at an
 unroutable loopback endpoint with dummy credentials: no request leaves the process.
 """
 import json
@@ -14,8 +15,8 @@ from botocore.stub import Stubber
 
 from utils.Config import Config
 from services.ec2.acctCache import acctKey
-from services.ec2.drivers.Ec2Instance import Ec2Instance, MESSAGING_MAX_RANGE, MESSAGING_PORTS, messagingPorts
-from services.ec2.drivers.Ec2SSM import DATASTORE_MAX_RANGE, DATASTORE_PORTS
+from services.ec2.drivers.Ec2SSM import (DATASTORE_MAX_RANGE, DATASTORE_PORTS, MESSAGING_MAX_RANGE,
+                                         MESSAGING_PACKAGES, MESSAGING_PORTS, Ec2SSM, messagingPorts)
 from utils.CustomPage.Pages.Modernize.Modernize import buildPathways, loadPathways, resourceKey, serviceDetails
 
 pytestmark = pytest.mark.filterwarnings("ignore::pytest.PytestUnraisableExceptionWarning")
@@ -24,9 +25,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IID = 'i-0123456789abcdef0'
 
 
-def _client():
+def _client(service='ec2'):
     return botocore.session.get_session().create_client(
-        'ec2', region_name='us-east-1', endpoint_url='https://127.0.0.1:1',
+        service, region_name='us-east-1', endpoint_url='https://127.0.0.1:1',
         aws_access_key_id='testing', aws_secret_access_key='testing')
 
 
@@ -81,56 +82,138 @@ def test_messaging_ports_do_not_overlap_the_data_store_check():
     assert MESSAGING_MAX_RANGE == DATASTORE_MAX_RANGE
 
 
-# ------------------------------------------------------------ Ec2Instance check
-def _instance(**extra):
-    data = {'InstanceId': IID, 'InstanceType': 'm5.large', 'State': {'Name': 'running'},
-            'SecurityGroups': [{'GroupId': 'sg-1'}],
-            'NetworkInterfaces': [{'Groups': [{'GroupId': 'sg-2'}]}]}
-    data.update(extra)
-    d = Ec2Instance.__new__(Ec2Instance)
-    d.init()
-    d.ec2InstanceData = data
-    d.ec2Client = _client()
-    return d
+# ------------------------------------------------------------ Ec2SSM messaging check
+KEY = 'EC2LikelySelfManagedMessaging'
+RUNNING = {'InstanceId': IID, 'State': {'Name': 'running'}}
+INV = {'InstanceId': IID, 'TypeName': 'AWS:Application', 'MaxResults': 50}
 
 
-def test_check_reads_the_region_sg_cache():
-    Config.set(acctKey('ec2::allsgs::us-east-1'), {'sg-1': sg('sg-1', perm(9092)), 'sg-2': sg('sg-2', perm(5672))})
-    d = _instance()
-    d._checkEC2LikelySelfManagedMessaging()
-    assert d.results == {
-        'EC2LikelySelfManagedMessaging': [-1, 'Security group accepts Kafka 9092 (sg-1), RabbitMQ 5672 (sg-2)']}
+def _ssm(managed=True, groups=None, ssm=None, ssmError=None):
+    managedSet = None if ssmError else ({IID} if managed else set())
+    return Ec2SSM(IID, managedSet, RUNNING, ssmError, {IID: 'Online'} if managed else {}, ssm,
+                  {IID: 'Linux'}, groups)
 
 
-def test_database_port_alone_gives_no_messaging_finding():
-    # 3306 is reported once, by selfManagedDataStoreOnEc2, not here.
-    Config.set(acctKey('ec2::allsgs::us-east-1'), {'sg-1': sg('sg-1', perm(3306)), 'sg-2': sg('sg-2', perm(6379))})
-    d = _instance()
-    d._checkEC2LikelySelfManagedMessaging()
-    assert d.results == {}
+def _inventory(stub, *names):
+    stub.add_response('list_inventory_entries', {'TypeName': 'AWS:Application', 'InstanceId': IID,
+                                                 'Entries': [{'Name': n} for n in names]}, INV)
 
 
-def test_check_falls_back_to_describe_and_skips_unreadable_groups():
-    d = _instance()
-    with Stubber(d.ec2Client) as stub:
-        stub.add_response('describe_security_groups', {'SecurityGroups': [sg('sg-1', perm(5672))]},
-                          {'GroupIds': ['sg-1']})
-        stub.add_client_error('describe_security_groups', 'InvalidGroup.NotFound', expected_params={'GroupIds': ['sg-2']})
-        d._checkEC2LikelySelfManagedMessaging()
-    assert d.results == {'EC2LikelySelfManagedMessaging': [-1, 'Security group accepts RabbitMQ 5672 (sg-1)']}
+def _messaging(obj):
+    obj._checkEC2LikelySelfManagedMessaging()
+    return obj.results.get(KEY)
 
 
-def test_terminated_instances_are_skipped():
-    Config.set(acctKey('ec2::allsgs::us-east-1'), {'sg-1': sg('sg-1', perm(9092))})
-    d = _instance(State={'Name': 'terminated'})
-    d._checkEC2LikelySelfManagedMessaging()
-    assert d.results == {}
+BOTH = [sg('sg-1', perm(9092)), sg('sg-2', perm(5672))]
+
+
+def test_inventory_package_found_is_confirmed():
+    ssm = _client('ssm')
+    with Stubber(ssm) as st:
+        _inventory(st, 'bash', 'confluent-server', 'librdkafka')
+        res = _messaging(_ssm(groups=BOTH, ssm=ssm))
+        st.assert_no_pending_responses()
+    # RabbitMQ 5672 is open but no RabbitMQ package: it is not named.
+    assert res == [-1, 'Confirmed by SSM Inventory: Kafka (confluent-server); security group accepts Kafka 9092 (sg-1)']
+
+
+def test_inventory_package_without_open_port_is_still_confirmed():
+    ssm = _client('ssm')
+    with Stubber(ssm) as st:
+        _inventory(st, 'rabbitmq-server', 'kafka')
+        res = _messaging(_ssm(groups=[sg('sg-1', perm(22))], ssm=ssm))
+    assert res == [-1, 'Confirmed by SSM Inventory: Kafka (kafka), RabbitMQ (rabbitmq-server)']
+
+
+def test_inventory_without_broker_package_does_not_flag_the_port():
+    ssm = _client('ssm')
+    with Stubber(ssm) as st:
+        _inventory(st, 'nginx', 'haproxy', 'python3-kafka', 'rabbitmq-c', 'kafkacat')
+        res = _messaging(_ssm(groups=BOTH, ssm=ssm))
+    assert res[0] == 0 and 'shows no broker server package' in res[1]
+
+
+def test_no_ssm_falls_back_to_likely_ports():
+    assert _messaging(_ssm(managed=False, groups=BOTH)) == [
+        -1, 'Likely, from security group ports only (instance not SSM-managed, no inventory): '
+            'security group accepts Kafka 9092 (sg-1), RabbitMQ 5672 (sg-2)']
+    res = _messaging(_ssm(groups=BOTH, ssmError='AccessDeniedException'))
+    assert res[0] == -1 and res[1].startswith('Likely') and 'AccessDeniedException' in res[1]
+
+
+@pytest.mark.parametrize('error', ['AccessDeniedException', 'InvalidInstanceId', 'ThrottlingException'])
+def test_inventory_error_falls_back_to_likely_and_never_raises(error):
+    ssm = _client('ssm')
+    with Stubber(ssm) as st:
+        st.add_client_error('list_inventory_entries', error, expected_params=INV)
+        res = _messaging(_ssm(groups=[sg('sg-1', perm(9092))], ssm=ssm))
+    assert res == [-1, f'Likely, from security group ports only (inventory not readable ({error})): '
+                       'security group accepts Kafka 9092 (sg-1)']
+
+
+def test_inventory_not_collected_falls_back_to_likely():
+    ssm = _client('ssm')
+    with Stubber(ssm) as st:
+        _inventory(st)
+        res = _messaging(_ssm(groups=[sg('sg-1', perm(5672))], ssm=ssm))
+    assert res[0] == -1 and res[1].startswith('Likely') and 'AWS:Application inventory not collected' in res[1]
+
+
+def test_connection_error_falls_back_to_likely():
+    class Broken:
+        def list_inventory_entries(self, **kw):
+            raise botocore.exceptions.EndpointConnectionError(endpoint_url='https://ssm')
+    res = _messaging(_ssm(groups=[sg('sg-1', perm(9092))], ssm=Broken()))
+    assert res[0] == -1 and 'EndpointConnectionError' in res[1]
+
+
+def test_no_ports_and_no_inventory_gives_no_finding():
+    assert _messaging(_ssm(managed=False, groups=[sg('sg-1', perm(3306))])) is None
+    assert _messaging(_ssm(managed=False, groups=None)) is None   # unreadable groups
+
+
+def test_both_checks_share_one_inventory_read():
+    ssm = _client('ssm')
+    with Stubber(ssm) as st:
+        _inventory(st, 'kafka', 'mysql-server')   # one response only: a second call would fail
+        obj = _ssm(groups=[sg('sg-1', perm(9092), perm(3306))], ssm=ssm)
+        obj._checkSelfManagedDataStoreOnEc2()
+        obj._checkEC2LikelySelfManagedMessaging()
+        st.assert_no_pending_responses()
+    assert obj.results['selfManagedDataStoreOnEc2'][1].startswith('Data store server package(s) installed: mysql-server')
+    assert obj.results[KEY][1].startswith('Confirmed by SSM Inventory: Kafka (kafka)')
+
+
+def test_inventory_pages_are_all_read():
+    ssm = _client('ssm')
+    with Stubber(ssm) as st:
+        st.add_response('list_inventory_entries', {'TypeName': 'AWS:Application', 'InstanceId': IID,
+                                                   'Entries': [{'Name': 'bash'}], 'NextToken': 't1'}, INV)
+        st.add_response('list_inventory_entries', {'TypeName': 'AWS:Application', 'InstanceId': IID,
+                                                   'Entries': [{'Name': 'kafka_2.13'}]}, dict(INV, NextToken='t1'))
+        res = _messaging(_ssm(groups=[sg('sg-1', perm(22))], ssm=ssm))
+        st.assert_no_pending_responses()
+    assert res == [-1, 'Confirmed by SSM Inventory: Kafka (kafka_2.13)']
+
+
+@pytest.mark.parametrize('name, engine', [
+    ('kafka', 'Kafka'), ('Kafka-Server', 'Kafka'), ('confluent-server', 'Kafka'), ('confluent-kafka-2.12', 'Kafka'),
+    ('confluent-platform', 'Kafka'), ('rabbitmq-server', 'RabbitMQ'), ('RabbitMQ Server 3.12.0', 'RabbitMQ'),
+    ('kafka_2.13', 'Kafka'), ('kafka_2.13-3.6.0', 'Kafka'), ('apache-kafka', 'Kafka'),
+    ('confluent-kafka-server', 'Kafka'), ('confluent-community-2.13', 'Kafka'),
+    ('librdkafka', None), ('python3-kafka', None), ('kafkacat', None), ('confluent-kafka-python', None),
+    ('librdkafka1', None), ('librdkafka-devel', None), ('kcat', None), ('kafka-python', None),
+    ('confluent-librdkafka', None), ('confluent-schema-registry', None), ('kafka-clients', None),
+    ('rabbitmq-c', None), ('amqp-tools', None), ('librabbitmq4', None), ('python3-pika', None)])
+def test_broker_package_names(name, engine):
+    got = [e for e, pats in MESSAGING_PACKAGES.items() if any(p.search(name.lower()) for p in pats)]
+    assert got == ([engine] if engine else [])
 
 
 def test_reporter_and_pathways_cover_the_managed_track():
     with open(os.path.join(ROOT, 'services', 'ec2', 'ec2.reporter.json'), encoding='utf-8') as f:
         rep = json.load(f)
-    methods = {m[6:].lower() for m in dir(Ec2Instance) if m.startswith('_check')}
+    methods = {m[6:].lower() for m in dir(Ec2SSM) if m.startswith('_check')}
     assert [k for k in rep if k.startswith('EC2LikelySelfManaged')] == ['EC2LikelySelfManagedMessaging']
     assert rep['EC2LikelySelfManagedMessaging']['criticality'] == 'I'
     assert 'ec2likelyselfmanagedmessaging' in methods   # --rules filter matches the method name
@@ -163,6 +246,35 @@ def test_data_store_finding_maps_to_its_engine_pathway():
     assert p['ec2-cache-to-elasticache']['count'] == 2
     assert 'ec2-mongo-to-docdb' not in p
     assert {t['id'] for t in result['tracks']} == {'managed'}
+
+
+def test_confirmed_counts_inventory_evidence_per_engine():
+    detail = {'us-east-1': {
+        'SSM::i-1': {'EC2LikelySelfManagedMessaging': 'Confirmed by SSM Inventory: Kafka (kafka); security group accepts Kafka 9092 (sg-1)',
+                     'selfManagedDataStoreOnEc2': 'Data store server package(s) installed: redis; '
+                                                  'security group opens MySQL/MariaDB 3306 (sg-1)'},
+        'SSM::i-2': {'EC2LikelySelfManagedMessaging': 'Likely, from security group ports only (instance not SSM-managed, '
+                                                      'no inventory): security group accepts Kafka 9092 (sg-1), RabbitMQ 5672 (sg-1)',
+                     'selfManagedDataStoreOnEc2': {'value': 'Data store server package(s) installed: mysql-server', 'shortDesc': 'x'}},
+    }}
+    p = _pathways(buildPathways([], loadPathways(), details={'ec2': detail}))
+    assert (p['ec2-kafka-to-msk']['count'], p['ec2-kafka-to-msk']['confirmed']) == (2, 1)
+    assert (p['ec2-rabbitmq-to-amazonmq']['count'], p['ec2-rabbitmq-to-amazonmq']['confirmed']) == (1, 0)
+    assert (p['ec2-cache-to-elasticache']['count'], p['ec2-cache-to-elasticache']['confirmed']) == (1, 1)
+    # i-1 has MySQL by port only (after the ';'); i-2 has it in inventory.
+    assert (p['ec2-db-to-rds']['count'], p['ec2-db-to-rds']['confirmed']) == (2, 1)
+
+
+def test_real_messaging_text_maps_to_badges():
+    ssm = _client('ssm')
+    with Stubber(ssm) as st:
+        _inventory(st, 'rabbitmq-server')
+        confirmed = _messaging(_ssm(groups=BOTH, ssm=ssm))[1]
+    likely = _messaging(_ssm(managed=False, groups=BOTH))[1]
+    detail = {'us-east-1': {'SSM::i-1': {KEY: confirmed}, 'SSM::i-2': {KEY: likely}}}
+    p = _pathways(buildPathways([], loadPathways(), details={'ec2': detail}))
+    assert (p['ec2-rabbitmq-to-amazonmq']['count'], p['ec2-rabbitmq-to-amazonmq']['confirmed']) == (2, 1)
+    assert (p['ec2-kafka-to-msk']['count'], p['ec2-kafka-to-msk']['confirmed']) == (1, 0)
 
 
 def test_enriched_detail_matches_the_value_not_the_short_description():

@@ -61,7 +61,7 @@
     "ec2.EC2Graviton": "Cost optimization check; no framework here has a general cost control (AAIL cost items cover agentic AI only).",
     "ec2.EC2HighUtilization": "Performance tuning check; no framework here has a matching performance control.",
     "ec2.EC2InstanceStoreUsage": "Performance tuning check; no framework here has a matching performance control.",
-    "ec2.EC2LikelySelfManagedMessaging": "Modernization hint inferred from security group ports; no framework control covers moving to a managed service.",
+    "ec2.EC2LikelySelfManagedMessaging": "Modernization hint from SSM Inventory, or from security group ports when there is no inventory; no framework control covers moving to a managed service.",
     "ec2.EC2LowUtilization": "Cost optimization check; no framework here has a general cost control (AAIL cost items cover agentic AI only).",
     "ec2.EC2NewGen": "Cost optimization check; no framework here has a general cost control (AAIL cost items cover agentic AI only).",
     "ec2.EC2SGNumber": "Operational hygiene check; no framework control text clearly covers it.",
