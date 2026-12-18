@@ -49,86 +49,26 @@ Running this tool is free as it is covered under the AWS Free Tier. If you have 
 ## Prerequisites
 1. Please review the [DISCLAIMER](./docs/DISCLAIMER.md) before proceeding. 
 2. You must have an existing AWS Account.
-3. You must have an IAM User (or role) with these permissions. They let Service Screener read your settings, not your data (no S3 objects, DynamoDB items, secret values or your parameter values):
-   - The AWS managed policies [SecurityAudit](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/SecurityAudit.html) and [ViewOnlyAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/ViewOnlyAccess.html)
-   - One small policy with the read-only calls those two miss: [docs/iam/ServiceScreenerExtraRead.json](docs/iam/ServiceScreenerExtraRead.json). Create it as a customer managed policy (IAM console > Policies > Create policy > JSON, paste the file) and attach it.
+3. You must have an IAM User (or role) with these permissions. They read your settings, not your data. Details, optional policies and cross-account needs: [docs/iam/README.md](docs/iam/README.md).
+   - AWS managed policies [SecurityAudit](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/SecurityAudit.html) and [ViewOnlyAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/ViewOnlyAccess.html)
+   - [docs/iam/ServiceScreenerExtraRead.json](docs/iam/ServiceScreenerExtraRead.json), as a customer managed policy
    - AWSCloudShellFullAccess
-   - cloudformation:CreateStack
-   - cloudformation:DeleteStack
+   - cloudformation:CreateStack and cloudformation:DeleteStack
 
-   A test keeps the policy in step with the code: `python3 scripts/iam_policy_sync.py` lists every AWS call the scanner makes and what allows it.
-
-   The extra policy allows `ssm:GetParameter` and `ssm:GetParametersByPath` only on AWS public parameters (`arn:aws:ssm:*::parameter/aws/service/*`), for the ECS agent version, EKS AMI release and Compute Optimizer region checks. It cannot read your own parameters; the ECS secret reference check uses parameter metadata (`ssm:DescribeParameters`) instead.
-
-   A few checks need a read that can return data, so this setup leaves it out. Those checks then say `Unable to evaluate` or are skipped, and the rest of the scan runs as normal: `logs:StartQuery` and `logs:GetQueryResults` (Lambda memory size; they read the Lambda `REPORT` log lines) and `glue:GetConnections` (Glue connection checks; it can return connection passwords). To run those checks, also attach the optional [docs/iam/ServiceScreenerOptionalDataRead.json](docs/iam/ServiceScreenerOptionalDataRead.json). No template attaches it by default.
-
-   The old setup, the AWS managed `ReadOnlyAccess` policy, still works and also covers those checks, but it can read data in many services.
-
-   - (Optional) To write the WAFS results into the AWS Well-Architected Tool (`--others '{"WA": ...}'`), also attach [docs/iam/ServiceScreenerWAToolSync.json](docs/iam/ServiceScreenerWAToolSync.json).
-
-   The CloudTrail threat-detection checks read a capped sample of `cloudtrail:LookupEvents` (event name and identity only), bounded to 60 seconds per scan in total.
-
-4. (Optional) If you need to run cross-account operations, additional permissions are required:
-   - iam:SetSecurityTokenServicePreferences
-
-### Why CloudFormation Permissions Are Required
-
-Service Screener creates a temporary, empty CloudFormation stack during each run for audit and compliance purposes. This stack:
-
-- **Contains no actual resources** - It's an empty "marker" stack that incurs no cost
-- **Provides audit trail** - Creates a record in CloudFormation history of when Service Screener was executed
-- **Enables compliance tracking** - Allows organizations to track security assessment activities
-- **Supports partner integrations** - Enables tracking for AWS Partner evaluations (MPE)
-
-The stack is automatically created at the start of each run with a unique name (format: `ssv2-xxxxxxxxxxxx`) and is automatically deleted when the assessment completes. The stack remains visible in CloudFormation history (when viewing "Deleted" stacks) for audit purposes. This approach leverages AWS's built-in audit capabilities without requiring additional logging infrastructure.
+Each run creates and deletes an empty CloudFormation stack as an audit marker ([why](docs/iam/README.md#why-cloudformation-permissions-are-required)).
 
 ## Installing service-screener V2
-1. [Log in to your AWS account](https://docs.aws.amazon.com/cloudshell/latest/userguide/getting-started.html#start-session) using the IAM User with sufficient permissions described above. 
-2. Launch [AWS CloudShell](https://docs.aws.amazon.com/cloudshell/latest/userguide/getting-started.html#launch-region-shell) in any region. 
-3. In the AWS CloudShell terminal, run this script to update python version to 3.13:
-  ``` bash
-   sudo yum install python3.13 -y
-   ```
-4. In the same CloudShell terminal, run this script to install the dependencies:
-   ``` bash
-   cd /tmp
-   python3.13 -m venv .
-   source bin/activate
-   python3.13 -m pip install --upgrade pip
-   rm -rf service-screener-v2
-   git clone https://github.com/aws-samples/service-screener-v2.git
-   cd service-screener-v2
-   pip install -r requirements.txt
-   python3.13 scripts/unzip_botocore_lambda_runtime.py
-   
-   # Build the Cloudscape UI (the report UI; needs Node.js 22.22 or later)
-   cd cloudscape-ui
-   npm install
-   npm run build
-   cd ..
-   
-   alias screener='python3 $(pwd)/main.py'
-   ```
-
-   **Note:** The Cloudscape UI build takes approximately 30-60 seconds. AWS CloudShell comes with Node.js pre-installed, but AWS does not publish which version, and the build needs Node.js 22.22 or later. Check it with `node --version`. If it is older, `npm install` stops with an error that says so. Install a newer Node.js with [nvm](https://github.com/nvm-sh/nvm) (it goes in your home folder, so it stays across CloudShell sessions), then run the build step again:
-   ``` bash
-   curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.41.0/install.sh | bash
-   source ~/.nvm/nvm.sh
-   cd /tmp/service-screener-v2/cloudscape-ui
-   nvm install        # reads .nvmrc
-   npm install
-   npm run build
-   cd ..
-   ```
-   In a new CloudShell session, run `source ~/.nvm/nvm.sh` before you build again.
-
-   **Important:** If you skip the Cloudscape UI build step, the scan still works, but `index.html` is the AdminLTE report. To get the Cloudscape UI, complete the build step above. Rebuild it after you update the code.
-
-5. (Recommended for large accounts or long scans) CloudShell vends credentials through a local proxy that can get overwhelmed under sustained load, causing a scan to fail with `CredentialRetrievalError`. Export static credentials once before running Service Screener to avoid depending on that proxy for the rest of the scan:
-   ``` bash
-   eval "$(aws configure export-credentials --format env)"
-   ```
-   **Note:** These exported credentials expire with your CloudShell session token (typically 1-3 hours). If a scan runs longer than that, re-run this command and restart the scan.
+[Log in to your AWS account](https://docs.aws.amazon.com/cloudshell/latest/userguide/getting-started.html#start-session) with the IAM User above, launch [AWS CloudShell](https://docs.aws.amazon.com/cloudshell/latest/userguide/getting-started.html#launch-region-shell) in any region, and run:
+``` bash
+git clone https://github.com/aws-samples/service-screener-v2.git /tmp/service-screener-v2
+bash /tmp/service-screener-v2/scripts/install.sh
+screener --regions ap-southeast-1
+```
+- The script installs Python 3.13 if needed, makes a venv in `/tmp/service-screener-v2/.venv`, builds the Cloudscape UI (30-60 seconds) and adds a `screener` command. It is safe to run again; `bash scripts/install.sh --help` lists its options, such as `install.sh --no-ui` to skip the UI build (the scan then writes the AdminLTE report).
+- The UI needs Node.js 22.22 or later. If CloudShell's Node.js is older, the script installs nvm v0.41.0 in your home folder and the version in `cloudscape-ui/.nvmrc`.
+- CloudShell clears `/tmp` between sessions. In a new session, clone and run the script again. After `git pull`, run the script again to rebuild the UI.
+- For long scans, run `eval "$(aws configure export-credentials --format env)"` first to avoid `CredentialRetrievalError`.
+- Manual steps and troubleshooting: [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Using Service Screener
 When running Service Screener, you will need to specify the regions and services you would like it to run on. For the full list of services currently supported, please see "SERVICES_IDENTIFIER_MAPPING" in [Config.py](./utils/Config.py).

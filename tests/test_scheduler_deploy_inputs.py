@@ -126,10 +126,12 @@ def test_quotes_and_backslashes_are_stored_as_typed(tmp_path):
     assert item['crossAccounts'] == {'S': cross}
 
 
-def test_deploy_sh_has_no_shellcheck_warnings():
+def test_shell_scripts_have_no_shellcheck_warnings():
+    # One test for deploy.sh and scripts/install.sh, so a host without shellcheck skips once
     shellcheck = shutil.which('shellcheck')
     if shellcheck is None:
         pytest.skip('needs shellcheck')
-    proc = subprocess.run([shellcheck, '-S', 'warning', DEPLOY], capture_output=True,
+    install = os.path.join(ROOT, 'scripts', 'install.sh')
+    proc = subprocess.run([shellcheck, '-S', 'warning', DEPLOY, install], capture_output=True,
                           text=True, timeout=60)
     assert proc.returncode == 0, proc.stdout

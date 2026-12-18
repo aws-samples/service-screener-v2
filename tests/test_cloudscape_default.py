@@ -99,10 +99,10 @@ def test_build_missing_adminlte_is_index_and_hint_is_printed(env):
     assert 'cd cloudscape-ui && npm install && npm run build' in warnings[0]
 
 
-def test_hint_uses_the_readme_build_commands():
-    with open(os.path.join(ROOT, 'README.md'), encoding='utf-8') as f:
-        readme = f.read()
-    assert 'cd cloudscape-ui\n   npm install\n   npm run build\n   cd ..' in readme
+def test_hint_uses_the_install_doc_build_commands():
+    with open(os.path.join(ROOT, 'docs', 'INSTALL.md'), encoding='utf-8') as f:
+        doc = f.read()
+    assert 'cd cloudscape-ui\n   npm install\n   npm run build\n   cd ..' in doc
     assert 'cd cloudscape-ui && npm install && npm run build && cd ..' in OutputGenerator.CLOUDSCAPE_BUILD_HINT
 
 

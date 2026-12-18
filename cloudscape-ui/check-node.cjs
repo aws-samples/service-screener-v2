@@ -22,7 +22,7 @@ function check(version) {
     if ((have[i] || 0) < want[i]) {
       return 'ERROR: Node.js ' + version + ' is too old for the Cloudscape UI; it needs Node.js ' +
         want.join('.') + ' or later (see cloudscape-ui/.nvmrc). ' +
-        'Install it with nvm (README, "Installing service-screener V2"), then run this command again.';
+        'Run scripts/install.sh, or install it with nvm (docs/INSTALL.md, "Node.js is too old"), then run this command again.';
     }
   }
   return null;
