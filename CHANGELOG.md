@@ -21,6 +21,7 @@ How to cut a release: [docs/RELEASING.md](docs/RELEASING.md).
 - A repeat scan with a matching checkpoint and no terminal on stdin (scheduler, MCP, CI) no longer crashes with `EOFError` at the resume prompt. It starts a fresh scan, the same as `--resume 0`, and prints one line saying so. Pass `--resume 1` to resume. Interactive runs still ask.
 - **EKS:** a cluster deleted between `list_clusters` and `describe_cluster` (or `list_tags_for_resource`) no longer fails the whole EKS scan. That cluster is skipped with one info line; the other clusters are still scanned.
 - `tests/emulator/test_emu_eks.py` waits for each test's cluster to be deleted, so the next test's scan no longer reads a cluster that disappears mid-scan.
+- Scheduler: `cdk synth` now installs openpyxl into the result-processor Lambda, so it no longer fails with `No module named 'openpyxl'` when the manual `pip install -t .` step was skipped. No Docker needed.
 
 ## 2.6.0 - 2026-12-19
 

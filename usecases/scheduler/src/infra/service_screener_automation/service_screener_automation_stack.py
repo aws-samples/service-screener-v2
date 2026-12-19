@@ -21,8 +21,14 @@ from aws_cdk import (
     CustomResource,
     CfnOutput,
     Annotations,
-    Fn
+    AssetHashType,
+    BundlingOptions,
+    Fn,
+    ILocalBundling,
 )
+import jsii
+import shutil
+import sys
 from aws_solutions_constructs.aws_eventbridge_lambda import EventbridgeToLambda
 from aws_cdk.aws_lambda_python_alpha import (
     PythonFunction,
@@ -61,6 +67,45 @@ def _git(*args):
     except (OSError, subprocess.SubprocessError):
         return ""
     return out.stdout.strip()
+
+# Source files only: tests write __pycache__ into the Lambda folders
+LAMBDA_EXCLUDE = ["__pycache__", "*.pyc"]
+
+@jsii.implements(ILocalBundling)
+class PipLocalBundling:
+    """Bundle a Lambda folder at synth time with this Python's pip, no Docker.
+
+    pip downloads Linux wheels for the Lambda's Python version, so it works on
+    macOS, Windows and CloudShell alike. shortcut: binary-only wheels for x86_64;
+    fine for pure-Python packages such as openpyxl, revisit for C extensions on arm64.
+    """
+
+    def __init__(self, source, python_version):
+        self.source = source
+        self.python_version = python_version
+
+    def try_bundle(self, output_dir, _options):
+        shutil.copytree(self.source, output_dir, dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns(*LAMBDA_EXCLUDE))
+        cmd = [sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
+               "-r", path.join(self.source, "requirements.txt"), "--target", output_dir,
+               "--platform", "manylinux2014_x86_64", "--implementation", "cp",
+               "--python-version", self.python_version, "--only-binary=:all:", "--no-compile"]
+        # Fixed arguments, no shell. False makes CDK fall back to Docker bundling.
+        return subprocess.run(cmd, check=False).returncode == 0  # nosec B603
+
+def pythonCode(folder, runtime):
+    """Lambda code from folder with its requirements.txt installed into the asset."""
+    version = runtime.name.removeprefix("python")
+    return lambda_.Code.from_asset(folder,
+        exclude=LAMBDA_EXCLUDE,
+        # Hash the source, not the output: the same commit gives the same asset
+        asset_hash_type=AssetHashType.SOURCE,
+        bundling=BundlingOptions(
+            image=runtime.bundling_image,
+            command=["bash", "-c", "pip install -r requirements.txt -t /asset-output && cp -au . /asset-output"],
+            local=PipLocalBundling(folder, version),
+        ))
 
 def sourceRepo():
     """Public GitHub HTTPS URL CodeBuild clones the source from."""
@@ -358,11 +403,13 @@ class ServiceScreenerAutomationStack(Stack):
                 
         #     }
         # )
+        results_runtime = lambda_.Runtime.PYTHON_3_13
         results_fn = lambda_.Function(self, "ScreenerResultsProcessor",
-            runtime=lambda_.Runtime.PYTHON_3_13,
+            runtime=results_runtime,
             retry_attempts=1,
             handler="resultProcesser.lambda_handler",
-            code=lambda_.Code.from_asset(path.join(dirname, "../../lambda/ssv2_resultProcesser")),
+            # openpyxl from requirements.txt is installed into the asset at synth time
+            code=pythonCode(path.normpath(path.join(dirname, "../../lambda/ssv2_resultProcesser")), results_runtime),
             timeout=Duration.minutes(5),
             log_group=self.functionLogs("ScreenerResultsProcessor"),
             environment={

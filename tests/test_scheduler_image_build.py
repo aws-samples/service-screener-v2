@@ -47,7 +47,8 @@ def tpl(monkeypatch):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv('SSV2_REF', SHA)
     monkeypatch.setenv('SSV2_REPO', 'https://github.com/aws-samples/service-screener-v2.git')
-    stack = ssa.ServiceScreenerAutomationStack(cdk.App(), 'T', env=cdk.Environment(account='111122223333', region='us-east-1'))
+    # Skip Lambda bundling (pip): tests/test_scheduler_lambda_bundle.py covers it
+    stack = ssa.ServiceScreenerAutomationStack(cdk.App(context={'aws:cdk:bundling-stacks': []}), 'T', env=cdk.Environment(account='111122223333', region='us-east-1'))
     return assertions.Template.from_stack(stack).to_json()
 
 

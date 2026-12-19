@@ -140,14 +140,14 @@ export BUCKET_NAME=screener-results
 
 cd usecases/scheduler/src/infra
 pip install -r requirements.txt
-(cd ../lambda/ssv2_resultProcesser && pip install -r requirements.txt -t .)
 cdk synth > /dev/null
 cdk bootstrap                         # only if CDKToolkit is missing in this region
 cdk deploy --require-approval never
 ```
 
-Do not skip the `ssv2_resultProcesser` install. Without it the deploy works, but the result
-Lambda fails on every scan with `No module named 'openpyxl'` and no email is sent.
+`cdk synth` runs `pip` from the venv to put `ssv2_resultProcesser/requirements.txt`
+(openpyxl) into that Lambda's package. It needs network to PyPI, not Docker. If that `pip`
+fails, CDK tries Docker instead, and without Docker the synth stops with the pip error.
 
 Running the repo's tests writes `__pycache__` into the Lambda folders. That changes the
 asset hash, so `cdk diff` shows Lambda updates you did not make. Delete those folders first.

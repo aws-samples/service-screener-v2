@@ -35,7 +35,8 @@ def _template(monkeypatch, **env):
     monkeypatch.setenv('SSV2_REF', SHA)
     for k, v in env.items():
         monkeypatch.setenv(k, v)
-    app = cdk.App()
+    # Skip Lambda bundling (pip): tests/test_scheduler_lambda_bundle.py covers it
+    app = cdk.App(context={'aws:cdk:bundling-stacks': []})
     stack = ssa.ServiceScreenerAutomationStack(app, 'T', env=cdk.Environment(account='111122223333', region='us-east-1'))
     return assertions.Template.from_stack(stack).to_json()
 
