@@ -26,8 +26,9 @@ Two small writes are by design:
 
 ## Prerequisites
 
-- Python 3.9 to 3.15. CI tests 3.13, 3.14 and 3.15. Use one of those if you can.
-- `boto3>=1.44.16` (from `requirements.txt`). Older botocore drops fields some checks need.
+- Python 3.10 to 3.15 (boto3 needs 3.10). CI tests 3.13, 3.14 and 3.15. Use one of those if you can.
+- `boto3` and `botocore` pinned together in `requirements.txt` (1.44.16 or newer). Older
+  botocore drops fields some checks need.
 - Node.js 22.22+ and npm, to build the Cloudscape UI (the default report) once at setup.
   If `cloudscape-ui/dist/index.html` is missing, the scan writes the AdminLTE report as
   `index.html` and prints the build command. The scan never runs npm itself, so rebuild

@@ -32,6 +32,7 @@ import argparse
 import ast
 import csv
 import fnmatch
+import functools
 import html
 import json
 import os
@@ -292,9 +293,16 @@ def dataReadProblems(path=EXTRA_FILE):
     return out
 
 
+@functools.lru_cache(maxsize=None)
+def _pattern(p):
+    # fnmatch caches only 256 compiled patterns on Python 3.10 (3.12 caches 32,768); SecurityAudit has
+    # about 1,500, so fnmatchcase recompiled each one on every call (37 s, not 0.2 s).
+    return re.compile(fnmatch.translate(p.lower())).match
+
+
 def matches(action, patterns):
     a = action.lower()
-    return any(fnmatch.fnmatchcase(a, p.lower()) for p in patterns)
+    return any(_pattern(p)(a) for p in patterns)
 
 
 def coverage(action, managed, extra, optional):

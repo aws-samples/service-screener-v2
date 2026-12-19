@@ -1,7 +1,7 @@
 from setuptools import setup, find_packages
 setup(
     name='ServiceScreenerV2', 
-    version='2.0',
+    version='2.6.0',
     author='AWS Service Screener',
     author_email='aws-gh-ss@amazon.com',
     url='https://github.com/aws-samples/service-screener-v2/',

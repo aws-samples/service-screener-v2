@@ -11,8 +11,8 @@ class Config:
 
     ADVISOR = {
         'TITLE': 'Service Screener',
-        'VERSION': '2.5.0',
-        'LAST_UPDATE': '30-Mar-2026'
+        'VERSION': '2.6.0',
+        'LAST_UPDATE': '19-Dec-2026'
     }
 
     ADMINLTE = {

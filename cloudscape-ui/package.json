@@ -1,6 +1,6 @@
 {
   "name": "service-screener-cloudscape-ui",
-  "version": "1.0.0",
+  "version": "2.6.0",
   "type": "module",
   "engines": {
     "node": ">=22.22.0"

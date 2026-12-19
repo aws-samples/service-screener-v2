@@ -150,3 +150,16 @@ def test_extra_policy_fits_managed_policy_limit():
     # Customer managed policies allow 6,144 characters, whitespace not counted
     doc = json.dumps(ips.load(ips.EXTRA_FILE), separators=(',', ':'))
     assert len(doc) < 6144
+
+
+def test_matches_compiles_each_pattern_once():
+    # SecurityAudit has ~1,500 patterns; fnmatch's own cache holds 256 on Python 3.10,
+    # where recompiling them made the scan-role check run out of time.
+    pats = ips.load(ips.MANAGED_FILE)['SecurityAudit']['actions']
+    assert len(pats) > 256
+    assert ips.matches('S3:GetBucketPolicy', ['s3:get*'])
+    assert not ips.matches('s3:GetObject', ['s3:getbucket*'])
+    ips._pattern.cache_clear()
+    for _ in range(2):
+        ips.matches('zzz:none', pats)
+    assert ips._pattern.cache_info().misses == len(set(pats))

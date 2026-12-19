@@ -4,97 +4,138 @@ All notable changes to Service Screener v2 are listed here.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+How to cut a release: [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+Nothing yet.
+
+## 2.6.0 - <date TBD by user>
+
+Changes since 2.5.0 (30 March 2026). 2.5.0 had 558 checks across 21 services. Checks and
+services added from April to November 2026 by direct commits (for example ACM, CodeBuild,
+EMR, Athena, AppSync, Access Analyzer, Security Hub and Inspector) are in the counts below
+but not listed one by one; the lists cover the pull requests named.
+
 ### Highlights
 
-- Runs on Python 3.14. Python 3.9 to 3.13 work as before.
-- New checks for EKS, EBS, Glue and Bedrock, and rule updates for AWS re:Invent 2026 launches.
-- Public-access checks for SQS, S3, SNS, Secrets Manager, ECR, EventBridge, EFS and API Gateway now read the policy the same way, with fewer false results.
-- Reports escape AWS names and tags, and open outside links safely.
-- The scheduler use case uses fewer IAM permissions and builds its scan image from this repo's source.
+- The Cloudscape report is now the default. `--beta` is retired. kuettai/service-screener-v2#114
+- The scan needs less access: `SecurityAudit` + `ViewOnlyAccess` + a small extra-read policy, not `ReadOnlyAccess`. kuettai/service-screener-v2#120
+- At scan start the scan checks its own role and warns if it can do too much or too little. kuettai/service-screener-v2#124
+- Install with one script: `scripts/install.sh`. kuettai/service-screener-v2#123
+- 1,386 checks across 58 services (558 across 21 at 2.5.0). About 135 of them came in December 2026 (1,251 on 1 December). kuettai/service-screener-v2#111 kuettai/service-screener-v2#113 kuettai/service-screener-v2#80
+- The Modernize page is rebuilt from scan findings. kuettai/service-screener-v2#116
+- New `--scan-groups` scans a named subset of services. kuettai/service-screener-v2#105
+- New Findings by Check page in the report. kuettai/service-screener-v2#101
+- Python dependencies are pinned to exact versions. Runs on Python 3.10 to 3.15.
 
 ### Upgrade notes and behaviour changes
 
 Read these before you upgrade.
 
-- **Python 3.14 is supported.** On Linux the scan now starts its workers with `fork`, so 3.14 no longer crashes at start. ([#71](https://github.com/kuettai/service-screener-v2/pull/71))
-- **boto3 1.44.16 or newer is required.** Run `pip install -r requirements.txt` again. `bedrockNoAiBudget` needs 1.44.17; below that it finds no budgets. ([#80](https://github.com/kuettai/service-screener-v2/pull/80))
-- **SQS:** a queue policy that allows `*` and is limited only by source IP or TLS now shows **FAIL** (it was INFO). ([#76](https://github.com/kuettai/service-screener-v2/pull/76))
-- **Glue:** `GlueVersionCurrent` now treats 6.x as current. Jobs on 3.0 to 5.x now **fail** as old. Jobs on 2.0 and below fail as end of life. ([#80](https://github.com/kuettai/service-screener-v2/pull/80))
-- **Lambda:** `lambdaRuntimeUpdate` now reports results. Before, it often skipped itself. It also flags runtimes that have a newer version, such as `python3.9`. Expect new findings. ([#80](https://github.com/kuettai/service-screener-v2/pull/80))
-- **ECR:** an open repository policy statement now shows FAIL. Scoped statements stay INFO. ([#74](https://github.com/kuettai/service-screener-v2/pull/74))
-- **EFS and API Gateway:** the file system policy and resource policy checks now grade the policy itself. Before, any policy passed. ([#75](https://github.com/kuettai/service-screener-v2/pull/75))
-- **RDS SQL Server:** a plain number for `max server memory` no longer crashes the check. You may see new "memory too high" findings that the crash hid. ([#78](https://github.com/kuettai/service-screener-v2/pull/78))
-- **IAM:** the recommended scan permissions are now `SecurityAudit` + `ViewOnlyAccess` + [docs/iam/ServiceScreenerExtraRead.json](docs/iam/ServiceScreenerExtraRead.json), not `ReadOnlyAccess`, so the scan cannot read your data. The cross-account template and the scheduler job role use them; update the stack set and redeploy the scheduler. A few checks that need a data read (Lambda memory size, Glue connections) now say `Unable to evaluate` under the new set; attach the optional [docs/iam/ServiceScreenerOptionalDataRead.json](docs/iam/ServiceScreenerOptionalDataRead.json) to run them (see the README). `ReadOnlyAccess` still works. The ECS secret reference check now looks up SSM parameters with `ssm:DescribeParameters` (metadata) instead of `ssm:GetParameter`, and says `Unable to evaluate` when no reference can be looked up, not a pass.
-- **Scan role check:** at scan start the scan checks the identity it runs as (per account in cross-account runs). It prints a warning and adds the IAM findings `scannerRoleOverPermissive` (admin, `*FullAccess`, `ReadOnlyAccess`, root, write or data-read statements) and `scannerRoleMissingPermissions` (reads the IAM policy simulator says may be missing). Read-only IAM calls, at most about 10 seconds, never stops the scan. Turn it off with `--skip-role-check 1`.
+- **Report:** `index.html` is the Cloudscape report when `cloudscape-ui/dist` is built. The AdminLTE report moves to `index-legacy.html`. If the UI is not built, `index.html` stays AdminLTE and the scan prints a build hint. Scans never run npm now: build the UI once at setup (`scripts/install.sh` does it), and again after `git pull`; the scan warns when the build is older than its source. kuettai/service-screener-v2#114
+- **`--beta` is ignored** and prints a warning. Drop it from your scripts. Content enrichment (AWS blog feeds) now runs whenever the UI is built; turn it off with `--disable-content-enrichment 1`, for example with no internet access. The GenAI "?" button on service pages is gone. kuettai/service-screener-v2#114
+- **Node.js 22.22.0 or newer** is needed to build the report UI (React 19 and React Router 8). The build stops with a clear error on older Node. kuettai/service-screener-v2#98
+- **Dependencies are pinned.** `requirements.txt` now uses exact versions (`==`), with `boto3` and `botocore` 1.45.5 as a pair. Run `pip install -r requirements.txt` again. Python 3.9 no longer works (boto3 needs 3.10).
+- **Python 3.14 is supported.** On Linux the scan now starts its workers with `fork`, so 3.14 no longer crashes at start. kuettai/service-screener-v2#71
+- **IAM:** the recommended scan permissions are now `SecurityAudit` + `ViewOnlyAccess` + [docs/iam/ServiceScreenerExtraRead.json](docs/iam/ServiceScreenerExtraRead.json), not `ReadOnlyAccess`, so the scan cannot read your data. The cross-account template and the scheduler job role use them; update the stack set and redeploy the scheduler. A few checks that need a data read (Lambda memory size, Glue connections) now say `Unable to evaluate` under the new set; attach the optional [docs/iam/ServiceScreenerOptionalDataRead.json](docs/iam/ServiceScreenerOptionalDataRead.json) to run them (see the README). `ReadOnlyAccess` still works. The ECS secret reference check now looks up SSM parameters with `ssm:DescribeParameters` (metadata) instead of `ssm:GetParameter`, and says `Unable to evaluate` when no reference can be looked up, not a pass. kuettai/service-screener-v2#120
+- **Scan role check:** at scan start the scan checks the identity it runs as (per account in cross-account runs). It prints a warning and adds the IAM findings `scannerRoleOverPermissive` (admin, `*FullAccess`, `ReadOnlyAccess`, root, write or data-read statements) and `scannerRoleMissingPermissions` (reads the IAM policy simulator says may be missing). Read-only IAM calls, at most about 10 seconds, never stops the scan. Turn it off with `--skip-role-check 1`. kuettai/service-screener-v2#124
+- **SQS:** a queue policy that allows `*` and is limited only by source IP or TLS now shows **FAIL** (it was INFO). kuettai/service-screener-v2#76
+- **Glue:** `GlueVersionCurrent` now treats 6.x as current. Jobs on 3.0 to 5.x now **fail** as old. Jobs on 2.0 and below fail as end of life. kuettai/service-screener-v2#80
+- **Lambda:** `lambdaRuntimeUpdate` now reports results. Before, it often skipped itself. It also flags runtimes that have a newer version, such as `python3.9`. Expect new findings. kuettai/service-screener-v2#80
+- **ECR:** an open repository policy statement now shows FAIL. Scoped statements stay INFO. kuettai/service-screener-v2#74
+- **EFS and API Gateway:** the file system policy and resource policy checks now grade the policy itself. Before, any policy passed. kuettai/service-screener-v2#75
+- **RDS SQL Server:** a plain number for `max server memory` no longer crashes the check. You may see new "memory too high" findings that the crash hid. kuettai/service-screener-v2#78
+- **EC2 SQL Server and Windows end-of-life checks** now fire. Before, they never fired or crashed. Expect new findings. kuettai/service-screener-v2#117
+- **CloudWatch CIS metric filter checks** (`trailWOMA*`) now pass only when the filter's metric has an alarm. kuettai/service-screener-v2#113
 - **Scheduler use case** (`usecases/scheduler`), before you redeploy:
-  - `sts:AssumeRole` is limited to named roles. If your cross-account role has a custom name, set `CROSS_ACCOUNT_ROLE_NAMES`. The default list is `ServiceScreenerAutomationRole`, `ServiceScreenerAssumeRole` and `OrganizationAccountAccessRole`. ([#78](https://github.com/kuettai/service-screener-v2/pull/78))
-  - The scan image is pinned by digest, not `:latest`. Set `SCREENER_IMAGE` to use your own image; `latest` is refused. ([#78](https://github.com/kuettai/service-screener-v2/pull/78))
-  - The stack adds a new S3 bucket for access logs of the results bucket, and the results bucket now requires TLS. ([#78](https://github.com/kuettai/service-screener-v2/pull/78))
-  - The scheduler and cross-account roles keep only the actions the code calls. The removed actions are listed in the scheduler README. ([#78](https://github.com/kuettai/service-screener-v2/pull/78))
-  - The scan image is now built from this repo's source in CodeBuild at deploy time. The deployed commit must be on GitHub; local changes that are not pushed are not in the image. The new ECR repo is kept after `cdk destroy`. A build costs about $0.03 and runs only when a new commit is deployed. `SCREENER_IMAGE` still overrides it. ([#82](https://github.com/kuettai/service-screener-v2/pull/82))
-  - The scheduler README diagram now shows the CodeBuild and ECR image build and the access-log bucket. ([#85](https://github.com/kuettai/service-screener-v2/pull/85))
-  - The CDK update (`aws-cdk-lib` 2.278) narrows one generated IAM policy and moves generated handlers to newer runtimes. ([#77](https://github.com/kuettai/service-screener-v2/pull/77))
-- **Cross-account role template** (`usecases/crossAccounts`): `ExternalID` must be at least 16 letters or digits. ([#78](https://github.com/kuettai/service-screener-v2/pull/78))
-- **Report UI:** moved to React Router 7. An unknown page address now logs one browser warning. Sankey charts now show a tooltip on hover. ([#77](https://github.com/kuettai/service-screener-v2/pull/77))
+  - `sts:AssumeRole` is limited to named roles. If your cross-account role has a custom name, set `CROSS_ACCOUNT_ROLE_NAMES`. The default list is `ServiceScreenerAutomationRole`, `ServiceScreenerAssumeRole` and `OrganizationAccountAccessRole`. kuettai/service-screener-v2#78
+  - The scan image is built from this repo's source in CodeBuild at deploy time. The deployed commit must be on GitHub. The new ECR repo is kept after `cdk destroy`. A build costs about $0.03 and runs only when a new commit is deployed. `SCREENER_IMAGE` overrides it; `latest` is refused. kuettai/service-screener-v2#78 kuettai/service-screener-v2#82
+  - The stack adds an S3 bucket for access logs of the results bucket, and the results bucket now requires TLS. kuettai/service-screener-v2#78
+  - The scheduler and cross-account roles keep only the actions the code calls. The removed actions are listed in the scheduler README. kuettai/service-screener-v2#78
+  - New network modes for accounts with VPC Block Public Access. The default is unchanged. NAT mode (`SSV2_NETWORK=nat`) costs about $36 a month and `cdk deploy` asks you to confirm it. kuettai/service-screener-v2#87 kuettai/service-screener-v2#97
+  - `deploy.sh` checks `SERVICES`, `REGIONS` and `EMAIL_LIST` as exact names and trims spaces. The Service Quotas permission is no longer needed. kuettai/service-screener-v2#92 kuettai/service-screener-v2#93
+  - The CDK update (`aws-cdk-lib` 2.278) narrows one generated IAM policy and moves generated handlers to newer runtimes. kuettai/service-screener-v2#77
+- **Cross-account role template** (`usecases/crossAccounts`): `ExternalID` must be at least 16 letters or digits. kuettai/service-screener-v2#78
 
-### New checks
+### Added
 
-- EKS `eksVpcFlowLogsDisabled`: the cluster's VPC has no flow logs. ([#79](https://github.com/kuettai/service-screener-v2/pull/79))
-- EKS `eksWorkersInPublicSubnets`: a node group runs in a public subnet. Public subnets given only to the cluster get a review result. ([#79](https://github.com/kuettai/service-screener-v2/pull/79))
-- EBS `EBSAdaptiveVolume`: suggests `io2a` for io2 and `gp3a` for large gp3 volumes. ([#80](https://github.com/kuettai/service-screener-v2/pull/80))
-- EBS `EBSTrimDisabled`: TRIM is off on a volume that has snapshots. ([#80](https://github.com/kuettai/service-screener-v2/pull/80))
-- EBS `EBSMultiAZCandidate`: info only. ([#80](https://github.com/kuettai/service-screener-v2/pull/80))
-- Glue `GlueGravitonWorker`: a Glue 6.0+ job does not use Graviton workers. ([#80](https://github.com/kuettai/service-screener-v2/pull/80))
-- Bedrock `bedrockNoAiBudget`: Bedrock is in use but there is no AI cost budget. Budgets kept in an Organizations management account are not seen from member accounts. ([#80](https://github.com/kuettai/service-screener-v2/pull/80))
+- 118 new checks that cover 140 Prowler checks we lacked, across EC2, IAM, S3, CloudTrail, CloudWatch, KMS, Bedrock and more; all read-only. kuettai/service-screener-v2#111
+- 7 checks for secrets in plain text (API Gateway stage variables, CloudFormation outputs, Step Functions, Glue, SageMaker) and `iam.noSupportRole`. kuettai/service-screener-v2#113
+- Modernize page built from scan findings: Graviton, newer generation, end of life and more. No new AWS calls. kuettai/service-screener-v2#116
+- Modernize "Self-managed to managed" track and Cost Optimization Hub savings. kuettai/service-screener-v2#118
+- `EC2LikelySelfManagedMessaging` reads SSM Inventory first; the page shows Confirmed or Likely. kuettai/service-screener-v2#119
+- `--scan-groups` to scan named groups of services; `--scan-groups list` shows them. kuettai/service-screener-v2#105
+- Findings by Check page: one row per check with its count. kuettai/service-screener-v2#101
+- `scripts/install.sh`: one command sets up Python, the venv, the UI and a `screener` command. kuettai/service-screener-v2#123
+- Scan role self-check (`scannerRoleOverPermissive`, `scannerRoleMissingPermissions`). kuettai/service-screener-v2#124
+- Least-privilege IAM policy files in `docs/iam/` and `scripts/iam_policy_sync.py` to keep them in step with the code. kuettai/service-screener-v2#120
+- EKS checks `eksVpcFlowLogsDisabled` and `eksWorkersInPublicSubnets`. kuettai/service-screener-v2#79
+- EBS `EBSAdaptiveVolume`, `EBSTrimDisabled`, `EBSMultiAZCandidate`; Glue `GlueGravitonWorker`; Bedrock `bedrockNoAiBudget`. kuettai/service-screener-v2#80
+- Bedrock long-term API key checks and GuardDuty AI Protection coverage. kuettai/service-screener-v2#68
+- New EC2 and EKS checks, the IRDAI insurance framework and a WAFR report download. kuettai/service-screener-v2#64
+- `WAFS2027` framework support. aws-samples/service-screener-v2#275
+- 64 framework mappings for new and older rules; unmapped rules are listed in `frameworks/not_mappable.json`. kuettai/service-screener-v2#83
+- `scripts/local-gate.sh` runs the pull request checks locally, with `--e2e` for the emulator scan. kuettai/service-screener-v2#121
+- End-to-end scan on the AWS Emulator in CI, covering 42 services. kuettai/service-screener-v2#72
+- CI test workflow: pytest on Python 3.13 to 3.15, report UI tests and build, Bandit. kuettai/service-screener-v2#70 kuettai/service-screener-v2#99
+- `AGENTS.md` guides for coding agents and `docs/dev-agents.md`. kuettai/service-screener-v2#86 kuettai/service-screener-v2#90
+- This changelog and `docs/RELEASING.md`. kuettai/service-screener-v2#84
 
-Framework mappings: 64 new entries across 9 frameworks, covering the new EKS checks, `bedrockNoAiBudget`, `EBSMultiAZCandidate` and 43 older rules. Rules with no mapping are listed with a reason in `frameworks/not_mappable.json`. ([#83](https://github.com/kuettai/service-screener-v2/pull/83))
+### Changed
 
-The EKS checks need only `ec2:DescribeFlowLogs` and `ec2:DescribeRouteTables`, both in `ReadOnlyAccess`.
+- Cloudscape is the default report; AdminLTE moves to `index-legacy.html`. kuettai/service-screener-v2#114
+- Recommended scan permissions: `SecurityAudit` + `ViewOnlyAccess` + extra-read policy. kuettai/service-screener-v2#120
+- README install is 24 lines, not 84; the long steps move to `docs/INSTALL.md` and `docs/iam/README.md`. kuettai/service-screener-v2#123
+- Python dependencies pinned with `==`; `boto3` and `botocore` 1.45.5 as a pair.
+- Report UI: React 19, React Router 8, Cloudscape components 3.0.1434; Node.js 22.22+ to build. kuettai/service-screener-v2#91 kuettai/service-screener-v2#98
+- Report UI: `recharts` 3 and `jsdom` 28; Sankey charts show a tooltip. kuettai/service-screener-v2#77
+- Re:Invent 2026 rule updates: S3 default storage class, Athena DuckDB, Glue 6, EBS `gp3a`/`io2a`, Lambda runtimes. kuettai/service-screener-v2#80
+- SNS, Secrets Manager, ECR and EventBridge public-access checks share one policy helper. kuettai/service-screener-v2#74
+- Scheduler image is built from repo source in CodeBuild. kuettai/service-screener-v2#82
+- Scheduler network modes for VPC Block Public Access. kuettai/service-screener-v2#87
+- The e2e scan uses AWS Emulator 1.0.1288, which takes Athena as rest-json. kuettai/service-screener-v2#115
+- Dependabot watches pip, npm and GitHub Actions, with grouped updates. kuettai/service-screener-v2#76 kuettai/service-screener-v2#91 kuettai/service-screener-v2#99
 
-### Updated checks
+### Fixed
 
-- S3 `ObjectsInIntelligentTier`: reads the bucket's default storage class first. ([#80](https://github.com/kuettai/service-screener-v2/pull/80))
-- Athena: DuckDB workgroups count as current. Their limit check looks at `max-dpu-count`. ([#80](https://github.com/kuettai/service-screener-v2/pull/80))
-- EBS IOPS checks include `gp3a` and `io2a`. ([#80](https://github.com/kuettai/service-screener-v2/pull/80))
-- Glue `GlueVersionCurrent` and Lambda `lambdaRuntimeUpdate`: see the upgrade notes. ([#80](https://github.com/kuettai/service-screener-v2/pull/80))
-- SNS, Secrets Manager, ECR and EventBridge public-access checks use the shared policy helper. SNS default topic policies no longer show as public. ([#74](https://github.com/kuettai/service-screener-v2/pull/74))
-- SQS and S3 wildcard checks skip Deny statements and handle `NotPrincipal` and a single `Statement` object. ([#76](https://github.com/kuettai/service-screener-v2/pull/76))
-- S3 `PublicAccessDocumentation` works out access on its own, so its result no longer depends on check order. ([#76](https://github.com/kuettai/service-screener-v2/pull/76))
-- IAM: a policy version with no document no longer stops the scan. ([#72](https://github.com/kuettai/service-screener-v2/pull/72))
-- RDS `LatestInstanceGeneration`: gives the same answer on every run, and compares generations as numbers. ([#81](https://github.com/kuettai/service-screener-v2/pull/81))
-- `WAFS2027` framework: the scan now writes `api-raw.json` on the normal output path, so best practices whose checks passed are marked as passed. Before, `--frameworks WAFS2027` warned it could not read the results and marked nothing as passed. ([#86](https://github.com/kuettai/service-screener-v2/pull/86))
+- Python 3.14: the scan no longer crashes at start. kuettai/service-screener-v2#71
+- A run without `--regions` asks for regions again instead of crashing. kuettai/service-screener-v2#88
+- EC2 SQL Server and Windows end-of-life checks compared numbers to text. kuettai/service-screener-v2#117
+- RDS `LatestInstanceGeneration` no longer crashes on an unknown family and keeps its DEPRECIATED verdict. kuettai/service-screener-v2#122
+- RDS security group CIDR check judges the whole range, not only its first address. kuettai/service-screener-v2#122
+- Lambda memory check used the wrong time window on hosts not on UTC. kuettai/service-screener-v2#122
+- RDS and IAM crashes found in the e2e scan: unknown security group ids, policy versions with no document. kuettai/service-screener-v2#72 kuettai/service-screener-v2#113
+- RDS `LatestInstanceGeneration` gives the same answer on every run. kuettai/service-screener-v2#81
+- RDS SQL Server `max server memory` as a plain number no longer crashes the check. kuettai/service-screener-v2#78
+- SQS and S3 wildcard checks skip Deny statements and read `NotPrincipal`. kuettai/service-screener-v2#76
+- EFS and API Gateway policy checks grade the policy itself. kuettai/service-screener-v2#75
+- `--frameworks WAFS2027` marks passed best practices as passed. kuettai/service-screener-v2#86
+- Many low-severity accuracy fixes across 30 services, and policy evaluation fixes. aws-samples/service-screener-v2#272 aws-samples/service-screener-v2#273 aws-samples/service-screener-v2#275
+- Athena managed query results encryption check. aws-samples/service-screener-v2#274
+- Excel export no longer cuts the last 6 characters off each recommendation; S3 checks fixed and faster. kuettai/service-screener-v2#67
+- OpenSearch reference links. kuettai/service-screener-v2#66
+- MCP server finds the repo from any folder and never waits on a prompt. kuettai/service-screener-v2#88
+- Scheduler: spaces in comma lists, and config delete cleans up the topic. kuettai/service-screener-v2#92
+- Flaky tests. kuettai/service-screener-v2#70 kuettai/service-screener-v2#81
 
-### Security fixes
+### Security
 
-- Reports escape AWS resource names, tags and finding text. ([#75](https://github.com/kuettai/service-screener-v2/pull/75))
-- Outside links in the report open in a new tab with `rel="noopener noreferrer nofollow"`. ([#70](https://github.com/kuettai/service-screener-v2/pull/70))
-- RDS SQL Server: the memory setting is read with a small number parser, not `eval`. ([#76](https://github.com/kuettai/service-screener-v2/pull/76))
-- A GitHub workflow now quotes file names it is given. ([#76](https://github.com/kuettai/service-screener-v2/pull/76))
-- Scheduler and cross-account use cases: least-privilege IAM, pinned images and a longer `ExternalID`. ([#78](https://github.com/kuettai/service-screener-v2/pull/78))
+- The scan no longer needs data-read access (`ReadOnlyAccess`). kuettai/service-screener-v2#120
+- Glue connection passwords are never pulled; Bedrock agent instructions are dropped right after the call. kuettai/service-screener-v2#113
+- Reports escape AWS resource names, tags and finding text. kuettai/service-screener-v2#75
+- Outside links in the report open with `rel="noopener noreferrer nofollow"`. kuettai/service-screener-v2#70
+- RDS SQL Server memory setting is parsed without `eval`. kuettai/service-screener-v2#76
+- A GitHub workflow quotes file names it is given. kuettai/service-screener-v2#76
+- Scheduler and cross-account use cases: least-privilege IAM, pinned images, longer `ExternalID`. kuettai/service-screener-v2#78
+- wa-summarizer trusts only `fs_read`; Kiro asks before writes and shell commands. kuettai/service-screener-v2#88
+- Report UI: high-severity alerts fixed in `lodash`, `@remix-run/router`, `source-map-js` and `rollup`; `npm audit` shows 0. kuettai/service-screener-v2#69 kuettai/service-screener-v2#77
+- Bandit fails CI on high findings; a test no longer uses `yaml.load`. kuettai/service-screener-v2#70 kuettai/service-screener-v2#100
 
-### Dependencies
+### Removed
 
-- Report UI: high-severity alerts fixed in `lodash`, `@remix-run/router`, `source-map-js` and `rollup`. ([#69](https://github.com/kuettai/service-screener-v2/pull/69))
-- Report UI: `react-router-dom` 6 to `react-router` 7.18.7, `recharts` 2 to 3.11.3, `jsdom` 23 to 28 (dev). `npm audit` now shows 0. ([#77](https://github.com/kuettai/service-screener-v2/pull/77))
-- Scheduler: `aws-cdk-lib` 2.154.0 to 2.278.0, `constructs` 10.5.0 or newer. ([#77](https://github.com/kuettai/service-screener-v2/pull/77))
-- `boto3` 1.44.16 or newer. ([#80](https://github.com/kuettai/service-screener-v2/pull/80))
-- `beautifulsoup4` added to `requirements.txt`. ([#70](https://github.com/kuettai/service-screener-v2/pull/70))
-- Dependabot now watches pip, npm and GitHub Actions. ([#76](https://github.com/kuettai/service-screener-v2/pull/76))
-
-### CI and testing
-
-- New test workflow: `pytest` and the report UI tests and build. Bandit fails on high findings. Actions are pinned. ([#70](https://github.com/kuettai/service-screener-v2/pull/70))
-- `pytest` runs on Python 3.13 and 3.14. ([#71](https://github.com/kuettai/service-screener-v2/pull/71))
-- New end-to-end scan on the AWS Emulator, covering 42 services. A short set runs on pull requests, the full set on `main`. ([#72](https://github.com/kuettai/service-screener-v2/pull/72))
-- The end-to-end scan runs on Python 3.14. `git blame` skips the #71 re-indent. ([#73](https://github.com/kuettai/service-screener-v2/pull/73))
-- The end-to-end scan pins boto3 for the emulator and fails on `SerializationException`. ([#80](https://github.com/kuettai/service-screener-v2/pull/80))
-- CDK tests now run in CI instead of being skipped. ([#78](https://github.com/kuettai/service-screener-v2/pull/78))
-- Fixed flaky tests. ([#70](https://github.com/kuettai/service-screener-v2/pull/70))
-- Seed scripts use their own temp folder per run, so two runs do not clash. ([#81](https://github.com/kuettai/service-screener-v2/pull/81))
-- The framework validator warns, without failing, on a rule with no mapping that is not in `frameworks/not_mappable.json`. ([#83](https://github.com/kuettai/service-screener-v2/pull/83))
-- New `AGENTS.md` files tell coding agents how to run the tool and each use case; `docs/dev-agents.md` covers changing the code and replaces `q-dev/`. `.gitignore` no longer hides new test files. ([#86](https://github.com/kuettai/service-screener-v2/pull/86))
-- The `AGENTS.md` files match #87 and #88: scheduler network modes and VPC Block Public Access, stack-owned log groups, the MCP server path and `mcp<2` pin, the cross-account `RoleName` default, and the wa-summarizer trusted tools. Steps checked in a real account or on the AWS Emulator. ([#90](https://github.com/kuettai/service-screener-v2/pull/90))
-- New `scripts/local-gate.sh` runs the PR checks locally the way CI does (pytest, Bandit, UI tests and build, validators, README check count, and the end-to-end scan with `--e2e`) and prints a results block for the PR body.
+- `--beta` (accepted, ignored, prints a warning). kuettai/service-screener-v2#114
+- The GenAI "?" button on service pages. kuettai/service-screener-v2#114
+- The npm build during each scan; build the UI once at setup. kuettai/service-screener-v2#114
+- The Service Quotas permission for the scheduler `deploy.sh`. kuettai/service-screener-v2#93
+- The `q-dev/` folder, replaced by `AGENTS.md` and `docs/dev-agents.md`. kuettai/service-screener-v2#86

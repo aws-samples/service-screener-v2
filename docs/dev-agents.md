@@ -324,11 +324,11 @@ Workflows: `.github/workflows/`.
 
 ## Dependencies
 
-- `boto3>=1.44.16` in `requirements.txt` is a floor that checks depend on. Raise it when a
-  check reads a field only newer botocore models have. Do not lower it.
-- The e2e job installs the newest botocore that `requirements.txt` allows, as users do.
-  Do not add an upper bound: Athena's move to rest-json (botocore 1.44.17) was an
-  emulator gap, fixed by emulator 1.0.1288.
+- `requirements.txt` pins exact versions (`==`). `boto3` and `botocore` move together and
+  never go below 1.44.16, because some checks read fields only newer botocore models have.
+  How to bump them is in [RELEASING.md](RELEASING.md#bump-boto3-and-botocore).
+- The e2e job installs the pinned botocore, as users do. Athena's move to rest-json
+  (botocore 1.44.17) was an emulator gap, fixed by emulator 1.0.1288.
 - Pin GitHub Actions by full commit SHA, as the existing workflows do.
 - Add a new dependency only when a few lines of code cannot do the job.
 
