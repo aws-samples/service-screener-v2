@@ -4,6 +4,11 @@
 #   scripts/e2e-emulator.sh                          # full set
 #   E2E_SERVICES=fast scripts/e2e-emulator.sh        # fast set (CI on pull requests)
 #   E2E_SERVICES=s3,iam,ec2 scripts/e2e-emulator.sh  # any comma list from FULL_SERVICES
+#   E2E_SNAPSHOT=snap.json scripts/e2e-emulator.sh   # also write a report snapshot
+#                                                    # (scripts/report-snapshot.py); the
+#                                                    # scan then runs with
+#                                                    # --disable-content-enrichment 1
+#                                                    # and PYTHONHASHSEED=0
 #
 # Uses an emulator already healthy on 127.0.0.1:$EMU_PORT, or starts one from
 # $AWS_EMULATOR_BIN (default: aws-emulator on PATH), bound to 127.0.0.1 only,
@@ -17,6 +22,7 @@ set -euo pipefail
 EMU_PORT="${EMU_PORT:-9297}"
 REGION=us-east-1
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+case "${E2E_SNAPSHOT:-}" in ""|/*) ;; *) E2E_SNAPSHOT="$PWD/$E2E_SNAPSHOT" ;; esac
 EMU_DIR="$HOME/.aws/emulator/$EMU_PORT"
 ENDPOINT="https://127.0.0.1:$EMU_PORT"
 # One default log dir per port, so two runs on different ports keep apart.
@@ -123,9 +129,19 @@ if [ ! -f cloudscape-ui/dist/index.html ]; then
         || { tail -20 "$LOG_DIR/ui-build.log" >&2; echo "FAIL: Cloudscape UI build; see $LOG_DIR/ui-build.log" >&2; exit 1; }
 fi
 
+SCAN_ARGS=(--regions "$REGION" --services "$SERVICES" --resume 0)
+if [ -n "${E2E_SNAPSHOT:-}" ]; then
+    # A snapshot must not depend on content fetched from the web, or on set
+    # order (IamAccount joins a set of actions into its message).
+    SCAN_ARGS+=(--disable-content-enrichment 1)
+    export PYTHONHASHSEED=0
+    # main.py does not clear an old __fork/error.txt and moves it into the report.
+    # Older test runs left one there (tests/conftest.py now keeps pytest out).
+    rm -f __fork/error.txt
+fi
 echo "== Scanning $SERVICES"
 start=$SECONDS
-python3 main.py --regions "$REGION" --services "$SERVICES" --resume 0 2>&1 | tee "$LOG_DIR/scan.log"
+python3 main.py "${SCAN_ARGS[@]}" 2>&1 | tee "$LOG_DIR/scan.log"
 echo "scan ok $((SECONDS - start))s: $(grep -m1 'Total Resources scanned' "$LOG_DIR/scan.log")" | tee -a "$SUMMARY"
 # A protocol mismatch between botocore and the emulator fails every call of that
 # service, yet the scan exits 0. Seen with Athena: botocore >= 1.44.17 sends
@@ -139,5 +155,10 @@ fi
 
 [ -f output.zip ] || { echo "FAIL: output.zip missing" >&2; exit 1; }
 python3 -c "import sys, zipfile; n = zipfile.ZipFile('output.zip').namelist(); has = lambda f: any(p.endswith('/' + f) or p == f for p in n); sys.exit(0 if has('index.html') and has('index-legacy.html') else 'FAIL: output.zip needs index.html (Cloudscape) and index-legacy.html (AdminLTE)')"
+if [ -n "${E2E_SNAPSHOT:-}" ]; then
+    python3 scripts/report-snapshot.py output.zip --out "$E2E_SNAPSHOT" \
+        || { echo "FAIL: report snapshot" >&2; exit 1; }
+    echo "snapshot written to $E2E_SNAPSHOT" | tee -a "$SUMMARY"
+fi
 echo "total ${SECONDS}s" | tee -a "$SUMMARY"
 echo "== PASS: ${#SVC_LIST[@]} services seeded, scan exit 0, output.zip has index.html and index-legacy.html"

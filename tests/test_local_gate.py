@@ -44,7 +44,18 @@ def test_dry_run_creates_nothing(tmp_path):
     assert not out.exists()
 
 
-@pytest.mark.parametrize('flags', [['--bogus'], ['--quick', '--e2e'], ['--out']])
+def test_dry_run_snapshot_goes_to_the_e2e_step(tmp_path):
+    snap = tmp_path / 'snap.json'
+    proc = _run('--dry-run', '--e2e', '--snapshot', str(snap))
+    assert proc.returncode == 0, proc.stderr
+    e2e = [line for line in proc.stdout.splitlines() if line.startswith('7. e2e')]
+    assert e2e and 'report snapshot to {}'.format(snap) in e2e[0]
+    assert '--disable-content-enrichment 1' in e2e[0]
+    assert not snap.exists()
+
+
+@pytest.mark.parametrize('flags', [['--bogus'], ['--quick', '--e2e'], ['--out'],
+                                   ['--snapshot', 'x.json'], ['--e2e', '--snapshot']])
 def test_bad_flags_exit_2(flags):
     proc = _run('--dry-run', *flags)
     assert proc.returncode == 2

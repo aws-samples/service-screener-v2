@@ -256,6 +256,40 @@ EMU_PORT=$PORT E2E_SERVICES=fast AWS_EMULATOR_BIN=<path>/aws-emulator scripts/e2
   botocore 1.44.17 and newer send Athena as rest-json, and emulator 1.0.1016 accepts only
   awsJson; on it the script fails on `SerializationException`.
 
+### Report snapshot (refactor PRs)
+
+A refactor must not change the report. `scripts/report-snapshot.py` turns `output.zip`
+(or the `adminlte/` folder) into one stable JSON file: the list of files in the report,
+plus `api-full.json` and `api-raw.json` with keys sorted and the parts that change from
+run to run replaced (run times, timestamps, the account id, seed name suffixes, emulator
+ids and ports). Take one on `main`, one on your branch, and compare:
+
+```bash
+git checkout main
+AWS_EMULATOR_BIN=<path>/aws-emulator scripts/local-gate.sh --e2e --snapshot ../snap-main.json
+git checkout <your-branch>
+AWS_EMULATOR_BIN=<path>/aws-emulator scripts/local-gate.sh --e2e --snapshot ../snap-branch.json --out ../results.md
+python3 scripts/report-snapshot.py --compare ../snap-main.json ../snap-branch.json
+```
+
+- `--compare` prints a unified diff and exits 1 when the snapshots differ, 0 when equal.
+- With a snapshot, the scan runs with `--disable-content-enrichment 1` (no web content)
+  and `PYTHONHASHSEED=0` (some checks print a set, whose order is otherwise random), and
+  an old `__fork/error.txt` is removed first (`main.py` would put it in the report; older
+  test runs left one, and `tests/conftest.py` now points pytest at a temp `__fork`).
+  `PYTHONHASHSEED=0` only fixes set order; checks should sort in code instead (later PRs).
+  Without `--snapshot` (or `E2E_SNAPSHOT` for `scripts/e2e-emulator.sh`) nothing changes,
+  so CI time is the same.
+- Use the same `E2E_SERVICES` for both runs. Run them one after the other, not in parallel.
+- Lists of names and of records are sorted, so a pure order change does not show. A check
+  that cuts a list short (`a, b, c ...` or `a, b (+3 more)`) keeps only the size, because
+  which names make the cut depends on random seed names. `UnpredictableBucketNames` keeps
+  only its status: its message is worked out from the random digits in the seed's names. Text before the list (`3 of 9: `) stays, so a change
+  in the real count still shows.
+- A diff you did not mean is a behaviour change: fix it, or explain it in the PR body.
+- Without the emulator: `python3 scripts/report-snapshot.py output.zip --out snap.json`
+  on any scan's `output.zip`.
+
 ### Simulation on real AWS
 
 `services/<svc>/simulation/create_test_resources.sh` makes real, deliberately insecure

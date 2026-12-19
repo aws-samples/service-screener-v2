@@ -6,6 +6,8 @@
 #   scripts/local-gate.sh --quick          # venv, pytest and bandit only
 #   scripts/local-gate.sh --e2e            # all steps plus the AWS Emulator e2e scan
 #   scripts/local-gate.sh --out FILE       # also write the results block to FILE
+#   scripts/local-gate.sh --e2e --snapshot FILE  # e2e also writes a report snapshot
+#                                          # (scripts/report-snapshot.py) to FILE
 #   scripts/local-gate.sh --dry-run [...]  # list the steps, run nothing
 #
 # Environment:
@@ -22,13 +24,14 @@
 set -uo pipefail
 
 usage() {
-    sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 QUICK=0
 E2E=0
 DRY_RUN=0
 OUT=""
+SNAPSHOT=""
 ARGS="$*"
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -39,6 +42,10 @@ while [ $# -gt 0 ]; do
             [ $# -ge 2 ] || { echo "--out needs a file path" >&2; exit 2; }
             OUT=$2; shift ;;
         --out=*) OUT=${1#--out=} ;;
+        --snapshot)
+            [ $# -ge 2 ] || { echo "--snapshot needs a file path" >&2; exit 2; }
+            SNAPSHOT=$2; shift ;;
+        --snapshot=*) SNAPSHOT=${1#--snapshot=} ;;
         -h|--help) usage; exit 0 ;;
         *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
     esac
@@ -49,7 +56,13 @@ if [ "$QUICK" = 1 ] && [ "$E2E" = 1 ]; then
     exit 2
 fi
 
+if [ -n "$SNAPSHOT" ] && [ "$E2E" != 1 ]; then
+    echo "--snapshot needs --e2e" >&2
+    exit 2
+fi
+
 case "$OUT" in ""|/*) ;; *) OUT="$PWD/$OUT" ;; esac
+case "$SNAPSHOT" in ""|/*) ;; *) SNAPSHOT="$PWD/$SNAPSHOT" ;; esac
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT" || exit 2
 VENV="${SSV2_GATE_VENV:-$ROOT/.venv-gate}"
@@ -67,7 +80,7 @@ describe() {
         vitest)     echo "cloudscape-ui: npm ci, npm run test:run, npm run build (CI: vitest); skipped without npm" ;;
         validators) echo "scripts/validate_reporter.py and scripts/validate_frameworks.py on all files" ;;
         rulecount)  echo "checks and services in services/*/*.reporter.json match the README count" ;;
-        e2e)        echo "scripts/e2e-emulator.sh, E2E_SERVICES=${E2E_SERVICES:-fast}, on a free port (never 9797) (CI: e2e)" ;;
+        e2e)        echo "scripts/e2e-emulator.sh, E2E_SERVICES=${E2E_SERVICES:-fast}, on a free port (never 9797) (CI: e2e)${SNAPSHOT:+; report snapshot to $SNAPSHOT, scan with --disable-content-enrichment 1}" ;;
     esac
 }
 
@@ -265,7 +278,7 @@ step_e2e() {
     git diff --quiet -- "$SIMLOG" && simlog_clean=1
     echo "== e2e on 127.0.0.1:$E2E_PORT with $bin"
     EMU_PORT=$E2E_PORT E2E_SERVICES="${E2E_SERVICES:-fast}" AWS_EMULATOR_BIN="$bin" \
-        E2E_LOG_DIR="$LOG_DIR/e2e" bash scripts/e2e-emulator.sh
+        E2E_LOG_DIR="$LOG_DIR/e2e" E2E_SNAPSHOT="$SNAPSHOT" bash scripts/e2e-emulator.sh
     local rc=$?
     sleep 1
     if port_open "$E2E_PORT"; then
@@ -276,6 +289,7 @@ step_e2e() {
     local total
     total=$(grep -m1 -oE 'Total Resources scanned: [0-9]+' "$LOG_DIR/e2e/summary.txt" 2>/dev/null)
     [ -n "$total" ] && DETAIL="$DETAIL, $total"
+    [ -n "$SNAPSHOT" ] && [ -f "$SNAPSHOT" ] && DETAIL="$DETAIL, snapshot $(basename "$SNAPSHOT")"
     # Undo what the seeds and the scan wrote (docs/dev-agents.md, End-to-end scan),
     # but only files that were not there before this run.
     after=$(untracked_run_files)
