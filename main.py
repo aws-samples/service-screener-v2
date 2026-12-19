@@ -26,6 +26,7 @@ from utils.Config import Config
 from utils.Checkpoint import Checkpoint
 from utils.ArguParser import ArguParser
 from utils.CfnTrail import CfnTrail
+from utils import ForkResults
 from utils.CrossAccountsValidator import CrossAccountsValidator
 from utils.SuppressionsManager import SuppressionsManager
 from utils.Tools import _info, _warn
@@ -86,28 +87,16 @@ def number_format(num, places=2):
 def collect_fork_results(contexts, serviceStat, scanned):
     """Collect scan results from __fork directory files into contexts and stats"""
     hasGlobal = False
-    for file in os.listdir(_C.FORK_DIR):
-        if file[0] == '.' or file == _C.SESSUID_FILENAME or file == 'tail.txt' or file == 'error.txt' or file == 'empty.txt' or file == 'all.csv' or file[0:10] == 'CustomPage':
-            continue
-        if os.path.isdir(os.path.join(_C.FORK_DIR, file)):
-            continue
-        f = file.split('.')
-        if len(f) == 2:
-            if f[0] not in contexts:
-                contexts[f[0]] = {}
-            contexts[f[0]]['results'] = json.loads(open(_C.FORK_DIR + '/' + file).read())
-        elif f[1] == "charts":
-            if f[0] not in contexts:
-                contexts[f[0]] = {}
-            contexts[f[0]]['charts'] = json.loads(open(_C.FORK_DIR + '/' + file).read())
-        else:
-            cnt, rules, exceptions, timespent = list(json.loads(open(_C.FORK_DIR + '/' + file).read()).values())
-            serviceStat[f[0]] = cnt
-            scanned['resources'] += cnt
-            scanned['rules'] += rules
-            scanned['exceptions'] += exceptions
-            scanned['timespent'] += timespent
-            if f[0] in Config.GLOBAL_SERVICES:
+    for service, data in ForkResults.read():
+        for kind in ('results', 'charts'):
+            if kind in data:
+                contexts.setdefault(service, {})[kind] = data[kind]
+        if 'stat' in data:
+            stat = data['stat']
+            serviceStat[service] = stat['resources']
+            for key in ('resources', 'rules', 'exceptions', 'timespent'):
+                scanned[key] += stat[key]
+            if service in Config.GLOBAL_SERVICES:
                 hasGlobal = True
     return hasGlobal
 

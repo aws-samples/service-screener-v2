@@ -85,37 +85,37 @@ def test_collect_fork_results_no_global_service(fork):
     assert main.collect_fork_results({}, {}, scanned) is False
 
 
-def test_collect_fork_results_reads_stat_values_by_position_not_by_key(fork):
-    # Today: cnt, rules, exceptions, timespent = list(values()). Key order wins.
+def test_collect_fork_results_reads_stat_values_by_key(fork):
+    # PR 3 (was: by position, so key order won). ForkResults writes the keys in
+    # this order anyway, so real scans give the same values as before.
     _write(fork / 's3.stat.json', {'timespent': 9, 'exceptions': 7, 'rules': 5, 'resources': 3})
     serviceStat = {}
     scanned = {'resources': 0, 'rules': 0, 'exceptions': 0, 'timespent': 0}
     main.collect_fork_results({}, serviceStat, scanned)
-    assert serviceStat == {'s3': 9}
-    assert scanned == {'resources': 9, 'rules': 7, 'exceptions': 5, 'timespent': 3}
+    assert serviceStat == {'s3': 3}
+    assert scanned == {'resources': 3, 'rules': 5, 'exceptions': 7, 'timespent': 9}
 
 
-def test_collect_fork_results_reads_any_other_two_part_name_as_results(fork):
-    # Today: any "<x>.<y>" file that is not on the skip list is a service result,
-    # whatever the extension. A non-JSON one raises.
+def test_collect_fork_results_ignores_other_files(fork):
+    # PR 3 (was: any "<x>.<y>" file not on the skip list was read as a service
+    # result, and a non-JSON one raised). Only the 3 service file kinds are read.
     _write(fork / 'notes.txt', {'a': 1})
-    contexts = {}
-    main.collect_fork_results(contexts, {}, {'resources': 0, 'rules': 0, 'exceptions': 0, 'timespent': 0})
-    assert contexts == {'notes': {'results': {'a': 1}}}
-
-    (fork / 'notes.txt').write_text('not json')
-    with pytest.raises(json.JSONDecodeError):
-        main.collect_fork_results({}, {}, {'resources': 0, 'rules': 0, 'exceptions': 0, 'timespent': 0})
+    (fork / 'other.txt').write_text('not json')
+    (fork / 'a.b.json').write_text('not json')
+    contexts, serviceStat = {}, {}
+    main.collect_fork_results(contexts, serviceStat, {'resources': 0, 'rules': 0, 'exceptions': 0, 'timespent': 0})
+    assert contexts == {} and serviceStat == {}
 
 
-def test_collect_fork_results_order_follows_listdir(fork, monkeypatch):
-    # Today: contexts keep os.listdir order (not sorted). PR 3 sorts the read.
+def test_collect_fork_results_order_is_sorted(fork, monkeypatch):
+    # PR 3 (was: os.listdir order). Sorted by service whatever listdir returns.
     _forkFixture(fork)
     real = os.listdir
-    monkeypatch.setattr(main.os, 'listdir', lambda p: sorted(real(p), reverse=True))
-    contexts = {}
-    main.collect_fork_results(contexts, {}, {'resources': 0, 'rules': 0, 'exceptions': 0, 'timespent': 0})
-    assert list(contexts) == ['s3', 'iam']
+    monkeypatch.setattr(os, 'listdir', lambda p: sorted(real(p), reverse=True))
+    contexts, serviceStat = {}, {}
+    main.collect_fork_results(contexts, serviceStat, {'resources': 0, 'rules': 0, 'exceptions': 0, 'timespent': 0})
+    assert list(contexts) == ['iam', 's3']
+    assert list(serviceStat) == ['iam', 's3']
 
 
 # ---------------------------------------------------------------- scanByService
@@ -198,7 +198,7 @@ def test_scanByService_writes_results_stat_and_charts(fork, scanEnv):
         'ap-southeast-1': {'chart': 'ap-southeast-1'},
     }
     stat = _read(fork, 's3.stat.json')
-    # Key order matters: collect_fork_results reads the values by position.
+    # Key order kept byte-compatible for users of the file (read by key since PR 3).
     assert list(stat) == ['resources', 'rules', 'exceptions', 'timespent']
     # The counts come from drivers via Config('scanned_s3'); the stub adds none.
     assert {k: stat[k] for k in ('resources', 'rules', 'exceptions')} == {'resources': 0, 'rules': 0, 'exceptions': 0}

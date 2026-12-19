@@ -19,6 +19,11 @@ BASE_DIR = Path(__file__).resolve().parents[3]
 MAIN_PY = BASE_DIR / "main.py"
 FORK_DIR = BASE_DIR / "__fork"
 
+# The repo root holds utils/ForkResults.py, the one reader of __fork/.
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+from utils import ForkResults  # noqa: E402
+
 # Track background scan state
 _scan_state = {
     "running": False,
@@ -84,21 +89,6 @@ def _build_scan_cmd(
         cmd.extend(["--sequential", "1"])
 
     return cmd
-
-
-def _get_completed_services() -> list[str]:
-    """Check __fork/ for completed service result files."""
-    completed = []
-    if FORK_DIR.exists():
-        for f in FORK_DIR.iterdir():
-            # Service result files are {service}.json (not .stat.json, not .charts.json)
-            if (f.suffix == ".json" 
-                and not f.name.startswith(".")
-                and ".stat" not in f.name
-                and ".charts" not in f.name
-                and f.name not in ["sess-uuid", "api.json"]):
-                completed.append(f.stem)
-    return sorted(completed)
 
 
 def run_scan(
@@ -234,7 +224,7 @@ def get_scan_progress() -> dict:
     if _scan_state["running"]:
         elapsed = time.time() - _scan_state["started_at"]
         total_services = len(_scan_state["services_requested"])
-        completed_services = _get_completed_services()
+        completed_services = ForkResults.completedServices(FORK_DIR)
         completed_count = len(completed_services)
 
         # Calculate progress

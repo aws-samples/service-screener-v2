@@ -12,6 +12,7 @@ from services.Reporter import Reporter
 from services.PageBuilder import PageBuilder
 from services.dashboard.DashboardPageBuilder import DashboardPageBuilder
 from utils.CustomPage.CustomPage import CustomPage
+from utils import ForkResults
 from utils.Tools import _warn, _info
 
 from frameworks.FrameworkPageBuilder import FrameworkPageBuilder
@@ -135,15 +136,7 @@ class Screener:
         
         scanned['timespent'] = time_end - time_start
         
-        with open(_C.FORK_DIR + '/' + service[0] + '.json', 'w') as f:
-            json.dump(contexts[service[0]], f)
-        
-        with open(_C.FORK_DIR + '/' + service[0] + '.stat.json', 'w') as f:
-            json.dump(scanned, f)
-
-        ## write the charts data per region
-        with open(_C.FORK_DIR + '/' + service[0] + '.charts.json', 'w') as f:
-            json.dump(charts[service[0]], f)
+        ForkResults.write(service[0], contexts[service[0]], scanned, charts[service[0]])
             
         cp.writeOutput(service[0].lower())
 

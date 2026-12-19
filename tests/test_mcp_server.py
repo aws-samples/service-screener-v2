@@ -100,6 +100,23 @@ def test_background_scan_never_reads_stdin(scanner, no_aws_region, monkeypatch):
     assert '--regions' in seen['cmd']
 
 
+def test_scan_progress_counts_only_service_result_files(scanner, tmp_path, monkeypatch):
+    # Progress comes from utils/ForkResults.completedServices on the repo's __fork/.
+    fork = tmp_path / '__fork'
+    fork.mkdir()
+    for name in ('s3.json', 's3.stat.json', 'iam.json', 'ec2.stat.json',
+                 'CustomPage.TA.s3.json', 'api.json', 'error.txt', 'sess-uuid'):
+        (fork / name).write_text('{}')
+    monkeypatch.setattr(scanner, 'FORK_DIR', fork)
+    monkeypatch.setitem(scanner._scan_state, 'running', True)
+    monkeypatch.setitem(scanner._scan_state, 'started_at', 0)
+    monkeypatch.setitem(scanner._scan_state, 'services_requested', ['s3', 'iam', 'ec2'])
+    progress = scanner.get_scan_progress()
+    assert progress['completed_services'] == ['iam', 's3']
+    assert progress['remaining_services'] == ['ec2']
+    assert progress['progress'] == '2/3 services'
+
+
 def test_requirements_pin_mcp_below_2():
     # mcp 2.x removed Server.list_tools(); the server fails on import.
     from packaging.requirements import Requirement
