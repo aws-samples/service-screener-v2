@@ -29,7 +29,10 @@
                 "bedrock.bedrockAgentIamRoleOverprivileged",
                 "bedrock.bedrockKBRoleOverprivileged",
                 "bedrock.bedrockACRuntimeWildcardRole",
-                "stepfunctions.sfnRoleOverprivileged"
+                "stepfunctions.sfnRoleOverprivileged",
+                "iam.roleBedrockFullAccess",
+                "iam.roleSageMakerFullAccess",
+                "iam.roleAgentCoreFullAccess"
             ],
             "ACCT.05": [
                 "iam.rootMfaActive",
@@ -50,7 +53,8 @@
                 "ecr.ecrRepoPublicAccess",
                 "emr.emrPubliclyAccessible",
                 "emr.emrBlockPublicAccessDisabled",
-                "codebuild.cbProjectVisibilityPublic"
+                "codebuild.cbProjectVisibilityPublic",
+                "s3.S3MultiRegionAccessPointBPA"
             ],
             "ACCT.09": [],
             "ACCT.10": [
@@ -104,11 +108,21 @@
                 "athena.athenaMinimumEncryptionDisabled",
                 "codebuild.cbNoArtifactEncryption",
                 "codebuild.cbS3LogsNotEncrypted",
-                "codebuild.cbReportGroupExportNotEncrypted"
+                "codebuild.cbReportGroupExportNotEncrypted",
+                "bedrock.bedrockCustomModelNoCMK",
+                "bedrock.bedrockImportedModelNoCMK",
+                "bedrock.bedrockInvocationJobOutputNoCMK",
+                "bedrock.bedrockModelInvocationLogsNotEncrypted",
+                "dynamodb.daxEncryptionAtRestDisabled",
+                "sagemaker.EndpointConfigKmsEncryption",
+                "sagemaker.FeatureGroupOfflineStoreNoCmk"
             ],
             "WKLD.09": [],
             "WKLD.10": [
-                "eks.eksWorkersInPublicSubnets"
+                "eks.eksWorkersInPublicSubnets",
+                "ec2.vpcSubnetsOnlyPublic",
+                "efs.MountTargetInPublicSubnet",
+                "elasticache.PublicSubnet"
             ],
             "WKLD.11": [
                 "ec2.SGSensitivePortOpenToAll",
@@ -118,7 +132,8 @@
                 "ec2.ELBListenerInsecure",
                 "rds.PubliclyAccessible",
                 "wafv2.wafv2NoRules",
-                "wafv2.wafv2NoManagedRuleGroups"
+                "wafv2.wafv2NoManagedRuleGroups",
+                "dms.dmsReplicationInstancePublic"
             ],
             "WKLD.12": [],
             "WKLD.13": [],

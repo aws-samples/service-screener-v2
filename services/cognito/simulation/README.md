@@ -73,7 +73,7 @@ chmod +x create_test_resources.sh cleanup_test_resources.sh
 # ~30s of eventual-consistency waits are embedded (IAM + Cognito)
 sleep 30
 cd ../../..
-python3 main.py --regions ap-southeast-1 --services cognito --beta 1 --sequential 1
+python3 main.py --regions ap-southeast-1 --services cognito --sequential 1
 cd services/cognito/simulation
 ./cleanup_test_resources.sh --force
 ```

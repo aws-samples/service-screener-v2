@@ -77,7 +77,6 @@ class WAFS2027(Framework):
 
     def __init__(self, data):
         super().__init__(data)
-        self.isBeta = Config.get('beta', False)
         self.reportFilename = None
         self.WATools = None
         # questionId -> {"selected": [choiceId], "failed": [note]}

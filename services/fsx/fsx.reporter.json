@@ -18,5 +18,55 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/using-backups.html"
+	},
+	"fsxCopyTagsToBackupsDisabled": {
+		"category": "O",
+		"^description": "[Operations] {$COUNT} Amazon FSx file system(s) do not copy tags to backups. Backups then lose the tags used for cost allocation, ownership and tag-based access control. Lustre scratch file systems are skipped because they have no backups.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"criticality": "L",
+		"shortDesc": "Enable copy tags to backups",
+		"ref": [
+			"[Security Hub FSx.1 / FSx.2]<https://docs.aws.amazon.com/securityhub/latest/userguide/fsx-controls.html>",
+			"[Updating an FSx for OpenZFS file system]<https://docs.aws.amazon.com/fsx/latest/OpenZFSGuide/updating-file-system.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/securityhub/latest/userguide/fsx-controls.html"
+	},
+	"fsxCopyTagsToVolumesDisabled": {
+		"category": "O",
+		"^description": "[Operations] {$COUNT} FSx for OpenZFS file system(s) do not copy tags to volumes. New volumes then lose the tags used for cost allocation, ownership and tag-based access control.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"criticality": "L",
+		"shortDesc": "Enable copy tags to volumes",
+		"ref": [
+			"[Security Hub FSx.1]<https://docs.aws.amazon.com/securityhub/latest/userguide/fsx-controls.html#fsx-1>",
+			"[Updating an FSx for OpenZFS file system]<https://docs.aws.amazon.com/fsx/latest/OpenZFSGuide/updating-file-system.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/fsx/latest/OpenZFSGuide/updating-file-system.html"
+	},
+	"fsxWindowsSingleAz": {
+		"category": "R",
+		"^description": "[Reliability] {$COUNT} FSx for Windows File Server file system(s) are Single-AZ. An Availability Zone failure then makes the file shares unavailable. Multi-AZ file systems keep a standby file server in a second AZ and fail over automatically. Changing deployment type needs a new file system (restore from backup).",
+		"downtime": 1,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 1,
+		"criticality": "L",
+		"shortDesc": "Use Multi-AZ for FSx for Windows",
+		"ref": [
+			"[Availability and durability: Single-AZ and Multi-AZ file systems]<https://docs.aws.amazon.com/fsx/latest/WindowsGuide/high-availability-multiAZ.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/fsx/latest/WindowsGuide/high-availability-multiAZ.html"
 	}
 }

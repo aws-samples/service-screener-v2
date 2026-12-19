@@ -133,9 +133,9 @@ def process_custom_pages(customPage, services, disable_custom_pages):
         Config.set('custom_page_data', {})
 
 def run_content_enrichment(enable_enrichment, enrichment_categories, enrichment_timeout, serviceStat, contexts):
-    """Fetch and process AWS content enrichment data for beta UI"""
+    """Fetch and process AWS content enrichment data for the Cloudscape UI"""
     if not enable_enrichment:
-        _info("Content enrichment disabled (not in beta mode)")
+        _info("Content enrichment skipped (Cloudscape UI not built, or --disable-content-enrichment 1)")
         Config.set('enriched_content_data', '{"contentData": {}, "metadata": {}, "userPreferences": {}}')
         Config.set('content_enrichment_enabled', False)
         return
@@ -227,25 +227,26 @@ def main():
     filters = _cli_options['tags']
     crossAccounts = _cli_options['crossAccounts']
     workerCounts = _cli_options['workerCounts']
-    beta = _cli_options['beta']
     suppress_file = _cli_options['suppress_file']
     sequential = _cli_options['sequential']
     disable_custom_pages = _cli_options['disable_custom_pages']
+    disable_enrichment = _cli_options['disable_content_enrichment'] in _C.CLI_TRUE_KEYWORD_ARRAY or _cli_options['disable_content_enrichment'] is True
     resume = _cli_options['resume']
+    skip_role_check = _cli_options.get('skip_role_check') in _C.CLI_TRUE_KEYWORD_ARRAY or _cli_options.get('skip_role_check') is True
 
     # print(crossAccounts)
     DEBUG = True if debugFlag in _C.CLI_TRUE_KEYWORD_ARRAY or debugFlag is True else False
     testmode = True if testmode in _C.CLI_TRUE_KEYWORD_ARRAY or testmode is True else False
     crossAccounts = True if crossAccounts in _C.CLI_TRUE_KEYWORD_ARRAY or crossAccounts is True else False
-    beta = True if beta in _C.CLI_TRUE_KEYWORD_ARRAY or beta is True else False
     disable_custom_pages = True if disable_custom_pages in _C.CLI_TRUE_KEYWORD_ARRAY or disable_custom_pages is True else False
     ## Tri-state: None means --resume wasn't specified, so Checkpoint auto-detects and may prompt.
     if resume is not None:
         resume = True if resume in _C.CLI_TRUE_KEYWORD_ARRAY or resume is True else False
     _cli_options['crossAccounts'] = crossAccounts
 
-    # Content enrichment is automatically enabled with beta features
-    enable_enrichment = beta
+    # Content enrichment feeds the Cloudscape UI, so it runs when that UI is built.
+    from utils.OutputGenerator import OutputGenerator
+    enable_enrichment = OutputGenerator.hasCloudscapeBuild() and not disable_enrichment
     enrichment_categories = "security-reliability,ai-ml-genai,best-practices"
     enrichment_timeout = 30
 
@@ -263,7 +264,6 @@ def main():
         suppressions_manager = SuppressionsManager()
         if suppressions_manager.load_suppressions(suppress_file):
             Config.set('suppressions_manager', suppressions_manager)
-    Config.set('beta', beta)
     Config.set('disable_custom_pages', disable_custom_pages)
     Config.set("_SS_PARAMS", _cli_options)
 
@@ -378,6 +378,18 @@ def main():
         print("Processing the following account id: " + acctInfo['Account'])
         print("=================================================")
         print("")
+
+        # Warn when the scanning identity is over-permissive or may miss reads.
+        # Per account (cross-account: the assumed role there). Never blocks the scan;
+        # IamAccount reports it as scannerRoleOverPermissive / scannerRoleMissingPermissions.
+        Config.set('scanRoleCheck', None)
+        if not skip_role_check:
+            try:
+                from utils.ScanRoleCheck import runCheck
+                Config.set('scanRoleCheck', runCheck(Config.get('ssBoto'), acctInfo))
+            except Exception as _e:
+                print("[info] Scan role check skipped ({})".format(type(_e).__name__))
+            print("")
 
         # Initialize per-run slow-checks log. Overwritten on each scan start;
         # Evaluator.runSingleCheck / Evaluator.run() append rows when a check
@@ -543,25 +555,11 @@ def main():
     
         run_content_enrichment(enable_enrichment, enrichment_categories, enrichment_timeout, serviceStat, contexts)
 
-        # Generate output using OutputGenerator (handles both legacy and Cloudscape)
-        from utils.OutputGenerator import OutputGenerator
-    
-        beta_mode = Config.get('beta', False)
-        generator = OutputGenerator(beta_mode=beta_mode)
-    
-        if beta_mode:
-            _info("Beta mode enabled - Generating both AdminLTE (legacy) and Cloudscape UI...")
-        else:
-            _info("Generating AdminLTE HTML output...")
-    
+        # Generate output: Cloudscape index.html when built, AdminLTE otherwise
+        generator = OutputGenerator()
+
         try:
             generator.generate(contexts, regions, frameworks)
-        
-            if beta_mode:
-                _info("Both AdminLTE (index-legacy.html) and Cloudscape (index.html) generated successfully!")
-            else:
-                _info("AdminLTE HTML generated successfully!")
-            
         except Exception as e:
             _warn(f"Output generation failed: {e}")
             # Fallback to old method if OutputGenerator fails
@@ -604,20 +602,6 @@ def main():
 
     scriptTimeSpent = round(time.time() - scriptStartTime, 3)
     print("@ Thank you for using {}, script spent {}s to complete @".format(Config.ADVISOR['TITLE'], scriptTimeSpent))
-
-    if beta:
-        print("")
-        print("\033[93m[-- ..... --] BETA MODE ENABLED [-- ..... --] \033[0m")
-        print("Current Beta Features:")
-        print("\033[96m  01/ API Buttons on each service html (Interactive GenAI functionality) \033[0m")
-        print("\033[92m  02/ AWS Cloudscape Design System UI (Modern React-based interface) \033[0m")
-        print("\033[95m  03/ Content Enrichment (AWS best practices & security insights) \033[0m")
-        print("\033[93m[-- ..... --] THANK YOU FOR TESTING BETA FEATURES [-- ..... --] \033[0m")
-        print("")
-        print("\033[94mStandard Features (Always Enabled):\033[0m")
-        print("\033[94m  • Concurrent Mode: Parallel check execution for better performance\033[0m")
-        print("\033[94m  • Enhanced TA Data: Advanced Trusted Advisor data generation\033[0m")
-        print("\033[94m  • Use --sequential to disable concurrent mode if needed\033[0m")
 
     # Log completion
     print("=" * 50)

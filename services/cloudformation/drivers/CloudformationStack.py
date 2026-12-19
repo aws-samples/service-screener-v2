@@ -2,6 +2,7 @@ import re
 from datetime import datetime, timezone
 
 from services.Evaluator import Evaluator
+from services.ec2.drivers.Ec2UserDataScan import findSecretsInPairs, describeSecretPairs
 
 
 ## ParameterKey heuristic. The key is split into words (camelCase, snake_case,
@@ -12,6 +13,30 @@ from services.Evaluator import Evaluator
 ## "DbPasswordSecretArn" only DESCRIBE one. Anchoring on the last word avoids
 ## the open-ended list of metadata suffixes a substring match needs.
 _NAME_TOKEN_RE = re.compile(r'[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|\d+')
+
+## CDK bootstrap stack: Prowler checks the stack named CDKToolkit (the CDK
+## default) for a BootstrapVersion output below 21.
+CDK_TOOLKIT_STACK_NAME = 'CDKToolkit'
+CDK_MIN_BOOTSTRAP_VERSION = 21
+
+
+def cdkBootstrapVersion(stack):
+    """BootstrapVersion output of the CDKToolkit stack as int, else None."""
+    if stack.get('StackName') != CDK_TOOLKIT_STACK_NAME:
+        return None
+    for out in stack.get('Outputs') or []:
+        if out.get('OutputKey') == 'BootstrapVersion':
+            try:
+                return int(str(out.get('OutputValue')).strip())
+            except ValueError:
+                return None
+    return None
+
+
+def cdkBootstrapOutdated(stack):
+    version = cdkBootstrapVersion(stack)
+    return version is not None and version < CDK_MIN_BOOTSTRAP_VERSION
+
 
 ## Final words that are a credential on their own. A single all-lowercase word
 ## ("dbpassword") is matched by suffix for the long forms.
@@ -185,6 +210,17 @@ class CloudformationStack(Evaluator):
     # ------------------------------------------------------------------ #
     # 1. Termination protection
     # ------------------------------------------------------------------ #
+    def _checkCfnCdkBootstrapOutdated(self):
+        ## Prowler: cloudformation_stack_cdktoolkit_bootstrap_version
+        version = cdkBootstrapVersion(self.stack)
+        if version is None:
+            return
+        if version < CDK_MIN_BOOTSTRAP_VERSION:
+            self.results['cfnCdkBootstrapOutdated'] = [
+                -1, f"CDKToolkit BootstrapVersion {version} (< {CDK_MIN_BOOTSTRAP_VERSION})"]
+        else:
+            self.results['cfnCdkBootstrapOutdated'] = [1, f"CDKToolkit BootstrapVersion {version}"]
+
     def _checkCfnTerminationProtectionDisabled(self):
         if self.stack.get('EnableTerminationProtection') is True:
             self.results['cfnTerminationProtectionDisabled'] = [
@@ -449,6 +485,25 @@ class CloudformationStack(Evaluator):
             self.results['cfnPlaintextSecretParams'] = [
                 1, f"Stack '{self.name}' has no parameters"
             ]
+
+    def _checkCfnOutputsSecrets(self):
+        """
+        Prowler cloudformation_stack_outputs_find_secrets. Reads the Outputs
+        describe_stacks already returned; only the OutputKey and the kind of
+        credential go into the message, never the OutputValue.
+        """
+        outputs = self.stack.get('Outputs') or []
+        if not outputs:
+            return
+        found = findSecretsInPairs(
+            (o.get('OutputKey') or '', o.get('OutputValue')) for o in outputs)
+        if found:
+            self.results['cfnOutputsSecrets'] = [
+                -1, f"Stack '{self.name}' output(s) hold a credential: "
+                + describeSecretPairs(found, self.MAX_NAMES_IN_MESSAGE) + " (values masked)"]
+        else:
+            self.results['cfnOutputsSecrets'] = [
+                1, f"No credential patterns in the {len(outputs)} output(s) of stack '{self.name}'"]
 
     # ------------------------------------------------------------------ #
     # Helpers

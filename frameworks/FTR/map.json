@@ -91,7 +91,8 @@
             "IAM-005.1": [
                 "iam.hasExternalIdentityProvider",
                 "iam.hasSSORoles",
-                "iam.iamUsersWithFederationAvailable"
+                "iam.iamUsersWithFederationAvailable",
+                "sagemaker.DomainSsoNotConfigured"
             ],
             "IAM-005.2": [
                 "iam.hasExternalIdentityProvider",
@@ -115,7 +116,13 @@
                 "bedrock.bedrockAgentIamRoleOverprivileged",
                 "bedrock.bedrockKBRoleOverprivileged",
                 "bedrock.bedrockACRuntimeWildcardRole",
-                "stepfunctions.sfnRoleOverprivileged"
+                "stepfunctions.sfnRoleOverprivileged",
+                "bedrock.bedrockAgentRoleShared",
+                "iam.roleBedrockFullAccess",
+                "iam.roleSageMakerFullAccess",
+                "iam.roleAgentCoreFullAccess",
+                "iam.bedrockApiKeyOverprivileged",
+                "iam.customPolicyPermissiveRoleAssumption"
             ],
             "IAM-007.1": [
                 "iam.consoleLastAccess90",
@@ -160,7 +167,8 @@
                 "efs.MountTargetSecurityGroups",
                 "wafv2.wafv2NoRules",
                 "wafv2.wafv2NoManagedRuleGroups",
-                "wafv2.wafv2NoRateBasedRules"
+                "wafv2.wafv2NoRateBasedRules",
+                "ec2.ec2EnclaveHostVsockExposed"
             ],
             "NETSEC-001.2": [
                 "ec2.SGSensitivePortOpenToAll"
@@ -172,7 +180,9 @@
                 "glue.PublicAccessibility",
                 "apigateway.VPCEndpointAssociation",
                 "bedrock.bedrockACRuntimeNoVPC",
-                "eks.eksWorkersInPublicSubnets"
+                "eks.eksWorkersInPublicSubnets",
+                "ec2.vpcSubnetsOnlyPublic",
+                "ec2.ec2InstancePublicWithProfile"
             ]
         },
         "Backups and recovery": {
@@ -201,7 +211,14 @@
                 "ec2.ELBMultiAZ",
                 "ec2.VPCMultiAZ",
                 "elasticache.MultiAZEnabled",
-                "eks.eksNodeGroupSingleAZ"
+                "eks.eksNodeGroupSingleAZ",
+                "dms.dmsReplicationInstanceNoMultiAz",
+                "dynamodb.daxSingleAz",
+                "ec2.vpcEndpointSingleAz",
+                "fsx.fsxWindowsSingleAz",
+                "lambda.lambdaVpcSingleAz",
+                "networkfirewall.networkFirewallSingleAz",
+                "redshift.MultiAZDisabled"
             ],
             "RES-002.1": [
                 "eks.eksNoAutoscaling",
@@ -225,7 +242,8 @@
                 "s3.S3AccountPublicAccessBlock",
                 "s3.BucketOwnerEnforced",
                 "s3.WildcardPrincipalsActions",
-                "s3.PublicAccessDocumentation"
+                "s3.PublicAccessDocumentation",
+                "s3.S3MultiRegionAccessPointBPA"
             ]
         },
         "Cross-account access": {
@@ -265,7 +283,14 @@
                 "bedrock.bedrockKBNoEncryption",
                 "bedrock.bedrockACMemoryNoEncryption",
                 "stepfunctions.sfnEncryptionAtRest",
-                "sns.snsEncryptionAtRest"
+                "sns.snsEncryptionAtRest",
+                "bedrock.bedrockCustomModelNoCMK",
+                "bedrock.bedrockImportedModelNoCMK",
+                "bedrock.bedrockInvocationJobOutputNoCMK",
+                "bedrock.bedrockModelInvocationLogsNotEncrypted",
+                "dynamodb.daxEncryptionAtRestDisabled",
+                "sagemaker.EndpointConfigKmsEncryption",
+                "sagemaker.FeatureGroupOfflineStoreNoCmk"
             ],
             "SDAT-003.1": [
                 "ec2.SGEncryptionInTransit",
@@ -274,7 +299,8 @@
                 "cloudfront.OriginTrafficEncryption",
                 "glue.SslEnabled",
                 "sagemaker.InterContainerEncryption",
-                "apigateway.MutualTLS"
+                "apigateway.MutualTLS",
+                "dynamodb.daxEncryptionInTransitDisabled"
             ]
         },
         "Regulatory compliance validation process": {

@@ -1,4 +1,5 @@
 from services.Evaluator import Evaluator
+from utils.Config import Config
 
 
 class ConfigCommon(Evaluator):
@@ -662,6 +663,31 @@ class ConfigCommon(Evaluator):
                 -1, f"All {len(names)} remediation configuration(s) are manual "
                     "(Automatic=False): " + self._joinNames(names)
             ]
+
+    # ------------------------------------------------------------------ #
+    # Recorder does not use the AWSServiceRoleForConfig service-linked role
+    # (Prowler config_recorder_using_aws_service_role)
+    # ------------------------------------------------------------------ #
+    SERVICE_LINKED_ROLE_SUFFIX = ':role/aws-service-role/config.amazonaws.com/AWSServiceRoleForConfig'
+
+    def _checkConfigRecorderNotServiceLinkedRole(self):
+        key = 'configRecorderNotServiceLinkedRole'
+        ## Like Prowler, only a named recorder that is recording is judged.
+        ## A service-linked recorder (servicePrincipal set) always uses its
+        ## service's own role and is not the customer's to change.
+        if not self.recorder or self.recorder.get('servicePrincipal'):
+            return
+        if (self.status or {}).get('recording') is not True:
+            return
+        name = self.recorder.get('name', 'unknown')
+        roleArn = self.recorder.get('roleARN') or ''
+        parts = roleArn.split(':')
+        accountId = (Config.get('stsInfo', {}) or {}).get('Account')
+        sameAccount = not accountId or (len(parts) > 4 and parts[4] == accountId)
+        if roleArn.endswith(self.SERVICE_LINKED_ROLE_SUFFIX) and sameAccount:
+            self.results[key] = [1, f"Recorder '{name}' uses AWSServiceRoleForConfig"]
+        else:
+            self.results[key] = [-1, f"Recorder '{name}' uses role {roleArn or 'N/A'} instead of AWSServiceRoleForConfig"]
 
     # ------------------------------------------------------------------ #
     # Helpers

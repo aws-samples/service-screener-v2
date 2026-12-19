@@ -166,7 +166,7 @@ Create `.kiro/settings/mcp.json` in the `service-screener-v2` project root.
 }
 ```
 
-> **Note (macOS):** The scan uses `--sequential 1 --beta 1` flags automatically on macOS to avoid multiprocessing fork issues.
+> **Note (macOS):** The scan uses the `--sequential 1` flag automatically on macOS to avoid multiprocessing fork issues.
 
 ## Usage Examples
 

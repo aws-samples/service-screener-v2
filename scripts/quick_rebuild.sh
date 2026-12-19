@@ -27,7 +27,6 @@ from utils.Tools import _info, _warn
 
 # Set up config
 Config.init()
-Config.set('beta', True)  # Enable beta mode for content enrichment
 
 # Generate fresh content enrichment data
 print('  🔍 Generating fresh content enrichment data...')
@@ -111,7 +110,7 @@ for folder in account_folders:
     if len(account_id) == 12 and account_id.isdigit():
         print(f'  📁 Processing account: {account_id}')
         
-        generator = OutputGenerator(beta_mode=True)
+        generator = OutputGenerator()
         generator.html_folder = folder
         generator.account_id = account_id
         

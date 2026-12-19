@@ -157,7 +157,7 @@ in the current directory. That file is the input for cleanup.
 cd ../../..                   # back to repo root
 # Allow ~60s for IAM propagation before scanning
 sleep 60
-python3 main.py --regions us-east-1 --services bedrock --beta 1 --sequential 1
+python3 main.py --regions us-east-1 --services bedrock --sequential 1
 ```
 
 Open `adminlte/aws/<ACCOUNT_ID>/bedrock.html` to see the findings. Expect

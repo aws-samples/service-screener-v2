@@ -4,19 +4,19 @@ The emulator does not implement batch_get_deployment_groups (NotImplemented),
 so these runs exercise the scanner's per-group get_deployment_group fallback.
 The batch path itself is covered in tests/test_stub_codedeploy.py.
 """
-from tests.emulator.conftest import assertFlagFixCycle
-
-ROLE = 'arn:aws:iam::000000000000:role/ss-codedeploy-test'
+from tests.emulator.conftest import assertFlagFixCycle, deleteServiceRole, serviceRole
 
 
 def _withGroup(emu, uid, body):
     cd = emu.client('codedeploy')
     app = f'ss-cd-{uid}'
     group = f'dg-{uid}'
+    role = f'ss-cd-role-{uid}'
+    roleArn = serviceRole(emu, role, 'codedeploy.amazonaws.com', ['service-role/AWSCodeDeployRole'])
     cd.create_application(applicationName=app, computePlatform='Server')
     try:
         cd.create_deployment_group(applicationName=app, deploymentGroupName=group,
-                                   serviceRoleArn=ROLE)
+                                   serviceRoleArn=roleArn)
         body(cd, app, group)
     finally:
         try:
@@ -24,6 +24,7 @@ def _withGroup(emu, uid, body):
         except Exception:
             pass
         cd.delete_application(applicationName=app)
+        deleteServiceRole(emu, role)
 
 
 def _setRollback(cd, app, group, enabled, events):

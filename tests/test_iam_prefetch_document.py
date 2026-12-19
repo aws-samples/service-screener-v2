@@ -90,3 +90,44 @@ def test_boundary_check_uses_map_without_api_calls():
 
     assert fetched == []
     assert acct.results['missingPermissionsBoundaries'] == [1, 'Role: app']
+
+
+def _common(versions):
+    """IamCommon whose get_policy_version answers from `versions` {arn: PolicyVersion}."""
+    from services.iam.drivers.IamCommon import IamCommon
+    from utils.Config import Config
+    c = object.__new__(IamCommon)
+    c.results = {}
+    c._iamPolicy = lambda arn: {'Policy': {'DefaultVersionId': 'v1'}}
+    c._iamPolicyVersion = lambda arn, ver: {'PolicyVersion': versions[arn]}
+    for arn in versions:
+        Config.set('iam::mpolicy::' + arn, None)
+    return c
+
+
+def test_evaluate_manage_policy_skips_aws_managed_policy_without_document():
+    """get_policy_version for an AWS managed policy came back with no
+    Document (AWS Emulator): evaluateManagePolicy used to raise KeyError and
+    lose the check. It now skips that policy, does not cache it, and still
+    evaluates the others."""
+    from utils.Config import Config
+    noDoc = 'arn:aws:iam::aws:policy/ReadOnlyAccess'
+    star = 'arn:aws:iam::000000000000:policy/S3All'
+    c = _common({noDoc: {'VersionId': 'v1', 'IsDefaultVersion': True},
+                 star: {'VersionId': 'v1', 'IsDefaultVersion': True, 'Document': {
+                     'Version': '2012-10-17',
+                     'Statement': [{'Effect': 'Allow', 'Action': 's3:*', 'Resource': '*'}]}}})
+
+    c.evaluateManagePolicy([{'PolicyName': 'ReadOnlyAccess', 'PolicyArn': noDoc},
+                            {'PolicyName': 'S3All', 'PolicyArn': star}])
+
+    assert c.results['ManagedPolicyFullAccessOneServ'] == [-1, 'S3All']
+    assert Config.get('iam::mpolicy::' + noDoc, None) is None
+    assert Config.get('iam::mpolicy::' + star, None) is not None
+    Config.set('iam::mpolicy::' + star, None)
+
+
+def test_evaluate_manage_policy_handles_missing_policy_version():
+    c = _common({'arn:aws:iam::aws:policy/Gone': None})
+    c.evaluateManagePolicy([{'PolicyName': 'Gone', 'PolicyArn': 'arn:aws:iam::aws:policy/Gone'}])
+    assert c.results == {}

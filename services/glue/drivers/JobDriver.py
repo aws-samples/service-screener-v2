@@ -2,6 +2,7 @@ import boto3
 import botocore
 
 from services.Evaluator import Evaluator
+from services.ec2.drivers.Ec2UserDataScan import findSecretsInPairs, describeSecretPairs
 
 
 class JobDriver(Evaluator):
@@ -310,3 +311,22 @@ class JobDriver(Evaluator):
             print(f"Error checking Glue version for job {self.job['Name']}: {e}")
             self.results['GlueVersionCurrent'] = [0, f'Error: {str(e)}']
 
+
+    def _checkJobArgumentsSecrets(self):
+        """
+        Prowler glue_etl_jobs_no_secrets_in_arguments. Reads DefaultArguments
+        and NonOverridableArguments that get_jobs already returned. Only the
+        argument name and the kind of credential are reported, never the value.
+
+        Reporter JSON key: JobArgumentsSecrets
+        """
+        pairs = list((self.job.get('DefaultArguments') or {}).items()) \
+            + list((self.job.get('NonOverridableArguments') or {}).items())
+        if not pairs:
+            return
+        found = findSecretsInPairs(pairs)
+        if found:
+            self.results['JobArgumentsSecrets'] = [
+                -1, 'Job argument(s) hold a credential: ' + describeSecretPairs(found) + ' (values masked)']
+        else:
+            self.results['JobArgumentsSecrets'] = [1, f'No credential patterns in {len(pairs)} job argument(s)']

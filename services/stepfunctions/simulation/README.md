@@ -68,7 +68,7 @@ chmod +x create_test_resources.sh cleanup_test_resources.sh
 ./create_test_resources.sh --region ap-southeast-1
 # … wait ~30s for IAM propagation …
 cd ../../..
-python3 main.py --regions ap-southeast-1 --services stepfunctions --beta 1 --sequential 1
+python3 main.py --regions ap-southeast-1 --services stepfunctions --sequential 1
 cd services/stepfunctions/simulation
 ./cleanup_test_resources.sh --force
 ```

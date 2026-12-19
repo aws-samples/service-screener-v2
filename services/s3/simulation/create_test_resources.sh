@@ -922,3 +922,6 @@ if [ "$ORIG_PUBLIC_BLOCK" != "NONE" ]; then
         --region "$REGION"
     print_status "Account-level S3 Block Public Access restored"
 fi
+
+# Prowler-gap seeds (optional: SKIPs what the emulator lacks, never fails this script)
+bash "$(dirname "${BASH_SOURCE[0]}")/prowler_gap_seeds.sh" || echo "SKIP prowler-gap seeds (rc=$?)"

@@ -38,7 +38,7 @@ Code, Codex, Copilot, Amazon Q) and for people.
 | `services/<svc>/<svc>.reporter.json` | Metadata for every check the drivers can emit. |
 | `services/<svc>/simulation/` | `create_test_resources.sh`, `cleanup_test_resources.sh`, `README.md`: seed misconfigured resources. |
 | `frameworks/<NAME>/map.json` | Maps framework controls to `<svc>.<check>`. `frameworks/not_mappable.json` lists checks left out on purpose. |
-| `cloudscape-ui/` | React UI for `--beta 1` (Vite, Vitest). |
+| `cloudscape-ui/` | React UI, the default report (Vite, Vitest). |
 | `adminlte/`, `templates/` | Legacy HTML report assets. |
 | `tests/` | Pytest. `tests/test_stub_*.py` use botocore `Stubber`. `tests/emulator/` needs the AWS Emulator. |
 | `scripts/` | `validate_reporter.py`, `validate_frameworks.py`, `e2e-emulator.sh`, `CreateService.py`, helpers. |
@@ -139,6 +139,27 @@ It writes `services/<svc>/<Svc>.py`, `<svc>.reporter.json` and `drivers/<Svc>Com
 
 Use a venv one folder above the clone (as in `../AGENTS.md`). Run from the repo root.
 
+### Local gate (all PR checks in one run)
+
+`scripts/local-gate.sh` runs the checks below the way CI does and prints a
+`Local test results` block for the PR body. It makes or reuses its own venv
+(`SSV2_GATE_VENV`, default `.venv-gate` in the repo, gitignored).
+
+```bash
+scripts/local-gate.sh --dry-run          # list the steps, run nothing
+scripts/local-gate.sh --quick            # venv, pytest, bandit
+scripts/local-gate.sh                    # + vitest, validators, README check count
+AWS_EMULATOR_BIN=<path>/aws-emulator scripts/local-gate.sh --e2e --out ../results.md
+```
+
+- `--e2e` picks a free port itself (never 9797) and runs `scripts/e2e-emulator.sh`
+  with `E2E_SERVICES=fast` (override with `E2E_SERVICES`). Afterwards it removes the
+  seed and `wafr_report/` files the run made and restores `simulation.log` (see
+  "End-to-end scan"). Check `git status` anyway.
+- pytest fails on any skip other than the shellcheck tests. The venv gets
+  `shellcheck-py`, so those run too.
+- Exit code 0 = no step failed. Step logs: `SSV2_GATE_LOG_DIR` (default a new temp dir).
+
 ### Pytest (CI: `pytest (3.13)`, `pytest (3.14)`)
 
 ```bash
@@ -231,9 +252,43 @@ EMU_PORT=$PORT E2E_SERVICES=fast AWS_EMULATOR_BIN=<path>/aws-emulator scripts/e2
   (a tracked file the ec2 seed appends to), then delete the untracked `created_resources_*.txt`,
   `resources.env` and `.last_test_timestamp` files under `services/*/simulation/`, and
   `usecases/wa-summarizer/wafr_report/`. `git status` must show only your change.
-- Pin `botocore==1.44.16` and `boto3==1.44.16` for e2e. botocore 1.44.17 sends Athena as
-  rest-json and the pinned emulator only accepts awsJson; the script fails on
-  `SerializationException`.
+- Use the emulator release pinned in `.github/workflows/e2e-emulator.yml` (1.0.1288 or newer).
+  botocore 1.44.17 and newer send Athena as rest-json, and emulator 1.0.1016 accepts only
+  awsJson; on it the script fails on `SerializationException`.
+
+### Report snapshot (refactor PRs)
+
+A refactor must not change the report. `scripts/report-snapshot.py` turns `output.zip`
+(or the `adminlte/` folder) into one stable JSON file: the list of files in the report,
+plus `api-full.json` and `api-raw.json` with keys sorted and the parts that change from
+run to run replaced (run times, timestamps, the account id, seed name suffixes, emulator
+ids and ports). Take one on `main`, one on your branch, and compare:
+
+```bash
+git checkout main
+AWS_EMULATOR_BIN=<path>/aws-emulator scripts/local-gate.sh --e2e --snapshot ../snap-main.json
+git checkout <your-branch>
+AWS_EMULATOR_BIN=<path>/aws-emulator scripts/local-gate.sh --e2e --snapshot ../snap-branch.json --out ../results.md
+python3 scripts/report-snapshot.py --compare ../snap-main.json ../snap-branch.json
+```
+
+- `--compare` prints a unified diff and exits 1 when the snapshots differ, 0 when equal.
+- With a snapshot, the scan runs with `--disable-content-enrichment 1` (no web content)
+  and `PYTHONHASHSEED=0` (some checks print a set, whose order is otherwise random), and
+  an old `__fork/error.txt` is removed first (`main.py` would put it in the report; older
+  test runs left one, and `tests/conftest.py` now points pytest at a temp `__fork`).
+  `PYTHONHASHSEED=0` only fixes set order; checks should sort in code instead (later PRs).
+  Without `--snapshot` (or `E2E_SNAPSHOT` for `scripts/e2e-emulator.sh`) nothing changes,
+  so CI time is the same.
+- Use the same `E2E_SERVICES` for both runs. Run them one after the other, not in parallel.
+- Lists of names and of records are sorted, so a pure order change does not show. A check
+  that cuts a list short (`a, b, c ...` or `a, b (+3 more)`) keeps only the size, because
+  which names make the cut depends on random seed names. `UnpredictableBucketNames` keeps
+  only its status: its message is worked out from the random digits in the seed's names. Text before the list (`3 of 9: `) stays, so a change
+  in the real count still shows.
+- A diff you did not mean is a behaviour change: fix it, or explain it in the PR body.
+- Without the emulator: `python3 scripts/report-snapshot.py output.zip --out snap.json`
+  on any scan's `output.zip`.
 
 ### Simulation on real AWS
 
@@ -289,6 +344,8 @@ Workflows: `.github/workflows/`.
 
 - One PR per change, branched from the latest `main`. No stacked PRs.
 - Keep the diff to the change. No drive-by reformatting.
+- Run `scripts/local-gate.sh --e2e --out ../results.md` on the PR's head commit and paste
+  the `Local test results` block into the PR body (see "Local gate").
 - Resolve every review thread, bot threads included, before merge.
 - Update `CHANGELOG.md` under `## [Unreleased]`, in the right section (Upgrade notes and
   behaviour changes, New checks, Updated checks, Security fixes, Dependencies, CI and
@@ -301,10 +358,11 @@ Workflows: `.github/workflows/`.
 
 ## Dependencies
 
-- `boto3>=1.44.16` in `requirements.txt` is a floor that checks depend on. Raise it when a
-  check reads a field only newer botocore models have. Do not lower it.
-- The e2e job pins `botocore==1.44.16` (see End-to-end scan). Remove the pin only when the
-  emulator accepts rest-json Athena.
+- `requirements.txt` pins exact versions (`==`). `boto3` and `botocore` move together and
+  never go below 1.44.16, because some checks read fields only newer botocore models have.
+  How to bump them is in [RELEASING.md](RELEASING.md#bump-boto3-and-botocore).
+- The e2e job installs the pinned botocore, as users do. Athena's move to rest-json
+  (botocore 1.44.17) was an emulator gap, fixed by emulator 1.0.1288.
 - Pin GitHub Actions by full commit SHA, as the existing workflows do.
 - Add a new dependency only when a few lines of code cannot do the job.
 

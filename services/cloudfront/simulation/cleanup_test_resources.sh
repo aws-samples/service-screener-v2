@@ -176,3 +176,6 @@ echo "  ✓ $DIST_COUNT distribution(s)"
 echo "  ✓ $BUCKET_COUNT bucket(s)"
 echo ""
 echo -e "${YELLOW}You can now delete the resource file: $RESOURCE_FILE${NC}"
+
+# Prowler-gap seeds (optional: SKIPs what the emulator lacks, never fails this script)
+bash "$(dirname "${BASH_SOURCE[0]}")/prowler_gap_seeds.sh" --cleanup || echo "SKIP prowler-gap seeds (rc=$?)"

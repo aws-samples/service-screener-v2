@@ -1,4 +1,5 @@
 from services.Evaluator import Evaluator
+from services.ec2.drivers.Ec2NetworkInterface import getSubnetRouting, evaluatePlacement
 from packaging.version import Version
 
 from utils.Tools import _pr
@@ -57,6 +58,29 @@ class ElasticacheCommon(Evaluator):
         instance_type = self.cluster.get('CacheNodeType').lstrip('cache.')
         if instance_type.split('.')[0] not in self.driver_info.get('latest_instances').get(self.cluster.get('Engine')):
             self.results['LatestInstance'] = [-1, instance_type]
+
+    def _subnetGroups(self):
+        # {CacheSubnetGroupName: [subnetId, ...]}, read once per region per scan.
+        def fetch():
+            out = {}
+            for page in self.client.get_paginator('describe_cache_subnet_groups').paginate():
+                for g in page.get('CacheSubnetGroups', []):
+                    out[g['CacheSubnetGroupName']] = [s.get('SubnetIdentifier') for s in g.get('Subnets', [])]
+            return out
+        return self._sharedMemo((self.client.meta.region_name, 'describe_cache_subnet_groups'), fetch)
+
+    def _checkPublicSubnet(self):
+        # Prowler elasticache_cluster_uses_public_subnet: a subnet is public when its
+        # effective route table sends 0.0.0.0/0 or ::/0 to an internet gateway.
+        ec2Client = (self.driver_info or {}).get('ec2Client')
+        groupName = self.cluster.get('CacheSubnetGroupName')
+        if ec2Client is None or not groupName:
+            return
+        subnetIds = self._subnetGroups().get(groupName)
+        if subnetIds is None:
+            self.results['PublicSubnet'] = [0, 'Unable to evaluate (subnet group {} not found)'.format(groupName)]
+            return
+        self.results['PublicSubnet'] = evaluatePlacement(subnetIds, getSubnetRouting(ec2Client))
 
     def _checkClusterNotification(self):
         if self.cluster.get('NotificationConfiguration') is None:

@@ -9,9 +9,12 @@ from utils.Policy import Policy
 from services.Evaluator import Evaluator
 
 class S3Control(Evaluator):
-    def __init__(self, s3Control):
+    def __init__(self, s3Control, mrapClient=None):
         super().__init__()
         self.s3Control = s3Control
+        ## s3control client in us-west-2: the only Region that serves the
+        ## Multi-Region Access Point control plane API.
+        self.mrapClient = mrapClient
 
         self._resourceName = 'S3AccountLevel'
         
@@ -99,3 +102,46 @@ class S3Control(Evaluator):
                 self.results['StorageLens'] = [0, f'Unable to evaluate ({error_code})']
         except botocore.exceptions.BotoCoreError as e:
             self.results['StorageLens'] = [0, f'Unable to evaluate ({type(e).__name__})']
+
+    MRAP_BPA_FIELDS = ('BlockPublicAcls', 'IgnorePublicAcls', 'BlockPublicPolicy', 'RestrictPublicBuckets')
+    MRAP_MAX_LISTED = 10
+
+    def _checkMultiRegionAccessPointBPA(self):
+        """Prowler s3_multi_region_access_point_public_access_block: every
+        Multi-Region Access Point has all four Block Public Access settings on.
+        (The settings are fixed at creation and cannot be changed later.)"""
+        key = 'S3MultiRegionAccessPointBPA'
+        if self.mrapClient is None:
+            return
+        accountId = (Config.get('stsInfo') or {}).get('Account')
+        if not accountId:
+            self.results[key] = [0, 'Unable to evaluate (account id unavailable)']
+            return
+        points = []
+        try:
+            kwargs = {'AccountId': accountId}
+            while True:
+                resp = self.mrapClient.list_multi_region_access_points(**kwargs)
+                points += resp.get('AccessPoints', []) or []
+                if not resp.get('NextToken'):
+                    break
+                kwargs['NextToken'] = resp['NextToken']
+        except botocore.exceptions.ClientError as e:
+            self.results[key] = [0, f"Unable to evaluate ({e.response.get('Error', {}).get('Code', 'ClientError')})"]
+            return
+        except botocore.exceptions.BotoCoreError as e:
+            self.results[key] = [0, f'Unable to evaluate ({type(e).__name__})']
+            return
+        if not points:
+            return
+        open_ = []
+        for p in points:
+            bpa = p.get('PublicAccessBlock') or {}
+            off = [f for f in self.MRAP_BPA_FIELDS if bpa.get(f) is not True]
+            if off:
+                open_.append(f"{p.get('Name', '?')} ({', '.join(off)} off)")
+        if open_:
+            more = len(open_) - self.MRAP_MAX_LISTED
+            self.results[key] = [-1, '; '.join(open_[:self.MRAP_MAX_LISTED]) + (f' and {more} more' if more > 0 else '')]
+        else:
+            self.results[key] = [1, f'All {len(points)} Multi-Region Access Point(s) block public access']

@@ -514,5 +514,88 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-codesigning.html"
+	},
+	"lambdaCrossAccountLayer": {
+		"category": "S",
+		"^description": "{$COUNT} Lambda function(s) use a layer published by another AWS account. Layer code runs inside the function with the function's role and environment, so the other account's owner controls code in your function and can publish a malicious version. Use layers from your own account, or copy a vetted version into your account. AWS-published extension layers (Lambda Insights, Parameters and Secrets, AppConfig, Powertools, ADOT) are listed as information only.",
+		"shortDesc": "Avoid layers from other AWS accounts",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[Managing Lambda dependencies with layers]<https://docs.aws.amazon.com/lambda/latest/dg/chapter-layers.html>",
+			"[Granting Lambda layer access to other accounts]<https://docs.aws.amazon.com/lambda/latest/dg/permissions-layer-cross-account.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/lambda/latest/dg/adding-layers.html"
+	},
+	"lambdaNotInVpc": {
+		"category": "S",
+		"^description": "{$COUNT} Lambda function(s) are not attached to a VPC. A function outside a VPC reaches the internet and AWS services over public endpoints and cannot use security groups, VPC endpoints or network ACLs to limit where it connects. Attach functions that handle sensitive data to private subnets in a VPC.",
+		"shortDesc": "Run Lambda functions inside a VPC",
+		"criticality": "L",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[Giving Lambda functions access to resources in an Amazon VPC]<https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html"
+	},
+	"lambdaVpcSingleAz": {
+		"category": "R",
+		"^description": "{$COUNT} VPC-attached Lambda function(s) use subnets in fewer than two Availability Zones. If that zone has a problem, the function cannot start new execution environments. Configure subnets in at least two Availability Zones.",
+		"shortDesc": "Use VPC subnets in at least two AZs",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[Resilience in AWS Lambda]<https://docs.aws.amazon.com/lambda/latest/dg/security-resilience.html>",
+			"[Giving Lambda functions access to resources in an Amazon VPC]<https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc.html"
+	},
+	"lambdaURLCorsWildcard": {
+		"category": "S",
+		"^description": "{$COUNT} Lambda function URL(s) allow CORS requests from any origin (AllowOrigins contains *). Any website can then call the function from a visitor's browser and read the response. List only the origins that need access.",
+		"shortDesc": "Restrict function URL CORS origins",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[Cross-origin resource sharing (CORS) for Lambda function URLs]<https://docs.aws.amazon.com/lambda/latest/dg/urls-configuration.html#urls-cors>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/lambda/latest/dg/urls-configuration.html"
+	},
+	"lambdaInvokeNotLoggedByCloudTrail": {
+		"category": "S",
+		"^description": "{$COUNT} Lambda function(s) are not covered by a CloudTrail trail that records Lambda data events, so Invoke calls are not logged. Without them you cannot tell who invoked a function or when. Add a data event selector for AWS::Lambda::Function to a trail.",
+		"shortDesc": "Log Lambda Invoke calls in CloudTrail",
+		"criticality": "L",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 0,
+		"ref": [
+			"[Logging data events]<https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-data-events-with-cloudtrail.html>",
+			"[Logging Lambda API calls with CloudTrail]<https://docs.aws.amazon.com/lambda/latest/dg/logging-using-cloudtrail.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-data-events-with-cloudtrail.html"
 	}
 }

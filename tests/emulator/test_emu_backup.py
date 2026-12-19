@@ -11,9 +11,12 @@ import time
 
 import pytest
 
-from tests.emulator.conftest import assertFlagFixCycle, runCheck
+from tests.emulator.conftest import assertFlagFixCycle, deleteServiceRole, runCheck, serviceRole
 
-ROLE = 'arn:aws:iam::000000000000:role/ss-backup-test'
+# Emulator 1.0.1288 rejects backup/restore jobs whose role does not exist or
+# lacks permissions, as AWS does.
+BACKUP_POLICIES = ['service-role/AWSBackupServiceRolePolicyForBackup',
+                   'service-role/AWSBackupServiceRolePolicyForRestores']
 
 
 def _acct(emu):
@@ -276,12 +279,13 @@ def test_plan_cross_account_copy_other_region_air_gapped_vault(emu, uid):
 # --------------------------------------------------------------------------- #
 def test_backup_jobs_failing_flags_failed_job(emu, uid):
     b = emu.client('backup')
-    vault = f'ss-v-{uid}'
+    vault, role = f'ss-v-{uid}', f'ss-bk-role-{uid}'
+    roleArn = serviceRole(emu, role, 'backup.amazonaws.com', BACKUP_POLICIES)
     b.create_backup_vault(BackupVaultName=vault)
     try:
         # A backup of a table that does not exist fails asynchronously.
         jobId = b.start_backup_job(
-            BackupVaultName=vault, IamRoleArn=ROLE,
+            BackupVaultName=vault, IamRoleArn=roleArn,
             ResourceArn=f'arn:aws:dynamodb:us-east-1:{_acct(emu)}:table/ss-missing-{uid}')['BackupJobId']
         for _ in range(30):
             if b.describe_backup_job(BackupJobId=jobId)['State'] in ('FAILED', 'ABORTED', 'EXPIRED', 'COMPLETED'):
@@ -294,22 +298,24 @@ def test_backup_jobs_failing_flags_failed_job(emu, uid):
         assert f'ss-missing-{uid}' in json.dumps(res.results)
     finally:
         _deleteVault(b, vault)
+        deleteServiceRole(emu, role)
 
 
 def test_restore_jobs_failing_flags_failed_restore(emu, uid):
     b = emu.client('backup')
-    vault = f'ss-v-{uid}'
+    vault, role = f'ss-v-{uid}', f'ss-bk-role-{uid}'
+    roleArn = serviceRole(emu, role, 'backup.amazonaws.com', BACKUP_POLICIES)
     b.create_backup_vault(BackupVaultName=vault)
     try:
         jobId = b.start_backup_job(
-            BackupVaultName=vault, IamRoleArn=ROLE,
+            BackupVaultName=vault, IamRoleArn=roleArn,
             ResourceArn=f'arn:aws:ec2:us-east-1:{_acct(emu)}:volume/vol-{uid}0000000')['BackupJobId']
         for _ in range(30):
             job = b.describe_backup_job(BackupJobId=jobId)
             if job['State'] == 'COMPLETED':
                 break
             time.sleep(1)
-        rid = b.start_restore_job(RecoveryPointArn=job['RecoveryPointArn'], IamRoleArn=ROLE,
+        rid = b.start_restore_job(RecoveryPointArn=job['RecoveryPointArn'], IamRoleArn=roleArn,
                                   ResourceType='EBS', Metadata={'availabilityZone': 'us-east-1a'})['RestoreJobId']
         for _ in range(30):
             if b.describe_restore_job(RestoreJobId=rid)['Status'] in ('FAILED', 'COMPLETED', 'ABORTED'):
@@ -329,22 +335,24 @@ def test_restore_jobs_failing_flags_failed_restore(emu, uid):
             assert st and all(s == -1 for s in st.values()), st
     finally:
         _deleteVault(b, vault)
+        deleteServiceRole(emu, role)
 
 
 # --------------------------------------------------------------------------- #
-# backupNoFailureAlerting - emulator lacks get_backup_vault_notifications.
+# backupNoFailureAlerting
 # --------------------------------------------------------------------------- #
 def test_no_failure_alerting_eventbridge(emu, uid):
-    """Without readable vault notifications and without a rule the check must
-    be 'unable to evaluate' (0), never a FAIL or PASS; an enabled EventBridge
-    rule for aws.backup with a target turns it into PASS. The -1 path is in
-    tests/test_stub_backup.py."""
+    """A vault with no notifications (ResourceNotFoundException, as on AWS)
+    and no matching rule is a FAIL (-1); an enabled EventBridge rule for failed
+    aws.backup jobs with a target turns it into PASS. Emulator 1.0.1288 serves
+    get_backup_vault_notifications; older releases did not, so this test
+    expected 'unable to evaluate' (0)."""
     b, ev = emu.client('backup'), emu.client('events')
     vault, rule = f'ss-v-{uid}', f'ss-backup-alert-{uid}'
     b.create_backup_vault(BackupVaultName=vault)
     try:
         st = runCheck(emu, 'backup', 'backupNoFailureAlerting', 'Account::us-east-1').statuses()
-        assert st and all(s == 0 for s in st.values()), st
+        assert st and all(s == -1 for s in st.values()), st
 
         # A targeted rule that only matches COMPLETED jobs is not failure alerting.
         ev.put_rule(Name=rule, State='ENABLED', EventPattern=json.dumps({
@@ -352,7 +360,7 @@ def test_no_failure_alerting_eventbridge(emu, uid):
             'detail': {'state': ['COMPLETED']}}))
         ev.put_targets(Rule=rule, Targets=[{'Id': '1', 'Arn': 'arn:aws:sns:us-east-1:000000000000:ss-alerts'}])
         st = runCheck(emu, 'backup', 'backupNoFailureAlerting', 'Account::us-east-1').statuses()
-        assert st and all(s == 0 for s in st.values()), st
+        assert st and all(s == -1 for s in st.values()), st
         ev.remove_targets(Rule=rule, Ids=['1'])
 
         ev.put_rule(Name=rule, State='ENABLED', EventPattern=json.dumps({
@@ -360,7 +368,7 @@ def test_no_failure_alerting_eventbridge(emu, uid):
             'detail': {'state': ['FAILED', 'ABORTED', 'EXPIRED']}}))
         # Rule without a target is not alerting.
         st = runCheck(emu, 'backup', 'backupNoFailureAlerting', 'Account::us-east-1').statuses()
-        assert st and all(s == 0 for s in st.values()), st
+        assert st and all(s == -1 for s in st.values()), st
 
         ev.put_targets(Rule=rule, Targets=[{'Id': '1', 'Arn': 'arn:aws:sns:us-east-1:000000000000:ss-alerts'}])
         st = runCheck(emu, 'backup', 'backupNoFailureAlerting', 'Account::us-east-1').statuses()
@@ -378,22 +386,44 @@ def test_no_failure_alerting_eventbridge(emu, uid):
 
 
 # --------------------------------------------------------------------------- #
-# backupNoRestoreTestingPlan - emulator lacks list_restore_testing_plans.
+# backupNoRestoreTestingPlan - emulator 1.0.1288 serves restore testing
+# plans (older releases did not, so this test expected 'unable to evaluate').
 # --------------------------------------------------------------------------- #
-def test_no_restore_testing_plan_unevaluable(emu, uid):
+def test_no_restore_testing_plan_flag_fix(emu, uid):
     b = emu.client('backup')
-    vault, plan = f'ss-v-{uid}', f'ss-p-{uid}'
+    vault, plan, rtp, role = f'ss-v-{uid}', f'ss-p-{uid}', f'ssrt{uid}', f'ss-bk-role-{uid}'
+    roleArn = serviceRole(emu, role, 'backup.amazonaws.com', BACKUP_POLICIES)
     b.create_backup_vault(BackupVaultName=vault)
     planId = b.create_backup_plan(BackupPlan={
         'BackupPlanName': plan, 'Rules': [_rule(vault, Lifecycle={'DeleteAfterDays': 90})]})['BackupPlanId']
     try:
         res = runCheck(emu, 'backup', 'backupNoRestoreTestingPlan', 'Account::us-east-1')
-        st = res.statuses()
-        assert st and all(s == 0 for s in st.values()), st
-        assert 'Unable to evaluate' in json.dumps(res.results)
+        assert list(res.statuses().values()) == [-1], res.results
+
+        b.create_restore_testing_plan(RestoreTestingPlan={
+            'RestoreTestingPlanName': rtp, 'ScheduleExpression': 'cron(0 1 ? * * *)',
+            'RecoveryPointSelection': {'Algorithm': 'LATEST_WITHIN_WINDOW', 'RecoveryPointTypes': ['SNAPSHOT'],
+                                       'IncludeVaults': ['*']}})
+        res = runCheck(emu, 'backup', 'backupNoRestoreTestingPlan', 'Account::us-east-1')
+        assert list(res.statuses().values()) == [-1], res.results  # plan with no selections
+        assert rtp in json.dumps(res.results)
+
+        b.create_restore_testing_selection(RestoreTestingPlanName=rtp, RestoreTestingSelection={
+            'RestoreTestingSelectionName': f'sel{uid}', 'ProtectedResourceType': 'EBS',
+            'IamRoleArn': roleArn, 'ProtectedResourceArns': ['*']})
+        res = runCheck(emu, 'backup', 'backupNoRestoreTestingPlan', 'Account::us-east-1')
+        assert list(res.statuses().values()) == [1], res.results
     finally:
+        for fn in (lambda: b.delete_restore_testing_selection(RestoreTestingPlanName=rtp,
+                                                              RestoreTestingSelectionName=f'sel{uid}'),
+                   lambda: b.delete_restore_testing_plan(RestoreTestingPlanName=rtp)):
+            try:
+                fn()
+            except Exception:
+                pass
         _deletePlan(b, planId)
         _deleteVault(b, vault)
+        deleteServiceRole(emu, role)
 
 
 # --------------------------------------------------------------------------- #
@@ -444,13 +474,16 @@ def test_air_gapped_vault_no_mpa(emu, uid):
     b.create_logically_air_gapped_backup_vault(BackupVaultName=vault, MinRetentionDays=7,
                                                MaxRetentionDays=35)
     try:
-        def misconfigure():
-            pass  # a new air-gapped vault has no MPA team
-
-        def fix():
+        # A new air-gapped vault has no MPA team.
+        before = runCheck(emu, 'backup', 'airGappedVaultNoMpa', f'Vault::{vault}').statuses()
+        assert before and all(s == -1 for s in before.values()), before
+        try:
             b.associate_backup_vault_mpa_approval_team(BackupVaultName=vault, MpaApprovalTeamArn=team)
-
-        assertFlagFixCycle(emu, 'backup', 'airGappedVaultNoMpa', f'Vault::{vault}', misconfigure, fix)
+        except b.exceptions.InvalidParameterValueException as e:
+            # Emulator 1.0.1288 checks the team ARN exists, and its
+            # mpa.create_approval_team rejects every input ("Invalid Resource
+            # Arn"), so no real team can be made. PASS path: tests/test_stub_backup.py.
+            pytest.skip(f'emulator gap (1.0.1288): cannot create an MPA approval team: {e}')
         res = runCheck(emu, 'backup', 'airGappedVaultNoMpa', f'Vault::{vault}')
         assert all(s == 1 for s in res.statuses().values()), res.statuses()
     finally:

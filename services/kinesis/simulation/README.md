@@ -54,7 +54,7 @@ chmod +x create_test_resources.sh cleanup_test_resources.sh
 
 # Wait ~30s for encryption to activate on the provisioned stream, then:
 cd ../../..
-python3 main.py --regions ap-southeast-1 --services kinesis --beta 1 --sequential 1
+python3 main.py --regions ap-southeast-1 --services kinesis --sequential 1
 
 cd services/kinesis/simulation
 ./cleanup_test_resources.sh --force

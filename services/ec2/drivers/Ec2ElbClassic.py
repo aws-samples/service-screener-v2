@@ -171,3 +171,35 @@ class Ec2ElbClassic(Evaluator):
             self.results[key] = [-1, f"IAM server certificate(s) in use: {'; '.join(iam)}"]
         else:
             self.results[key] = [1, f"{len(listeners)} TLS listener(s) use ACM certificates"]
+
+    # ---- Prowler gap (lane L2) ------------------------------------------ #
+    def _checkElbClassicDesyncMitigation(self):
+        """Prowler elb_desync_mitigation_mode: desync mitigation mode
+        (elb.http.desyncmitigationmode) should be defensive or strictest; monitor
+        lets HTTP request smuggling through."""
+        key = 'elbClassicDesyncMitigation'
+        try:
+            attributes = self._getAttributes()
+        except botocore.exceptions.ClientError as e:
+            self.results[key] = [0, f"Unable to evaluate ({e.response['Error']['Code']})"]
+            return
+        mode = None
+        for a in attributes.get('AdditionalAttributes', []) or []:
+            if a.get('Key') == 'elb.http.desyncmitigationmode':
+                mode = a.get('Value')
+        if mode in ('defensive', 'strictest'):
+            self.results[key] = [1, mode]
+        elif mode:
+            self.results[key] = [-1, mode]
+        else:
+            self.results[key] = [0, 'Unable to evaluate (elb.http.desyncmitigationmode not returned)']
+
+    def _checkElbClassicInternetFacing(self):
+        """Prowler elb_internet_facing: the Classic Load Balancer scheme is
+        internet-facing. Confirm the exposure is intended."""
+        key = 'elbClassicInternetFacing'
+        scheme = self.elb.get('Scheme')
+        if scheme == 'internet-facing':
+            self.results[key] = [-1, f"internet-facing ({self.elb.get('DNSName', '')})"]
+        elif scheme:
+            self.results[key] = [1, scheme]

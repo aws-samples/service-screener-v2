@@ -15,6 +15,7 @@ class Efs(Service):
         
         ssBoto = self.ssBoto
         self.efs_client = ssBoto.client('efs', config=self.bConfig)
+        self.ec2_client = ssBoto.client('ec2', config=self.bConfig)
 
     def get_resources(self):
         resources = self.efs_client.describe_file_systems()
@@ -38,7 +39,7 @@ class Efs(Service):
         if globals().get(driver):
             for efs in efs_list:
                 _pi('EFS', efs['FileSystemId'])
-                obj = globals()[driver](efs, self.efs_client)
+                obj = globals()[driver](efs, self.efs_client, self.ec2_client)
                 obj.run(self.__class__)
 
                 objs['EFS::' + efs['FileSystemId']] = obj.getInfo()

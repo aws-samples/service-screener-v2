@@ -58,7 +58,7 @@ chmod +x create_test_resources.sh
 
 ```bash
 cd ../../..  # Back to service-screener-v2 root
-python3 main.py --regions us-east-1 --services glue --beta 1 --sequential 1
+python3 main.py --regions us-east-1 --services glue --sequential 1
 ```
 
 ### Cleanup Resources

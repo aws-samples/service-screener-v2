@@ -263,3 +263,6 @@ done
 echo ""
 echo -e "${GREEN}=== Cleanup complete ===${NC}"
 echo -e "${CYAN}You may now delete the resource file:${NC} rm $RESOURCE_FILE"
+
+# Prowler-gap seeds (optional: SKIPs what the emulator lacks, never fails this script)
+bash "$(dirname "${BASH_SOURCE[0]}")/prowler_gap_seeds.sh" --cleanup || echo "SKIP prowler-gap seeds (rc=$?)"

@@ -280,6 +280,6 @@ echo -e "${CYAN}the ABSENCE of an archive/discoverer, so they need no fixture.${
 echo ""
 echo "Next:"
 echo "  sleep 30"
-echo "  cd ../../.. && python3 main.py --regions $REGION --services eventbridge --beta 1 --sequential 1"
+echo "  cd ../../.. && python3 main.py --regions $REGION --services eventbridge --sequential 1"
 echo ""
 echo -e "${YELLOW}Remember to run ./cleanup_test_resources.sh when finished.${NC}"

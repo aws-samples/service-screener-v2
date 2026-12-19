@@ -819,5 +819,152 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/bedrock-agentcore-limits.html"
+	},
+	"bedrockAgentRoleShared": {
+		"category": "S",
+		"^description": "{$COUNT} Bedrock agent(s) share their working-draft execution role with another agent. Each sharing agent then holds the union of the permissions every sharer needs, and CloudTrail cannot attribute an action to one agent.",
+		"shortDesc": "Give each Bedrock agent its own execution role",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[Service role for Amazon Bedrock Agents]<https://docs.aws.amazon.com/bedrock/latest/userguide/agents-permissions.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/bedrock/latest/userguide/agents-permissions.html"
+	},
+	"bedrockCustomModelNoCMK": {
+		"category": "S",
+		"^description": "{$COUNT} Bedrock custom model(s) (fine-tuned, continued pre-training or distilled) are not encrypted with a customer-managed KMS key. Their weights rest under an AWS-owned key that you cannot audit, rotate on your schedule or revoke. The key is set when the customization job starts, so the model must be re-created to change it.",
+		"shortDesc": "Encrypt Bedrock custom models with a customer-managed KMS key",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 1,
+		"ref": [
+			"[Encryption of model customization jobs and artifacts]<https://docs.aws.amazon.com/bedrock/latest/userguide/encryption-custom-job.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/bedrock/latest/userguide/encryption-custom-job.html"
+	},
+	"bedrockImportedModelNoCMK": {
+		"category": "S",
+		"^description": "{$COUNT} model(s) brought in with Bedrock Custom Model Import are not encrypted with a customer-managed KMS key. Without a CMK you cannot control or audit access to the imported weights through key policy and CloudTrail key events.",
+		"shortDesc": "Encrypt Bedrock imported models with a customer-managed KMS key",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 1,
+		"ref": [
+			"[Encryption of imported custom models]<https://docs.aws.amazon.com/bedrock/latest/userguide/encryption-import-model.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/bedrock/latest/userguide/encryption-import-model.html"
+	},
+	"bedrockInvocationJobOutputNoCMK": {
+		"category": "S",
+		"^description": "{$COUNT} Bedrock model invocation (batch inference) job(s) write their output to S3 without a customer-managed KMS key (s3EncryptionKeyId). Batch output holds model responses to your prompts, which may include sensitive data.",
+		"shortDesc": "Set a customer-managed KMS key for Bedrock batch inference output",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 0,
+		"ref": [
+			"[Batch inference]<https://docs.aws.amazon.com/bedrock/latest/userguide/batch-inference.html>",
+			"[Data encryption in Amazon Bedrock]<https://docs.aws.amazon.com/bedrock/latest/userguide/data-encryption.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/bedrock/latest/userguide/batch-inference.html"
+	},
+	"bedrockModelInvocationLoggingNoText": {
+		"category": "O",
+		"^description": "Bedrock model invocation logging is on but does not deliver text data (textDataDeliveryEnabled is false). Prompts and responses are not captured, so abuse, prompt injection and data leaks cannot be investigated from the logs. Treat the log destination as sensitive once text is delivered.",
+		"shortDesc": "Include text data in Bedrock invocation logging",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 0,
+		"ref": [
+			"[Model invocation logging]<https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html"
+	},
+	"bedrockModelInvocationLogsNotEncrypted": {
+		"category": "S",
+		"^description": "A Bedrock model invocation log destination is not encrypted: the S3 bucket has no default encryption, or the CloudWatch Logs log group has no KMS key. Invocation logs can hold full prompts and responses.",
+		"shortDesc": "Encrypt Bedrock invocation log destinations",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 0,
+		"ref": [
+			"[Model invocation logging]<https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html>",
+			"[Encrypt log data in CloudWatch Logs using AWS KMS]<https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/encrypt-log-data-kms.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/encrypt-log-data-kms.html"
+	},
+	"bedrockVpcEndpointsMissing": {
+		"category": "S",
+		"^description": "Bedrock is in use in this region, but one or more in-use VPCs lack interface endpoints for the Bedrock APIs (bedrock, bedrock-runtime, bedrock-agent, bedrock-agent-runtime, bedrock-mantle). Calls from those VPCs go to the public Bedrock endpoints (through an internet or NAT gateway) instead of AWS PrivateLink.",
+		"shortDesc": "Add VPC endpoints for the Bedrock APIs",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 1,
+		"ref": [
+			"[Use interface VPC endpoints (AWS PrivateLink) with Amazon Bedrock]<https://docs.aws.amazon.com/bedrock/latest/userguide/vpc-interface-endpoints.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/bedrock/latest/userguide/vpc-interface-endpoints.html"
+	},
+	"bedrockNoPromptManagement": {
+		"category": "O",
+		"^description": "Bedrock is in use in this region but no Prompt Management prompts exist. Prompts kept in code have no versioning, review or central reuse.",
+		"shortDesc": "Manage Bedrock prompts with Prompt Management",
+		"criticality": "L",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"ref": [
+			"[Prompt Management]<https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-management.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-management.html"
+	},
+	"bedrockACRuntimeJwtNoAuthHeader": {
+		"category": "S",
+		"^description": "A Bedrock AgentCore runtime validates end-user JWTs (custom JWT authorizer) but does not forward the Authorization header to the agent. The agent cannot act on behalf of the user and falls back to its own role for downstream calls.",
+		"shortDesc": "Forward the Authorization header on AgentCore JWT runtimes",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[Request header allowlist]<https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-header-allowlist.html>",
+			"[Authenticate and authorize with inbound auth]<https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-oauth.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/runtime-header-allowlist.html"
 	}
 }

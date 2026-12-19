@@ -11,6 +11,7 @@ from utils.Tools import _warn, _pr
 from .IamCommon import IamCommon
 from . import IamPolicyHelpers
 from . import IamX509
+from . import IamProwlerGap as Gap
 from .IamOrgData import OrgData, SCP, RCP, TAG, BACKUP, DECLARATIVE_EC2, FULL_AWS_ACCESS_ID, statements, denyCoversAction, conditionKeys, scpGuardrails, SCP_GUARDRAILS, \
     denyIsUnconditionalGuardrail, guardrailCoverage, implicitDenyLevel, PRIV_ESC_ACTIONS, NOT_IN_ORG, \
     MEMBER_ERROR_CODES
@@ -113,7 +114,9 @@ class IamAccount(IamCommon):
         return self._customerPoliciesCache
     
     def _getPolicyDocument(self, policyArn, versionId):
-        """Cached fetch of policy document by ARN and version"""
+        """Cached fetch of policy document by ARN and version. None (not
+        cached) when the version has no Document (seen on the AWS Emulator);
+        callers skip that policy, as IamCommon.evaluateManagePolicy does."""
         key = f"{policyArn}:{versionId}"
         if key not in self._policyDocumentsCache:
             # Check prefetched map by ARN only
@@ -121,7 +124,11 @@ class IamAccount(IamCommon):
                 self._policyDocumentsCache[key] = self._policyDocumentMap[policyArn]
             else:
                 resp = self._iamPolicyVersion(policyArn, versionId)
-                self._policyDocumentsCache[key] = resp['PolicyVersion']['Document']
+                doc = (resp.get('PolicyVersion') or {}).get('Document')
+                if not doc:
+                    _warn('IAM policy {} has no Document, skipped'.format(policyArn))
+                    return None
+                self._policyDocumentsCache[key] = doc
         return self._policyDocumentsCache[key]
         
     def passwordPolicyScoring(self, policies):
@@ -332,6 +339,42 @@ class IamAccount(IamCommon):
             if ecode == 'SubscriptionRequiredException':
                 self.results['supportPlanLowTier'] = [-1, '']
     
+    # ------------------------------------------------------------------ #
+    # Scanning identity, from utils/ScanRoleCheck.py (run in main.py at scan
+    # start, per account). No result when the check was skipped.
+    # ------------------------------------------------------------------ #
+    def _scanRole(self):
+        return Config.get('scanRoleCheck', None) or None
+
+    def _checkScannerRoleOverPermissive(self):
+        r = self._scanRole()
+        if not r:
+            return
+        key = 'scannerRoleOverPermissive'
+        if r.get('over'):
+            lines = ['Scan identity: ' + r.get('arn', '')] + list(r['over'])
+            self.results[key] = [-1, self._detail(lines)]
+        elif r.get('error'):
+            self.results[key] = [0, 'Unable to evaluate ({})'.format(r['error'])]
+        else:
+            self.results[key] = [1, 'The scan identity has no permissions beyond what the scan needs']
+
+    def _checkScannerRoleMissingPermissions(self):
+        r = self._scanRole()
+        if not r:
+            return
+        key = 'scannerRoleMissingPermissions'
+        if r.get('missing'):
+            from utils.ScanRoleCheck import missingLines
+            lines = ['Scan identity: ' + r.get('arn', ''),
+                     'May be missing {} permission(s):'.format(len(r['missing']))] + missingLines(r['missing'], limit=30)
+            self.results[key] = [-1, self._detail(lines)]
+        elif r.get('missingChecked'):
+            self.results[key] = [1, 'The scan identity has the permissions the scan uses']
+        else:
+            self.results[key] = [0, 'Unable to evaluate ({})'.format(
+                r.get('error') or 'policy simulator not allowed or timed out')]
+
     def _checkHasUsers(self):
         # has at least 1 for all account (root)
         if self.noOfUsers < 2:
@@ -585,6 +628,8 @@ class IamAccount(IamCommon):
                 
                 try:
                     policy_document = self._getPolicyDocument(policy_arn, policy['DefaultVersionId'])
+                    if not policy_document:
+                        continue
                     
                     # Parse policy using Policy class
                     policy_obj = Policy(policy_document)
@@ -729,6 +774,8 @@ class IamAccount(IamCommon):
                     for p in attached:
                         policy_info = self._iamPolicy(p['PolicyArn'])
                         doc = self._getPolicyDocument(p['PolicyArn'], policy_info['Policy']['DefaultVersionId'])
+                        if not doc:
+                            continue
                         if isinstance(doc, str):
                             doc = _json.loads(doc)
                         docs.append(doc)
@@ -3232,3 +3279,226 @@ class IamAccount(IamCommon):
             self.results[key] = [0, 'Unable to evaluate ({})'.format('; '.join(notes))]
         else:
             self.results[key] = [1, '; '.join(ok)]
+
+    # ------------------------------------------------------------------ #
+    # Prowler gap (lane L3): policy-content and account-level rules.
+    # All read get_account_authorization_details (already fetched), except
+    # orgAiServicesOptOutMissing (organizations reads OrgData already makes
+    # for other policy types) and rolesAnywhereProfileUnscoped
+    # (rolesanywhere:ListProfiles, new).
+    # ------------------------------------------------------------------ #
+    def _gapPolicySources(self, includeInline=True):
+        docs = [('managed policy {}'.format(n), d if d is not None else self._managedPolicyDoc(arn))
+                for n, arn, d in Gap.customManagedPolicies(self._authDetails, self._policyDocumentMap)]
+        if includeInline:
+            docs += Gap.inlinePolicies(self._authDetails)
+        return docs
+
+    def _gapPolicyRule(self, key, includeInline, evaluate, passMsg):
+        """evaluate(doc) -> None (not in scope), '' (pass), 'manual' or a FAIL detail."""
+        if not self._authDetails:
+            self.results[key] = [0, 'Unable to evaluate (authorization details not available)']
+            return
+        offenders, manual, inScope = [], [], 0
+        for label, doc in self._gapPolicySources(includeInline):
+            if Gap.parseDoc(doc) is None:
+                manual.append('{} (document not readable)'.format(label))
+                continue
+            verdict = evaluate(doc)
+            if verdict is None:
+                continue
+            inScope += 1
+            if verdict == 'manual':
+                manual.append('{} (Allow with NotAction, review manually)'.format(label))
+            elif verdict:
+                offenders.append('{}: {}'.format(label, verdict))
+        if offenders:
+            self.results[key] = [-1, '<br>'.join(offenders + manual)]
+        elif manual:
+            self.results[key] = [0, 'Unable to evaluate: ' + '<br>'.join(manual)]
+        elif inScope:
+            self.results[key] = [1, passMsg]
+
+    def _checkCustomPolicyPermissiveRoleAssumption(self):
+        """Prowler iam_no_custom_policy_permissive_role_assumption (attached
+        customer managed policies only, as in Prowler)."""
+        self._gapPolicyRule('customPolicyPermissiveRoleAssumption', False,
+                            lambda d: 'sts:AssumeRole on a wildcard resource' if Gap.allowsPermissiveRoleAssumption(d) else '',
+                            'No customer managed policy allows sts:AssumeRole on a wildcard resource')
+
+    def _checkMarketplaceSubscribeWildcard(self):
+        """Prowler iam_policy_no_wildcard_marketplace_subscribe and
+        iam_inline_policy_no_wildcard_marketplace_subscribe."""
+        self._gapPolicyRule('marketplaceSubscribeWildcard', True,
+                            lambda d: 'aws-marketplace:Subscribe on Resource *' if Gap.allowsMarketplaceSubscribeOnAll(d) else '',
+                            'No customer managed or inline policy allows aws-marketplace:Subscribe on all resources')
+
+    def _checkBedrockInvokeNoGuardrailCondition(self):
+        """Prowler bedrock_guardrail_iam_condition_enforcement_enabled:
+        policies that allow bedrock:InvokeModel* on Bedrock resources without
+        requiring bedrock:GuardrailIdentifier. Policies granting neither
+        operation are not in scope; AWS managed policies are skipped.
+        Full-administrator policies are left to FullAdminAccess /
+        InlinePolicyFullAdminAccess (as in _checkWorkloadRoleCanEscalate),
+        so an Action "*" policy is not reported twice (Prowler reports it)."""
+        def evaluate(doc):
+            if IamPolicyHelpers.isFullAdmin(Gap.parseDoc(doc)):
+                return None
+            granted, unenforced = Gap.guardrailEnforcement(doc)
+            if not granted:
+                return None
+            return ', '.join('bedrock:' + o for o in sorted(unenforced)) + ' without a guardrail condition' if unenforced else ''
+        self._gapPolicyRule('bedrockInvokeNoGuardrailCondition', True, evaluate,
+                            'Every policy allowing Bedrock model invocation requires bedrock:GuardrailIdentifier')
+
+    def _checkAgentCoreWorkloadTokenWildcard(self):
+        """Prowler iam_policy_no_agentcore_workload_access_token_wildcard
+        (attached customer managed policies)."""
+        def evaluate(doc):
+            if Gap.hasAllowNotAction(doc):
+                return 'manual'
+            ops = Gap.unscopedWorkloadTokenOps(doc)
+            return ', '.join('bedrock-agentcore:' + o for o in ops) + ' outside a workload identity ARN' if ops else ''
+        self._gapPolicyRule('agentCoreWorkloadTokenWildcard', False, evaluate,
+                            'No customer managed policy allows AgentCore workload access tokens outside a workload identity ARN')
+
+    def _checkAgentCorePassRoleUnrestricted(self):
+        """Prowler iam_policy_passrole_to_bedrock_agentcore_restricted
+        (attached customer managed policies)."""
+        def evaluate(doc):
+            if Gap.hasAllowNotAction(doc):
+                return 'manual'
+            return 'iam:PassRole to Bedrock AgentCore on every role' if Gap.passRoleToAgentcoreUnrestricted(doc) else ''
+        self._gapPolicyRule('agentCorePassRoleUnrestricted', False, evaluate,
+                            'No customer managed policy allows iam:PassRole to Bedrock AgentCore on every role')
+
+    def _entitiesWithAwsManaged(self, policyName):
+        out = []
+        for key, nameField, label in (('users', 'UserName', 'user'), ('groups', 'GroupName', 'group'), ('roles', 'RoleName', 'role')):
+            for e in (self._authDetails or {}).get(key, []) or []:
+                for p in e.get('AttachedManagedPolicies', []) or []:
+                    arn = p.get('PolicyArn', '')
+                    if Gap.isAwsManagedArn(arn) and arn.rsplit('/', 1)[-1] == policyName:
+                        out.append((label, e.get(nameField, '?'), e))
+        return out
+
+    def _checkCloudShellFullAccessAttached(self):
+        """Prowler iam_policy_cloudshell_admin_not_attached."""
+        key = 'cloudShellFullAccessAttached'
+        if not self._authDetails:
+            self.results[key] = [0, 'Unable to evaluate (authorization details not available)']
+            return
+        found = self._entitiesWithAwsManaged('AWSCloudShellFullAccess')
+        if found:
+            self.results[key] = [-1, '<br>'.join('{} {}'.format(l, n) for l, n, _ in found)]
+        else:
+            self.results[key] = [1, 'AWSCloudShellFullAccess is not attached to any user, group or role']
+
+    def _checkNoSecurityAuditRole(self):
+        """Prowler iam_securityaudit_role_created: at least one role has the
+        AWS managed SecurityAudit policy (service-linked roles excluded)."""
+        key = 'noSecurityAuditRole'
+        if not self._authDetails:
+            self.results[key] = [0, 'Unable to evaluate (authorization details not available)']
+            return
+        roles = [n for l, n, e in self._entitiesWithAwsManaged('SecurityAudit')
+                 if l == 'role' and not str(e.get('Path', '')).startswith('/aws-service-role/')]
+        if roles:
+            self.results[key] = [1, 'SecurityAudit attached to role(s): ' + ', '.join(roles)]
+        else:
+            self.results[key] = [-1, 'No IAM role has the SecurityAudit policy attached']
+
+    def _checkNoSupportRole(self):
+        """Prowler iam_support_role_created (CIS 1.17): at least one role has
+        the AWS managed AWSSupportAccess policy, so incidents can be handled
+        with AWS Support (service-linked roles excluded). Reads the
+        authorization details already prefetched; no extra call."""
+        key = 'noSupportRole'
+        if not self._authDetails:
+            self.results[key] = [0, 'Unable to evaluate (authorization details not available)']
+            return
+        roles = [n for l, n, e in self._entitiesWithAwsManaged('AWSSupportAccess')
+                 if l == 'role' and not str(e.get('Path', '')).startswith('/aws-service-role/')]
+        if roles:
+            self.results[key] = [1, 'AWSSupportAccess attached to role(s): ' + ', '.join(roles)]
+        else:
+            self.results[key] = [-1, 'No IAM role has the AWSSupportAccess policy attached']
+
+    AISERVICES_OPT_OUT = 'AISERVICES_OPT_OUT_POLICY'
+
+    def _checkOrgAiServicesOptOutMissing(self):
+        """Prowler organizations_opt_out_ai_services_policy: an attached AI
+        services opt-out policy sets "optOut" for all services (default) and
+        does not let child policies override it (@@none)."""
+        key = 'orgAiServicesOptOutMissing'
+        if not self._orgPrecondition(key, True):
+            return
+        pols = self._policyGate(key, self.AISERVICES_OPT_OUT, [-1, 'AI services opt-out policy type is not enabled on the organization root'])
+        if pols is None:
+            return
+        attached = [p for p in pols if p['Targets']]
+        if not attached:
+            self.results[key] = [-1, 'No AI services opt-out policy is attached']
+            return
+        notes = []
+        for p in attached:
+            optedOut, locked = Gap.aiOptOutPolicyStatus(p['Content'])
+            if optedOut and locked:
+                self.results[key] = [1, 'Opt-out of all AI services enforced by {} ({})'.format(
+                    p['Name'], ', '.join(self._targetLabel(t) for t in p['Targets'][:5]))]
+                return
+            notes.append('{}: {}'.format(p['Name'], 'child policies can override' if optedOut else 'does not opt out of all AI services (default)'))
+        self.results[key] = [-1, '<br>'.join(notes)]
+
+    def _checkRolesAnywhereProfileUnscoped(self):
+        """Prowler rolesanywhere_profile_restricts_session_permissions: an
+        enabled IAM Roles Anywhere profile with no session policy and no
+        managed session policies that vends an administrator role."""
+        key = 'rolesAnywhereProfileUnscoped'
+        rolesByArn = {r.get('Arn'): r for r in (self._authDetails or {}).get('roles', []) or []}
+        bad, unknown, errors, count = [], [], [], 0
+        for region in self._scanRegions():
+            client = self._regionalClient('rolesanywhere', region)
+            try:
+                profiles = []
+                for page in self._pages(client, 'list_profiles'):
+                    profiles.extend(page.get('profiles', []))
+            except botocore.exceptions.ClientError as e:
+                errors.append('{}: {}'.format(region, e.response['Error']['Code']))
+                continue
+            except botocore.exceptions.EndpointConnectionError:
+                continue
+            for pr in profiles:
+                count += 1
+                if pr.get('enabled') is False:
+                    continue
+                name = '{} ({})'.format(pr.get('name') or pr.get('profileId', '?'), region)
+                session = []
+                if pr.get('sessionPolicy'):
+                    session.append(Gap.parseDoc(pr['sessionPolicy']))
+                for arn in pr.get('managedPolicyArns') or []:
+                    session.append({'Statement': [{'Effect': 'Allow', 'Action': '*', 'Resource': '*'}]}
+                                   if arn.endswith(':iam::aws:policy/AdministratorAccess') else self._managedPolicyDoc(arn))
+                if session:
+                    if any(d is None for d in session):
+                        unknown.append('{}: session policy not readable'.format(name))
+                    elif any(IamPolicyHelpers.isFullAdmin(d) for d in session):
+                        bad.append('{}: session policy grants full access'.format(name))
+                    continue
+                admin = []
+                for arn in pr.get('roleArns') or []:
+                    role = rolesByArn.get(arn)
+                    if role is None:
+                        unknown.append('{}: role {} not readable'.format(name, arn))
+                        continue
+                    docs, _ = self._roleIdentityPolicyDocs(role)
+                    if any(IamPolicyHelpers.isFullAdmin(Gap.parseDoc(d)) for d in docs):
+                        admin.append(arn.split('/')[-1])
+                if admin:
+                    bad.append('{}: no session policy, vends administrator role(s) {}'.format(name, ', '.join(admin)))
+        if bad:
+            self.results[key] = [-1, '<br>'.join(bad)]
+        elif unknown or (errors and not count):
+            self.results[key] = [0, 'Unable to evaluate: ' + '<br>'.join(unknown + errors)]
+        elif count:
+            self.results[key] = [1, 'No enabled profile vends administrator access without a session policy']

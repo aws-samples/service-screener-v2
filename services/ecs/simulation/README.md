@@ -78,7 +78,7 @@ with a container instance registered — a much larger simulation.
 # Wait ~30s for IAM/service to stabilise, then scan
 sleep 30
 cd ../../..
-python3 main.py --regions ap-southeast-1 --services ecs --beta 1 --sequential 1
+python3 main.py --regions ap-southeast-1 --services ecs --sequential 1
 
 # Teardown (auto-detects the latest manifest in CWD)
 cd services/ecs/simulation

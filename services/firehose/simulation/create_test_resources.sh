@@ -234,7 +234,7 @@ echo "  ○ firehoseS3BackupDisabled         (N/A — no data transformation)"
 echo "  ✓ firehoseStreamNotActive          (should PASS once ACTIVE)"
 echo ""
 echo "Next:"
-echo "  1. cd ../../.. && python3 main.py --regions $REGION --services firehose --beta 1 --sequential 1"
+echo "  1. cd ../../.. && python3 main.py --regions $REGION --services firehose --sequential 1"
 echo "  2. cd services/firehose/simulation && ./cleanup_test_resources.sh"
 
 rm -f "$SEED_TMP"/${PREFIX}-firehose-trust.json \

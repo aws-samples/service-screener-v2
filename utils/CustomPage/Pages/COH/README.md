@@ -332,7 +332,7 @@ After enabling all services, you can test the setup using the Service Screener d
 python3 diagnose_coh_issues.py
 
 # Or run Service Screener with COH enabled
-python3 main.py --regions us-east-1 --services coh --beta 1
+python3 main.py --regions us-east-1 --services coh
 ```
 
 ---

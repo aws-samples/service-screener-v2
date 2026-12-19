@@ -468,5 +468,56 @@
 		"remediation": "aws dynamodb update-table --table-name {ResourceName} --replica-updates '[{\"Create\":{\"RegionName\":\"<other-region>\"}}]'",
 		"remediation_risk": "low",
 		"remediation_doc": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables.tutorial.html"
+	},
+	"daxEncryptionAtRestDisabled": {
+		"category": "S",
+		"^description": "[Security] {$COUNT} DynamoDB Accelerator (DAX) cluster(s) do not have encryption at rest enabled. Cached data and logs on the nodes are then stored unencrypted. Encryption at rest can only be set when the cluster is created, so create a new encrypted cluster and move clients to it.",
+		"downtime": 1,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"criticality": "M",
+		"shortDesc": "Enable DAX encryption at rest",
+		"ref": [
+			"[DAX encryption at rest]<https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAXEncryptionAtRest.html>",
+			"[Security Hub DynamoDB.3]<https://docs.aws.amazon.com/securityhub/latest/userguide/dynamodb-controls.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAXEncryptionAtRest.html"
+	},
+	"daxEncryptionInTransitDisabled": {
+		"category": "S",
+		"^description": "[Security] {$COUNT} DynamoDB Accelerator (DAX) cluster(s) do not use TLS on the cluster endpoint. Queries, items and responses travel unencrypted between clients and the cluster. The endpoint encryption type can only be set when the cluster is created.",
+		"downtime": 1,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"criticality": "M",
+		"shortDesc": "Enable DAX encryption in transit",
+		"ref": [
+			"[DAX encryption in transit]<https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAXEncryptionInTransit.html>",
+			"[Security Hub DynamoDB.7]<https://docs.aws.amazon.com/securityhub/latest/userguide/dynamodb-controls.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAXEncryptionInTransit.html"
+	},
+	"daxSingleAz": {
+		"category": "R",
+		"^description": "[Reliability] {$COUNT} DynamoDB Accelerator (DAX) cluster(s) have all nodes in one Availability Zone. An AZ outage or node failure then takes the whole cache down and sends all reads to DynamoDB. For production, run at least three nodes spread across Availability Zones.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 0,
+		"criticality": "M",
+		"shortDesc": "Spread DAX nodes across AZs",
+		"ref": [
+			"[DAX cluster components]<https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.concepts.cluster.html>",
+			"[Adding nodes to a DAX cluster]<https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.cluster-management.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DAX.cluster-management.html"
 	}
 }

@@ -138,3 +138,6 @@ echo ""
 echo "Note: It may take a few minutes for tables to be fully deleted."
 echo "You can verify with: aws dynamodb list-tables --region $REGION"
 echo ""
+
+# Prowler-gap seeds (optional: SKIPs what the emulator lacks, never fails this script)
+bash "$(dirname "${BASH_SOURCE[0]}")/prowler_gap_seeds.sh" --cleanup || echo "SKIP prowler-gap seeds (rc=$?)"

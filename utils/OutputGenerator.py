@@ -20,20 +20,61 @@ def _jsonForScript(obj):
 class OutputGenerator:
     """
     Orchestrates the generation of both AdminLTE (legacy) and Cloudscape (React) outputs.
-    
-    When beta_mode=True, generates both UIs for comparison.
-    When beta_mode=False, generates only AdminLTE (legacy) for backward compatibility.
+
+    The Cloudscape UI is the default report: when cloudscape-ui/dist/index.html
+    exists, it becomes index.html and AdminLTE is kept as index-legacy.html.
+    Without that build, AdminLTE stays index.html and CLOUDSCAPE_BUILD_HINT says
+    how to build it.
     """
-    
-    def __init__(self, beta_mode=False):
-        """
-        Initialize OutputGenerator.
-        
-        Args:
-            beta_mode (bool): If True, generate both AdminLTE and Cloudscape.
-                             If False, generate only AdminLTE (legacy).
-        """
-        self.beta_mode = beta_mode
+
+    CLOUDSCAPE_BUILD_HINT = (
+        "Cloudscape UI is not built, so index.html is the AdminLTE report. "
+        "To get the Cloudscape UI (needs Node.js 22.22+), run once: "
+        "cd cloudscape-ui && npm install && npm run build && cd .."
+    )
+
+    @staticmethod
+    def cloudscapeBuildPath():
+        return os.path.join(_C.ROOT_DIR, 'cloudscape-ui', 'dist', 'index.html')
+
+    @staticmethod
+    def hasCloudscapeBuild():
+        return os.path.isfile(OutputGenerator.cloudscapeBuildPath())
+
+    # Files whose change needs a UI rebuild; src/ is walked as a whole.
+    CLOUDSCAPE_SOURCES = ('src', 'package.json', 'package-lock.json', 'index.html', 'vite.config.js')
+
+    STALE_BUILD_WARNING = (
+        "Cloudscape UI build is older than its source (did you update the code?). "
+        "Rebuild it: cd cloudscape-ui && npm install && npm run build && cd .."
+    )
+
+    @staticmethod
+    def isCloudscapeBuildStale():
+        """True when a file in CLOUDSCAPE_SOURCES is newer than the dist build.
+        A scan no longer runs npm, so after `git pull` the build can be old."""
+        ui = os.path.join(_C.ROOT_DIR, 'cloudscape-ui')
+        try:
+            built = os.path.getmtime(OutputGenerator.cloudscapeBuildPath())
+        except OSError:
+            return False
+        for name in OutputGenerator.CLOUDSCAPE_SOURCES:
+            path = os.path.join(ui, name)
+            if os.path.isfile(path):
+                if os.path.getmtime(path) > built:
+                    return True
+                continue
+            for dirpath, _dirs, files in os.walk(path):
+                for f in files:
+                    try:
+                        if os.path.getmtime(os.path.join(dirpath, f)) > built:
+                            return True
+                    except OSError:
+                        pass
+        return False
+
+    def __init__(self):
+        self.cloudscape_generated = False
         self.contexts = None
         self.regions = None
         self.account_id = None
@@ -42,7 +83,7 @@ class OutputGenerator:
         
     def generate(self, contexts, regions, frameworks=None):
         """
-        Generate output based on beta_mode.
+        Generate AdminLTE, then the Cloudscape UI when its build exists.
         
         Args:
             contexts (dict): Service scan results
@@ -65,18 +106,37 @@ class OutputGenerator:
         _info("Generating AdminLTE HTML output...")
         self._generate_legacy()
         
-        # If beta mode, also generate Cloudscape
-        if self.beta_mode:
-            _info("Beta mode enabled - Generating Cloudscape React UI...")
-            try:
-                success = self._generate_cloudscape()
-                if success:
-                    _info("Cloudscape UI generated successfully!")
-                else:
-                    _warn("Cloudscape build failed. Only AdminLTE HTML is available.")
-            except Exception as e:
-                _warn(f"Cloudscape generation failed: {e}. Only AdminLTE HTML is available.")
-        
+        if not self.hasCloudscapeBuild():
+            _warn(self.CLOUDSCAPE_BUILD_HINT)
+            return
+
+        if self.isCloudscapeBuildStale():
+            _warn(self.STALE_BUILD_WARNING)
+
+        _info("Generating Cloudscape UI (index.html); AdminLTE moves to index-legacy.html...")
+        self.cloudscape_generated = self._publish_cloudscape()
+        if self.cloudscape_generated:
+            _info("Cloudscape UI generated successfully!")
+        else:
+            _warn("Cloudscape UI generation failed. index.html is the AdminLTE report.")
+
+    def _publish_cloudscape(self):
+        """Move AdminLTE's index.html to index-legacy.html and write the
+        Cloudscape index.html from the existing build. On failure, put the
+        AdminLTE index.html back so the report always has an entry page."""
+        legacy_index = os.path.join(self.html_folder, 'index.html')
+        legacy_renamed = os.path.join(self.html_folder, 'index-legacy.html')
+        if os.path.exists(legacy_index):
+            os.replace(legacy_index, legacy_renamed)
+        try:
+            ok = self._generate_cloudscape(build=False)
+        except Exception as e:
+            _warn(f"Cloudscape generation failed: {e}")
+            ok = False
+        if not ok and os.path.exists(legacy_renamed) and not os.path.exists(legacy_index):
+            os.replace(legacy_renamed, legacy_index)
+        return ok
+
     def _write_raw_results(self):
         """Write all scan results to api-raw.json, as Screener.generateScreenerOutput does."""
         try:
@@ -164,15 +224,7 @@ class OutputGenerator:
         # Generate dashboard
         dash_pb = DashboardPageBuilder('index', [])
         dash_pb.buildPage()
-        
-        # If beta mode, rename the legacy index.html to preserve it
-        if self.beta_mode:
-            legacy_index = os.path.join(self.html_folder, 'index.html')
-            legacy_index_renamed = os.path.join(self.html_folder, 'index-legacy.html')
-            if os.path.exists(legacy_index):
-                os.rename(legacy_index, legacy_index_renamed)
-                _info(f"Legacy index.html renamed to index-legacy.html")
-        
+
         # Build Excel summary
         excel_obj.buildSummaryPage(summary)
         excel_obj._save()
@@ -211,6 +263,8 @@ class OutputGenerator:
         api_result_array['__metadata'] = {
             'accountId': self.account_id,
             'regions': self.regions,
+            # Non-empty only for a partial scan (--scan-groups); the UI flags it.
+            'scanGroups': [g for g in ((Config.get('_SS_PARAMS', {}) or {}).get('scan_groups') or '').split(',') if g],
             'suppressions': suppression_data
         }
         _info(f"Metadata added with account: {self.account_id}, suppressions: {type(suppression_data)}")
@@ -236,17 +290,17 @@ class OutputGenerator:
             except Exception as e:
                 _warn(f"Failed to generate TA data: {e}")
     
-    def _generate_cloudscape(self):
+    def _generate_cloudscape(self, build=True):
         """
-        Build and embed React app.
-        
+        Build (unless build=False) and embed React app.
+
+        A scan passes build=False and uses the build made at setup, so it never
+        runs npm; scripts/quick_rebuild*.sh rebuild on purpose.
+
         Returns:
             bool: True if successful, False otherwise
         """
-        # Build React app
-        build_result = self._build_react_app()
-        
-        if not build_result:
+        if build and not self._build_react_app():
             return False
         
         # Embed data into HTML
@@ -477,6 +531,10 @@ class OutputGenerator:
         # Read HTML
         with open(source_html, 'r', encoding='utf-8') as f:
             html_content = f.read()
+        # An empty or cut-off build would give a blank report with no data.
+        if '</head>' not in html_content:
+            raise ValueError(f"Built HTML looks incomplete (no </head>): {source_html}. "
+                             "Rebuild it: cd cloudscape-ui && npm run build")
         
         # Read JSON
         with open(json_file, 'r', encoding='utf-8') as f:
@@ -550,7 +608,7 @@ window.__CONTENT_ENRICHMENT_DATA__ = {escaped_content_data};'''
             _info("CustomPage data extraction skipped (disabled via --disable-custom-pages)")
             # Set empty data structures for Cloudscape UI compatibility
             api_result_array['customPage_findings'] = {'error': 'CustomPage processing disabled', 'findings': []}
-            api_result_array['customPage_modernize'] = {'error': 'CustomPage processing disabled', 'computes': {}, 'databases': {}}
+            api_result_array['customPage_modernize'] = {'error': 'CustomPage processing disabled', 'tracks': [], 'total': 0}
             api_result_array['customPage_ta'] = {'error': 'CustomPage processing disabled', 'pillars': {}}
             api_result_array['customPage_coh'] = {'error': 'CustomPage processing disabled', 'executive_summary': {}, 'recommendations': []}
             return
@@ -560,10 +618,6 @@ window.__CONTENT_ENRICHMENT_DATA__ = {escaped_content_data};'''
             _info("Extracting CPFindings from Excel...")
             api_result_array['customPage_findings'] = self._extract_findings_from_excel()
             
-            # Extract CPModernize from JSON files
-            _info("Extracting CPModernize from JSON files...")
-            api_result_array['customPage_modernize'] = self._extract_modernize_from_json()
-            
             # Extract CPTA from JSON files
             _info("Extracting CPTA from JSON files...")
             api_result_array['customPage_ta'] = self._extract_ta_data()
@@ -571,6 +625,11 @@ window.__CONTENT_ENRICHMENT_DATA__ = {escaped_content_data};'''
             # Extract COH (Cost Optimization Hub) data from JSON files
             _info("Extracting COH data from JSON files...")
             api_result_array['customPage_coh'] = self._extract_coh_data()
+            
+            # Modernize reuses the findings above, and COH for savings
+            api_result_array['customPage_modernize'] = self._extract_modernize(
+                api_result_array['customPage_findings'], api_result_array['customPage_coh'],
+                api_result_array)
             
             _info("CustomPage data added successfully")
         except Exception as e:
@@ -652,57 +711,22 @@ window.__CONTENT_ENRICHMENT_DATA__ = {escaped_content_data};'''
             traceback.print_exc()
             return {'columns': [], 'findings': [], 'suppressed': []}
     
-    def _extract_modernize_from_json(self):
+    def _extract_modernize(self, findings_data, coh_data=None, api_result_array=None):
         """
-        Extract modernization data from CustomPage.Modernize.*.json files.
-        Returns dict with Computes and Databases Sankey diagram data.
+        Build the Modernize page from the scan's active findings (the rows the
+        Findings page shows), with COH savings when coh_data has them. The
+        per-service finding details split a check by engine ('match' pathways).
+        Returns {'tracks': [...], 'total': N}.
         """
         try:
-            import glob
-            
-            modernize_files = glob.glob(_C.FORK_DIR + '/CustomPage.Modernize.*.json')
-            
-            if not modernize_files:
-                _info("No Modernize JSON files found")
-                return {}
-            
-            # Import and use the Modernize class to process the data
-            from utils.CustomPage.Pages.Modernize.Modernize import Modernize
-            
-            # Collect all service data
-            all_data = {}
-            for file_path in modernize_files:
-                try:
-                    with open(file_path, 'r') as f:
-                        service_data = json.load(f)
-                        # Extract service name from filename (e.g., "ec2" from "CustomPage.Modernize.ec2.json")
-                        service_name = os.path.basename(file_path).split('.')[2]
-                        all_data[service_name] = service_data
-                        _info(f"Loaded modernize data for {service_name}")
-                except Exception as e:
-                    _warn(f"Failed to read {file_path}: {e}")
-            
-            if not all_data:
-                _info("No valid modernize data found")
-                return {}
-            
-            # Create Modernize instance and process the data
-            modernize = Modernize()
-            modernize.setData(all_data)  # Set the raw data
-            modernize.build()  # Process into Sankey diagram data
-            
-            # Extract the processed Sankey data
-            sankey_data = modernize.ds  # This contains {Computes: {nodes: [], links: []}, Databases: {...}}
-            
-            _info(f"Processed Modernize data with sections: {list(sankey_data.keys())}")
-            
-            return sankey_data
-            
+            from utils.CustomPage.Pages.Modernize.Modernize import buildPathways, serviceDetails
+            data = buildPathways((findings_data or {}).get('findings', []), coh=coh_data,
+                                 details=serviceDetails(api_result_array))
+            _info(f"Modernize: {len(data['tracks'])} track(s), {data['total']} flagged resource(s)")
+            return data
         except Exception as e:
-            _warn(f"Failed to extract Modernize data: {e}")
-            import traceback
-            traceback.print_exc()
-            return {}
+            _warn(f"Failed to build Modernize data: {e}")
+            return {'tracks': [], 'total': 0}
     
     def _extract_ta_data(self):
         """

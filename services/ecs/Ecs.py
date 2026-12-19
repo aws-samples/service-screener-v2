@@ -342,6 +342,7 @@ class Ecs(Service):
                     cluster_has_fargate_cmk=cluster_has_fargate_cmk,
                     iam_client=self.iamClient,
                     role_cache=self._roleCache,
+                    ecs_client=self.ecsClient,
                 )
                 obj.run(self.__class__)
                 objs[f"Ecs::TaskDef::{fam}:{rev}"] = obj.getInfo()

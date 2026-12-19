@@ -124,3 +124,6 @@ fi
 echo ""
 echo -e "${CYAN}Verify nothing is left behind:${NC}"
 echo "  aws codebuild list-projects --region $REGION --query \"projects[?starts_with(@,'ss-test-')]\""
+
+# Prowler-gap seeds (optional: SKIPs what the emulator lacks, never fails this script)
+bash "$(dirname "${BASH_SOURCE[0]}")/prowler_gap_seeds.sh" --cleanup || echo "SKIP prowler-gap seeds (rc=$?)"

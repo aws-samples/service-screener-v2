@@ -3,11 +3,13 @@ from services.Evaluator import Evaluator
 import botocore
 
 from utils import PolicyPrincipal
+from services.ec2.drivers.Ec2NetworkInterface import getSubnetRouting, evaluatePlacement
 
 class EfsDriver(Evaluator):
-    def __init__(self, efs, efs_client):
+    def __init__(self, efs, efs_client, ec2_client=None):
         self.efs = efs
         self.efs_client = efs_client
+        self.ec2_client = ec2_client
         self.__config_prefix = 'efs::'
 
         self.results = {}
@@ -250,6 +252,54 @@ class EfsDriver(Evaluator):
             error_code = e.response['Error']['Code']
             print(f"(Not showstopper): Error during efs describe_access_points: {error_code}")
             # If error occurs, keep the default [-1, 'No access points configured'] result
+
+    def _accessPointList(self, key):
+        # None (and an 'unable to evaluate' result) when access points cannot be read.
+        try:
+            return self._accessPoints().get('AccessPoints', []) or []
+        except botocore.exceptions.ClientError as e:
+            self.results[key] = [0, f"Unable to evaluate ({e.response['Error']['Code']})"]
+            return None
+
+    def _checkAccessPointRootDirectory(self):
+        # Prowler efs_access_point_enforce_root_directory. No access points: not evaluated.
+        key = 'AccessPointRootDirectory'
+        aps = self._accessPointList(key)
+        if not aps:
+            return
+        bad = [ap.get('AccessPointId', '?') for ap in aps
+               if ((ap.get('RootDirectory') or {}).get('Path') or '/') == '/']
+        if bad:
+            self.results[key] = [-1, 'Access point(s) with root directory /: ' + ', '.join(bad)]
+        else:
+            self.results[key] = [1, 'No access point uses the file system root']
+
+    def _checkAccessPointNoPosixUser(self):
+        # Prowler efs_access_point_enforce_user_identity. No access points: not evaluated.
+        key = 'AccessPointNoPosixUser'
+        aps = self._accessPointList(key)
+        if not aps:
+            return
+        bad = [ap.get('AccessPointId', '?') for ap in aps if not ap.get('PosixUser')]
+        if bad:
+            self.results[key] = [-1, 'Access point(s) without a POSIX user: ' + ', '.join(bad)]
+        else:
+            self.results[key] = [1, 'All access points set a POSIX user']
+
+    def _checkMountTargetInPublicSubnet(self):
+        # Prowler efs_mount_target_not_publicly_accessible: a subnet is public when its
+        # effective route table sends 0.0.0.0/0 or ::/0 to an internet gateway.
+        key = 'MountTargetInPublicSubnet'
+        if self.ec2_client is None:
+            return
+        try:
+            mts = self._mountTargets().get('MountTargets', []) or []
+        except botocore.exceptions.ClientError as e:
+            self.results[key] = [0, f"Unable to evaluate ({e.response['Error']['Code']})"]
+            return
+        if not mts:
+            return
+        self.results[key] = evaluatePlacement([mt.get('SubnetId') for mt in mts], getSubnetRouting(self.ec2_client))
 
     def _checkComprehensiveSecurity(self):
         """Check if all three security controls are in place (defense-in-depth)"""

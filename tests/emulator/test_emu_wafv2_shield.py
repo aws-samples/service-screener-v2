@@ -52,6 +52,10 @@ def test_shield_associated_eip_unprotected(emu, uid):
     sh = _ensureSubscription(emu)
     ec2 = emu.client('ec2')
     vpc = ec2.create_vpc(CidrBlock='10.77.0.0/16')['Vpc']['VpcId']
+    # Emulator 1.0.1288, like AWS, needs an internet gateway on the VPC to
+    # associate an Elastic IP.
+    igw = ec2.create_internet_gateway()['InternetGateway']['InternetGatewayId']
+    ec2.attach_internet_gateway(InternetGatewayId=igw, VpcId=vpc)
     sn = ec2.create_subnet(VpcId=vpc, CidrBlock='10.77.1.0/24')['Subnet']['SubnetId']
     eni = ec2.create_network_interface(SubnetId=sn)['NetworkInterface']['NetworkInterfaceId']
     alloc = ec2.allocate_address(Domain='vpc')['AllocationId']
@@ -76,6 +80,8 @@ def test_shield_associated_eip_unprotected(emu, uid):
         ec2.release_address(AllocationId=alloc)
         ec2.delete_network_interface(NetworkInterfaceId=eni)
         ec2.delete_subnet(SubnetId=sn)
+        ec2.detach_internet_gateway(InternetGatewayId=igw, VpcId=vpc)
+        ec2.delete_internet_gateway(InternetGatewayId=igw)
         ec2.delete_vpc(VpcId=vpc)
 
 

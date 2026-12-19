@@ -2,12 +2,40 @@ from services.Evaluator import Evaluator
 
 
 class ElasticacheReplicationGroup(Evaluator):
-    def __init__(self, group, client):
+    def __init__(self, group, client, engineVersion=None):
         super().__init__()
         self.group = group
         self.client = client
+        # From a member cache cluster; describe_replication_groups has no EngineVersion.
+        self.engineVersion = engineVersion
 
         self._resourceName = group['ReplicationGroupId']
+
+    def _checkAutoMinorVersionUpgrade(self):
+        # Prowler elasticache_redis_cluster_auto_minor_version_upgrades
+        flag = self.group.get('AutoMinorVersionUpgrade')
+        if flag is None:
+            return
+        self.results['AutoMinorVersionUpgrade'] = [1, 'On'] if flag else [-1, 'Off']
+
+    def _checkRedisAuthDisabled(self):
+        # Prowler elasticache_redis_replication_group_auth_enabled. Before 6.0 the
+        # only control is the AUTH token. From 6.0 (and on Valkey) access control
+        # can also be RBAC user groups; Prowler reports those as MANUAL. A group
+        # with neither an AUTH token nor a user group lets any client that reaches
+        # the endpoint connect as the default user, so it is flagged on every
+        # version. shortcut: a user group whose default user is still open
+        # ("nopass") is not inspected; that needs elasticache:DescribeUsers.
+        if (self.group.get('Engine') or 'redis') not in ('redis', 'valkey'):
+            return
+        ver = 'v{}'.format(self.engineVersion) if self.engineVersion else 'version unknown'
+        if self.group.get('AuthTokenEnabled') is True:
+            self.results['RedisAuthDisabled'] = [1, 'AUTH token enabled ({})'.format(ver)]
+        elif self.group.get('UserGroupIds'):
+            self.results['RedisAuthDisabled'] = [1, 'RBAC user group(s) {} ({})'.format(
+                ', '.join(self.group['UserGroupIds']), ver)]
+        else:
+            self.results['RedisAuthDisabled'] = [-1, 'No AUTH token and no RBAC user group ({})'.format(ver)]
     
     def _checkHasReadReplica(self):
         hasReplica = False

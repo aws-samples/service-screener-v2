@@ -178,6 +178,7 @@ EOF
 aws efs put-file-system-policy \
     --file-system-id $FS1_ID \
     --region $REGION \
+    --bypass-policy-lockout-safety-check \
     --policy file://"$SEED_TMP"/efs-policy-$FS1_ID.json > /dev/null
 echo "   File system policy created (requires TLS)"
 rm "$SEED_TMP"/efs-policy-$FS1_ID.json
@@ -310,6 +311,7 @@ EOF
 aws efs put-file-system-policy \
     --file-system-id $FS3_ID \
     --region $REGION \
+    --bypass-policy-lockout-safety-check \
     --policy file://"$SEED_TMP"/efs-policy-$FS3_ID.json > /dev/null
 echo "   File system policy created (no TLS requirement)"
 rm "$SEED_TMP"/efs-policy-$FS3_ID.json
@@ -361,3 +363,6 @@ export AP1_ID=$AP1_ID
 export REGION=$REGION
 EOF"
 echo ""
+
+# Prowler-gap seeds (optional: SKIPs what the emulator lacks, never fails this script)
+bash "$(dirname "${BASH_SOURCE[0]}")/prowler_gap_seeds.sh" || echo "SKIP prowler-gap seeds (rc=$?)"

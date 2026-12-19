@@ -379,7 +379,7 @@ cat "$OUTPUT_FILE" | sed 's/^/  /'
 echo ""
 echo "Next:"
 echo "  1. sleep 60   # IAM propagation"
-echo "  2. cd ../../.. && python3 main.py --regions $REGION --services stepfunctions --beta 1 --sequential 1"
+echo "  2. cd ../../.. && python3 main.py --regions $REGION --services stepfunctions --sequential 1"
 echo "  3. cd services/stepfunctions/simulation && ./cleanup_test_resources.sh"
 
 rm -f "$SEED_TMP"/${PREFIX}-sfn-trust.json "$SEED_TMP"/${PREFIX}-sfn-wild.json \

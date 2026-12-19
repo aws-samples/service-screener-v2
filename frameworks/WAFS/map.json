@@ -3,7 +3,7 @@
         "originator": "AWS",
         "shortname": "WAFS",
         "fullname": "AWS Well-Architected Framework - Security Pillar",
-        "description": "This framework focuses on the security pillar. This will help you meet your business and regulatory requirements by following current AWS recommendations. It\u2019s intended for those in technology roles, such as chief technology officers (CTOs), chief information security officers (CSOs/CISOs), architects, developers, and operations team members. The security pillar describes how to take advantage of cloud technologies to protect data, systems, and assets in a way that can improve your security posture.",
+        "description": "This framework focuses on the security pillar. This will help you meet your business and regulatory requirements by following current AWS recommendations. It’s intended for those in technology roles, such as chief technology officers (CTOs), chief information security officers (CSOs/CISOs), architects, developers, and operations team members. The security pillar describes how to take advantage of cloud technologies to protect data, systems, and assets in a way that can improve your security posture.",
         "_": "https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/welcome.html",
         "emptyCheckDefaultMsg": ""
     },
@@ -87,7 +87,8 @@
                 "cognito.cognitoClientInsecureAuthFlow",
                 "cognito.cognitoSelfServiceSignUpNoVerification",
                 "appsync.appsyncNoAuthentication",
-                "emr.emrKerberosNotEnabled"
+                "emr.emrKerberosNotEnabled",
+                "cognito.cognitoRecoverySmsPreferred"
             ],
             "BP02": [
                 "ec2.EC2IamProfile",
@@ -111,13 +112,22 @@
                 "cognito.cognitoClientNoSecret",
                 "codebuild.cbPlaintextCredentialsInEnvVars",
                 "codebuild.cbSourceUrlCredentials",
-                "codebuild.cbSourceCredentialsInsecure"
+                "codebuild.cbSourceCredentialsInsecure",
+                "apigateway.apigwStageVariablesSecrets",
+                "cloudformation.cfnOutputsSecrets",
+                "glue.ConnectionPasswordInline",
+                "glue.JobArgumentsSecrets",
+                "sagemaker.NotebookLifecycleConfigSecrets",
+                "stepfunctions.sfnDefinitionSecrets"
             ],
             "BP04": [
                 "iam.hasSSORoles",
                 "iam.hasExternalIdentityProvider",
                 "iam.iamUsersWithFederationAvailable",
-                "cognito.cognitoAdvancedSecurityNotEnforced"
+                "cognito.cognitoAdvancedSecurityNotEnforced",
+                "opensearch.InternalUserDatabaseEnabled",
+                "opensearch.DashboardsAuthNotCognitoOrSaml",
+                "sagemaker.DomainSsoNotConfigured"
             ],
             "BP05": [
                 "iam.passwordLastChange90",
@@ -182,7 +192,14 @@
                 "stepfunctions.sfnIAMRoleAllowsPassRole",
                 "cognito.cognitoGroupOverlyPermissiveRole",
                 "redshift.IAMRoles",
-                "eks.eksAuthModeConfigMap"
+                "eks.eksAuthModeConfigMap",
+                "bedrock.bedrockAgentRoleShared",
+                "iam.roleBedrockFullAccess",
+                "iam.roleSageMakerFullAccess",
+                "iam.roleAgentCoreFullAccess",
+                "iam.customPolicyPermissiveRoleAssumption",
+                "iam.marketplaceSubscribeWildcard",
+                "iam.cloudShellFullAccessAttached"
             ],
             "BP03": [
                 "iam.EnableConfigService",
@@ -222,7 +239,9 @@
                 "lambda.lambdaURLWithoutAuth",
                 "sns.snsCrossAccountAccessNoCondition",
                 "lambda.lambdaURLInUsed",
-                "codebuild.cbProjectVisibilityPublic"
+                "codebuild.cbProjectVisibilityPublic",
+                "cloudwatch.oamSinkPublic",
+                "ec2.vpcEndpointServiceOpenPrincipal"
             ],
             "BP08": [],
             "BP09": [
@@ -279,7 +298,10 @@
                 "appsync.appsyncCloudWatchLogsNotEnabled",
                 "athena.athenaPublishMetricsDisabled",
                 "emr.emrLoggingDisabled",
-                "eks.eksVpcFlowLogsDisabled"
+                "eks.eksVpcFlowLogsDisabled",
+                "bedrock.bedrockModelInvocationLoggingNoText",
+                "ec2.clientVpnConnectionLoggingDisabled",
+                "lambda.lambdaInvokeNotLoggedByCloudTrail"
             ],
             "BP02": [
                 "cloudwatch.missingCloudWatchDashboards",
@@ -343,7 +365,9 @@
                 "emr.emrPubliclyAccessible",
                 "emr.emrBlockPublicAccessDisabled",
                 "codebuild.cbNoVpcConfig",
-                "eks.eksWorkersInPublicSubnets"
+                "eks.eksWorkersInPublicSubnets",
+                "bedrock.bedrockVpcEndpointsMissing",
+                "ec2.vpcSubnetsOnlyPublic"
             ],
             "BP02": [
                 "ec2.SGSensitivePortOpenToAll",
@@ -364,7 +388,10 @@
                 "route53.route53ResolverDnsFirewallNotConfigured",
                 "eks.eksClusterSGRestriction",
                 "eks.eksPublicEndpointNoCidrRestriction",
-                "elasticache.DefaultPort"
+                "elasticache.DefaultPort",
+                "dms.dmsReplicationInstancePublic",
+                "ec2.sgFromLaunchWizard",
+                "ec2.ec2EnclaveHostVsockExposed"
             ],
             "BP03": [],
             "BP04": [
@@ -533,7 +560,14 @@
                 "stepfunctions.sfnEncryptionAtRest",
                 "sns.snsEncryptionAtRest",
                 "kinesis.kinesisSSEDisabled",
-                "kinesis.kinesisSSEDefaultKey"
+                "kinesis.kinesisSSEDefaultKey",
+                "bedrock.bedrockCustomModelNoCMK",
+                "bedrock.bedrockImportedModelNoCMK",
+                "bedrock.bedrockInvocationJobOutputNoCMK",
+                "bedrock.bedrockModelInvocationLogsNotEncrypted",
+                "dynamodb.daxEncryptionAtRestDisabled",
+                "sagemaker.EndpointConfigKmsEncryption",
+                "sagemaker.FeatureGroupOfflineStoreNoCmk"
             ],
             "BP03": [],
             "BP04": [
@@ -550,7 +584,9 @@
                 "sqs.FifoConfiguration",
                 "s3.BucketOwnerEnforced",
                 "s3.SSECBlocking",
-                "s3.UnpredictableBucketNames"
+                "s3.UnpredictableBucketNames",
+                "efs.AccessPointRootDirectory",
+                "efs.AccessPointNoPosixUser"
             ]
         },
         "SEC09": {
@@ -624,7 +660,8 @@
                 "sns.snsPolicyVersionOutdated",
                 "sns.snsSubscriptionUnauthenticatedConfirmation",
                 "codebuild.cbInsecureSSL",
-                "emr.emrEncryptionInTransitDisabled"
+                "emr.emrEncryptionInTransitDisabled",
+                "dynamodb.daxEncryptionInTransitDisabled"
             ],
             "BP03": [],
             "BP04": [

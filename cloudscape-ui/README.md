@@ -29,6 +29,7 @@ The Cloudscape UI is a complete redesign of the Service Screener reporting inter
 
 ### Custom Pages
 - **Cross-Service Findings** - Aggregated findings across all services with advanced filtering
+- **Findings by Check** - One row per check with the count of active flagged resources; each check opens the prefiltered Findings page in a new tab
 - **Modernization Recommendations** - Interactive Sankey diagrams showing modernization pathways
 - **Trusted Advisor Integration** - TA check results with pillar-based organization
 
@@ -93,7 +94,9 @@ React Router 8 requires Node 22.22.0 or later. Vite 8's bundler has a native
 binding that is an optional dependency gated on Node ^20.19.0 or >=22.12.0. On
 an older Node, `npm install` succeeds but silently skips the binding,
 and `npm run build` then fails with `Cannot find module
-'@rolldown/binding-darwin-*'`. If you hit that, check `node --version` first.
+'@rolldown/binding-darwin-*'`. To stop that early, `npm install`, `npm ci` and
+`npm run build` run `check-node.cjs` first, which exits with a clear error on an
+older Node.
 
 ```bash
 nvm use            # picks up .nvmrc
@@ -242,6 +245,7 @@ src/
 │   ├── GuardDutyDetail.jsx # GuardDuty special handling
 │   ├── CustomPage.jsx     # Custom page router
 │   ├── FindingsPage.jsx   # Cross-service findings
+│   ├── FindingsByCheckPage.jsx # Findings grouped by check, with counts
 │   ├── SankeyDiagram.jsx  # Modernization Sankey diagrams
 │   ├── TrustedAdvisorPage.jsx # Trusted Advisor integration
 │   ├── TopNavigation.jsx  # Top nav bar

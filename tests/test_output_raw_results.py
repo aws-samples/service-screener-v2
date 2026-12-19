@@ -43,7 +43,7 @@ def test_generate_writes_raw_results_before_frameworks(tmp_path, monkeypatch):
         seen['raw'] = WAFS2027._loadRawStatus()
 
     monkeypatch.setattr(OutputGenerator, '_generate_legacy', fakeLegacy)
-    OutputGenerator(beta_mode=False).generate(CONTEXTS, ['us-east-1'], ['WAFS2027'])
+    OutputGenerator().generate(CONTEXTS, ['us-east-1'], ['WAFS2027'])
 
     assert json.loads((out / 'api-raw.json').read_text()) == CONTEXTS
     assert seen['raw'] == {'iam': {'hasMFA': {1}, 'rootMFA': {-1}}}

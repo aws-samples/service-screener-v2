@@ -531,9 +531,11 @@ class TestContentEnrichmentProperties:
     @given(st.lists(
         st.tuples(
             st.lists(st.sampled_from(['ec2', 's3', 'rds', 'lambda', 'dynamodb', 'iam', 'vpc', 'cloudfront', 'sagemaker', 'bedrock']), min_size=1, max_size=8),  # detected_services
-            st.lists(content_item_strategy(), min_size=5, max_size=20)  # content_items
+            # Reduced (as in property_8 and property_18): 5 x 20 items sometimes
+            # tripped Hypothesis's data_too_large health check.
+            st.lists(content_item_strategy(), min_size=3, max_size=10)  # content_items (reduced)
         ),
-        min_size=1, max_size=5
+        min_size=1, max_size=3  # Reduced scenarios
     ))
     @settings(max_examples=30, deadline=5000)
     def test_property_5_content_prioritization(self, test_scenarios):

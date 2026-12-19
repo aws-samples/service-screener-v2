@@ -42,6 +42,58 @@ from services.ec2.drivers.Ec2NetworkInterface import Ec2NetworkInterface, classi
 
 import concurrent.futures as cf
 
+# SQL Server end of extended support (PT dates), from Microsoft Lifecycle:
+# https://learn.microsoft.com/en-us/lifecycle/products/?terms=sql%20server
+# e.g. https://learn.microsoft.com/en-us/lifecycle/products/sql-server-2016
+# Used only when endoflife.date cannot be read. Checked 2026-12-17.
+SQL_SERVER_EOL = {
+    2012: date(2022, 7, 12),
+    2014: date(2024, 7, 9),
+    2016: date(2026, 7, 14),
+    2017: date(2027, 10, 12),
+    2019: date(2030, 1, 8),
+    2022: date(2033, 1, 11),
+    2025: date(2036, 1, 6),
+}
+
+# Windows Server LTSC end of extended support (PT dates), from Microsoft
+# Lifecycle, e.g. https://learn.microsoft.com/en-us/lifecycle/products/windows-server-2022
+# Used only when endoflife.date cannot be read. Checked 2026-12-17.
+WINDOWS_SERVER_EOL = {
+    '2008': date(2020, 1, 14),
+    '2012': date(2023, 10, 10),
+    '2016': date(2027, 1, 12),
+    '2019': date(2029, 1, 9),
+    '2022': date(2031, 10, 14),
+    '2025': date(2034, 11, 14),
+}
+
+
+def sqlEolYear(releases, today):
+    """Newest SQL Server year (int) whose every release is past EOL.
+
+    releases is the endoflife.date mssqlserver payload: 'cycle' there is the
+    engine version ('13.0-sp3'), so the year is read from 'releaseLabel'.
+    A year counts as EOL only when all its service packs are. Falls back to
+    SQL_SERVER_EOL when the payload is missing or not in that shape.
+    """
+    lastEol = {}
+    try:
+        for prod in releases:
+            m = re.match(r'\s*(\d{4})\b', str(prod.get('releaseLabel') or ''))
+            if not m:
+                continue
+            eol = datetime.strptime(prod['eol'], '%Y-%m-%d').date()
+            year = int(m.group(1))
+            lastEol[year] = max(eol, lastEol.get(year, eol))
+    except (TypeError, ValueError, KeyError, AttributeError):
+        lastEol = {}
+    if not lastEol:
+        lastEol = SQL_SERVER_EOL
+    past = [y for y, eol in lastEol.items() if today > eol]
+    return max(past) if past else None
+
+
 class Ec2(Service):
     CHARTSTYPE = {
         'EC2 Instance Family Pricing': 'bar',
@@ -85,47 +137,51 @@ class Ec2(Service):
         if outdateVersion != None:
             return outdateVersion
         
+        releases = None
         try:
-            outdateVersion = 2012
             resp = requests.get("https://endoflife.date/api/mssqlserver.json", timeout=10)
-            for prod in resp.json():
-                if date.today() > datetime.strptime(prod['eol'], '%Y-%m-%d').date():
-                    outdateVersion = prod['cycle'][0:4]
-                    break
-        except requests.exceptions.RequestException  as e:
-            print("Unable to retrieve endoflife mssqlserver information, using default value: 2012")
-        
+            releases = resp.json()
+        except (requests.exceptions.RequestException, ValueError):
+            print("Unable to retrieve endoflife mssqlserver information, using built-in EOL dates")
+
+        outdateVersion = sqlEolYear(releases, date.today())
         Config.set('SQLEolVersion', outdateVersion)
+        return outdateVersion
         
     
     def getWindowsVersion(self):
-        outdateWindowsVersion = Config.get('WindowsEOLVersion', None)
+        outdateWindowsVersion = Config.get('WindowsEolVersion', None)
         if outdateWindowsVersion != None:
             return outdateWindowsVersion
             
         mEOL = None
         mCycle = None
-        arr = {}
-        arr['2012'] = {'isOutdate': True, 'isLatest': False}
-        arr['2023'] = {'isOutdate': False, 'isLatest': True}
+        today = date.today()
+        newest = max(WINDOWS_SERVER_EOL, key=WINDOWS_SERVER_EOL.get)
+        arr = {cyc: {'isOutdate': today > eol, 'isLatest': cyc == newest}
+               for cyc, eol in WINDOWS_SERVER_EOL.items()}
         
         try:
             resp = requests.get("https://endoflife.date/api/windows-server.json",  timeout=10)
+            parsed = {}
             for prod in resp.json():
-                if prod['lts'] == 'false':
+                # endoflife.date sends lts as a JSON bool, not the text 'false'
+                if prod.get('lts') is not True:
                     continue
                 eolDate = datetime.strptime(prod['eol'], '%Y-%m-%d').date()
                 isOutdate = True if date.today() > eolDate else False
-                arr[prod['cycle']] = {'isOutdate': isOutdate, 'isLatest': False}
+                parsed[str(prod['cycle'])] = {'isOutdate': isOutdate, 'isLatest': False}
                 
                 if mEOL == None or eolDate > mEOL:
-                    mCycle = prod['cycle']
+                    mCycle = str(prod['cycle'])
                     mEOL = eolDate
                     
-            arr[mCycle]['isLatest'] = True
+            if mCycle is not None:
+                arr = parsed
+                arr[mCycle]['isLatest'] = True
             
-        except requests.exceptions.RequestException as e:
-            print("Unable to retrieve endoflife Windows Server information, using default value: 2012")
+        except (requests.exceptions.RequestException, ValueError, KeyError, TypeError, AttributeError):
+            print("Unable to retrieve endoflife Windows Server information, using built-in EOL dates")
         
         Config.set('WindowsEolVersion', arr)
         
@@ -935,13 +991,14 @@ class Ec2(Service):
                     objs[f"EBSSnapshot::{snap['SnapshotId']}"] = obj.getInfo()
 
         # Launch template user data
-        if self._ruleSelected('ec2UserDataSecrets'):
+        ltKeys = [k for k in ('ec2UserDataSecrets', 'ec2LaunchTemplatePublicIp') if self._ruleSelected(k)]
+        if ltKeys:
             try:
                 templates = self.getLaunchTemplates()
             except botocore.exceptions.ClientError as e:
                 code = e.response['Error']['Code']
                 _warn("Unable to list launch templates ({})".format(code))
-                objs["LaunchTemplate::unavailable"] = {'results': {'ec2UserDataSecrets': [0, f"Unable to evaluate ({code})"]}, 'info': {}}
+                objs["LaunchTemplate::unavailable"] = {'results': {k: [0, f"Unable to evaluate ({code})"] for k in ltKeys}, 'info': {}}
                 templates = []
             for lt in templates:
                 _pi('EC2::Launch Template', lt['LaunchTemplateId'])
@@ -950,13 +1007,14 @@ class Ec2(Service):
                 objs[f"LaunchTemplate::{lt['LaunchTemplateId']}"] = obj.getInfo()
 
         # VPC endpoint policies
-        if self._ruleSelected('vpcEndpointPolicyFullAccess'):
+        epKeys = [k for k in ('vpcEndpointPolicyFullAccess', 'vpcEndpointSingleAz') if self._ruleSelected(k)]
+        if epKeys:
             try:
                 endpoints = self.getVpcEndpoints()
             except botocore.exceptions.ClientError as e:
                 code = e.response['Error']['Code']
                 _warn("Unable to list VPC endpoints ({})".format(code))
-                objs["VPCEndpoint::unavailable"] = {'results': {'vpcEndpointPolicyFullAccess': [0, f"Unable to evaluate ({code})"]}, 'info': {}}
+                objs["VPCEndpoint::unavailable"] = {'results': {k: [0, f"Unable to evaluate ({code})"] for k in epKeys}, 'info': {}}
                 endpoints = []
             if endpoints:
                 support, supportErr = self.getEndpointPolicySupport([ep.get('ServiceName') for ep in endpoints])
@@ -1090,13 +1148,14 @@ class Ec2(Service):
             objs[f"VPC::{vpc['VpcId']}"] = obj.getInfo()
             
         # Site-to-Site VPN tunnel options
-        if self._ruleSelected('vpnWeakTunnelCrypto'):
+        vpnKeys = [k for k in ('vpnWeakTunnelCrypto', 'vpnTunnelDown') if self._ruleSelected(k)]
+        if vpnKeys:
             try:
                 vpns = self.getVpnConnections()
             except botocore.exceptions.ClientError as e:
                 code = e.response['Error']['Code']
                 _warn("Unable to list VPN connections ({})".format(code))
-                objs["VPN::unavailable"] = {'results': {'vpnWeakTunnelCrypto': [0, f"Unable to evaluate ({code})"]}, 'info': {}}
+                objs["VPN::unavailable"] = {'results': {k: [0, f"Unable to evaluate ({code})"] for k in vpnKeys}, 'info': {}}
                 vpns = []
             for vpn in vpns:
                 if vpn.get('State') in ('deleting', 'deleted'):
@@ -1128,15 +1187,19 @@ class Ec2(Service):
         # If the managed-instance lookup failed (getSSMManagedInstances returns
         # None) EC2SSMNotManaged is skipped to avoid false positives;
         # ec2InstanceWithKeyPair then reports "Unable to evaluate".
+        # selfManagedDataStoreOnEc2 and EC2LikelySelfManagedMessaging share the
+        # instance's security groups and one SSM Inventory read (Ec2SSM).
+        needSgs = (self._ruleSelected('selfManagedDataStoreOnEc2')
+                   or self._ruleSelected('EC2LikelySelfManagedMessaging'))
         if (ssmManagedSet is not None or self._ruleSelected('ec2InstanceWithKeyPair')
-                or self._ruleSelected('ec2SshdRunning') or self._ruleSelected('selfManagedDataStoreOnEc2')):
+                or self._ruleSelected('ec2SshdRunning') or needSgs):
             for instanceArr in instances:
                 for instanceData in instanceArr['Instances']:
                     if instanceData['State']['Name'] not in ('running', 'stopped'):
                         continue
                     _pi('EC2::SSM Check', instanceData['InstanceId'])
                     instSgs, instSgError = (self.getInstanceAllSecurityGroups(instanceData)
-                                            if self._ruleSelected('selfManagedDataStoreOnEc2') else (None, None))
+                                            if needSgs else (None, None))
                     obj = Ec2SSM(instanceData['InstanceId'], ssmManagedSet, instanceData,
                                  getattr(self, 'ssmError', None), getattr(self, 'ssmPingStatus', None),
                                  self.ssmClient, getattr(self, 'ssmPlatform', None),

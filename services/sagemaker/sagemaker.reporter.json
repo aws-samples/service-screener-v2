@@ -345,5 +345,120 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/deep-learning-containers/latest/devguide/what-is-dlc.html"
+	},
+	"EndpointConfigKmsEncryption": {
+		"category": "S",
+		"^description": "{$COUNT} SageMaker endpoint configuration(s) have no KMS key (KmsKeyId) for the ML storage volumes attached to the hosting instances. Model artifacts and data on those volumes are then not under a key you control. Instance types with only NVMe instance storage do not accept a KMS key; review those separately.",
+		"shortDesc": "Set a KMS key on SageMaker endpoint configurations",
+		"criticality": "M",
+		"downtime": 1,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 1,
+		"ref": [
+			"[SageMaker endpoint configuration KMS key configured (AWS Config)]<https://docs.aws.amazon.com/config/latest/developerguide/sagemaker-endpoint-configuration-kms-key-configured.html>",
+			"[Protect data at rest using encryption]<https://docs.aws.amazon.com/sagemaker/latest/dg/encryption-at-rest.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/config/latest/developerguide/sagemaker-endpoint-configuration-kms-key-configured.html"
+	},
+	"FeatureGroupOfflineStoreNoCmk": {
+		"category": "S",
+		"^description": "{$COUNT} SageMaker Feature Store feature group(s) have an offline store in S3 that is not encrypted with a customer-managed KMS key. Offline stores keep the full feature history used for training, which often includes customer data.",
+		"shortDesc": "Encrypt Feature Store offline stores with a customer-managed KMS key",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 1,
+		"ref": [
+			"[Security and access control for Feature Store]<https://docs.aws.amazon.com/sagemaker/latest/dg/feature-store-security.html>",
+			"[Create feature groups]<https://docs.aws.amazon.com/sagemaker/latest/dg/feature-store-create-feature-group.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/sagemaker/latest/dg/feature-store-security.html"
+	},
+	"DomainSsoNotConfigured": {
+		"category": "S",
+		"^description": "{$COUNT} SageMaker AI domain(s) use IAM authentication instead of IAM Identity Center (SSO), or use SSO without a linked Identity Center application. Users then sign in with IAM principals and presigned URLs instead of central identities with MFA and lifecycle from your identity provider. AuthMode is set at domain creation.",
+		"shortDesc": "Use IAM Identity Center authentication for SageMaker domains",
+		"criticality": "M",
+		"downtime": 1,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[Onboard to a SageMaker AI domain using IAM Identity Center]<https://docs.aws.amazon.com/sagemaker/latest/dg/onboard-sso-users.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/sagemaker/latest/dg/onboard-sso-users.html"
+	},
+	"ModelMonitorNotScheduled": {
+		"category": "O",
+		"^description": "SageMaker endpoints exist in this region but no Model Monitor schedule is in Scheduled status. Data drift, model quality drift and bias drift in production go unnoticed.",
+		"shortDesc": "Schedule SageMaker Model Monitor for endpoints",
+		"criticality": "L",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 0,
+		"ref": [
+			"[Data and model quality monitoring with Amazon SageMaker Model Monitor]<https://docs.aws.amazon.com/sagemaker/latest/dg/model-monitor.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-monitor.html"
+	},
+	"ModelRegistryNoApprovedModel": {
+		"category": "O",
+		"^description": "SageMaker models or training jobs exist in this region, but the Model Registry has no model package group with an approved model package. Without the registry there is no versioned catalog or approval step before a model is deployed.",
+		"shortDesc": "Register and approve models in SageMaker Model Registry",
+		"criticality": "L",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"ref": [
+			"[Model Registration Deployment with Model Registry]<https://docs.aws.amazon.com/sagemaker/latest/dg/model-registry.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/sagemaker/latest/dg/model-registry.html"
+	},
+	"ClarifyNotUsed": {
+		"category": "O",
+		"^description": "SageMaker models or training jobs exist in this region, but no SageMaker Clarify processing job was found among the most recent processing jobs. Clarify measures bias in data and models and explains predictions.",
+		"shortDesc": "Use SageMaker Clarify to check bias and explainability",
+		"criticality": "L",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 0,
+		"ref": [
+			"[Configure a SageMaker Clarify processing job]<https://docs.aws.amazon.com/sagemaker/latest/dg/clarify-configure-processing-jobs.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/sagemaker/latest/dg/clarify-configure-processing-jobs.html"
+	},
+	"NotebookLifecycleConfigSecrets": {
+		"category": "S",
+		"^description": "{$COUNT} SageMaker notebook instance(s) use a lifecycle configuration whose OnCreate or OnStart script contains AWS access keys, secret keys, private keys or literal passwords. Anyone with sagemaker:DescribeNotebookInstanceLifecycleConfig can read the script. Rotate the exposed credentials, then fetch secrets at start-up from Secrets Manager or Parameter Store using the notebook's execution role. Matched values are masked in this report.",
+		"shortDesc": "Remove credentials from notebook lifecycle scripts",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"ref": [
+			"[Customization of a SageMaker notebook instance using an LCC script]<https://docs.aws.amazon.com/sagemaker/latest/dg/notebook-lifecycle-config.html>",
+			"[What is AWS Secrets Manager?]<https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/sagemaker/latest/dg/notebook-lifecycle-config.html"
 	}
 }

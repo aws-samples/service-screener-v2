@@ -10,10 +10,130 @@
 		"needFullTest": 1,
 		"ref": [
 			"[Using SSL with AWS DMS]<https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Security.SSL.html>",
-			"[Security Hub DMS.9]<https://docs.aws.amazon.com/securityhub/latest/userguide/dms-controls.html#dms-9>"
+			"[Security Hub DMS.9]<https://docs.aws.amazon.com/securityhub/latest/userguide/dms-controls.html#dms-9>",
+			"[Security Hub DMS.12 (Redis TLS)]<https://docs.aws.amazon.com/securityhub/latest/userguide/dms-controls.html#dms-12>"
 		],
 		"remediation": "aws dms modify-endpoint --endpoint-arn {ResourceArn} --ssl-mode require",
 		"remediation_risk": "medium",
 		"remediation_doc": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Security.SSL.html"
+	},
+	"dmsEndpointMongoDbNoAuth": {
+		"category": "S",
+		"^description": "{$COUNT} DMS MongoDB endpoints use AuthType=no, so DMS connects to the source database without any authentication. Anyone who can reach the database can read the data being migrated. Use password or another supported authentication mechanism. This is Security Hub control DMS.11.",
+		"shortDesc": "Enable authentication on DMS MongoDB endpoints",
+		"criticality": "M",
+		"downtime": 1,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[Using MongoDB as a source for AWS DMS]<https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Source.MongoDB.html>",
+			"[Security Hub DMS.11]<https://docs.aws.amazon.com/securityhub/latest/userguide/dms-controls.html#dms-11>"
+		],
+		"remediation": "aws dms modify-endpoint --endpoint-arn {ResourceArn} --mongo-db-settings AuthType=password --username <username> --password <password>",
+		"remediation_risk": "medium",
+		"remediation_doc": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Source.MongoDB.html"
+	},
+	"dmsEndpointNeptuneNoIamAuth": {
+		"category": "S",
+		"^description": "{$COUNT} DMS Neptune target endpoints do not use IAM authorization (IamAuthEnabled=false). With IAM authorization, access to the Neptune cluster is granted by the DMS service role and its least-privilege policy instead of network reachability alone. This is Security Hub control DMS.10.",
+		"shortDesc": "Enable IAM authorization on DMS Neptune endpoints",
+		"criticality": "M",
+		"downtime": 1,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[Using Amazon Neptune as a target for AWS DMS]<https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Target.Neptune.html>",
+			"[Security Hub DMS.10]<https://docs.aws.amazon.com/securityhub/latest/userguide/dms-controls.html#dms-10>"
+		],
+		"remediation": "aws dms modify-endpoint --endpoint-arn {ResourceArn} --neptune-settings IamAuthEnabled=true",
+		"remediation_risk": "medium",
+		"remediation_doc": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Target.Neptune.html"
+	},
+	"dmsReplicationInstancePublic": {
+		"category": "S",
+		"^description": "{$COUNT} DMS replication instances are publicly accessible and have a security group that allows inbound traffic from the whole Internet (0.0.0.0/0 or ::/0). The replication instance holds connections to your source and target databases and can be reached and attacked from anywhere. Instances that are publicly accessible but filtered by their security groups are not flagged. This is Security Hub control DMS.1.",
+		"shortDesc": "Make DMS replication instances private",
+		"criticality": "H",
+		"downtime": 1,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[Public and private replication instances]<https://docs.aws.amazon.com/dms/latest/userguide/CHAP_ReplicationInstance.PublicPrivate.html>",
+			"[Security Hub DMS.1]<https://docs.aws.amazon.com/securityhub/latest/userguide/dms-controls.html#dms-1>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_ReplicationInstance.PublicPrivate.html"
+	},
+	"dmsReplicationInstanceNoMultiAz": {
+		"category": "R",
+		"^description": "{$COUNT} DMS replication instances run in a single Availability Zone. If that AZ or the instance fails, ongoing replication stops until the instance is recovered. A Multi-AZ instance keeps a standby replica in another AZ and fails over automatically. This is Security Hub control DMS.13.",
+		"shortDesc": "Enable Multi-AZ on DMS replication instances",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 0,
+		"ref": [
+			"[Modifying a replication instance]<https://docs.aws.amazon.com/dms/latest/userguide/CHAP_ReplicationInstance.Modifying.html>",
+			"[Security Hub DMS.13]<https://docs.aws.amazon.com/securityhub/latest/userguide/dms-controls.html#dms-13>"
+		],
+		"remediation": "aws dms modify-replication-instance --replication-instance-arn {ResourceArn} --multi-az --apply-immediately",
+		"remediation_risk": "medium",
+		"remediation_doc": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_ReplicationInstance.Modifying.html"
+	},
+	"dmsReplicationInstanceAutoMinorUpgradeDisabled": {
+		"category": "S",
+		"^description": "{$COUNT} DMS replication instances have auto minor version upgrade turned off. Minor engine versions carry security and bug fixes; without automatic upgrades the instance keeps running older code until someone upgrades it by hand. This is Security Hub control DMS.6.",
+		"shortDesc": "Enable auto minor version upgrade on DMS replication instances",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"ref": [
+			"[Modifying a replication instance]<https://docs.aws.amazon.com/dms/latest/userguide/CHAP_ReplicationInstance.Modifying.html>",
+			"[Security Hub DMS.6]<https://docs.aws.amazon.com/securityhub/latest/userguide/dms-controls.html#dms-6>"
+		],
+		"remediation": "aws dms modify-replication-instance --replication-instance-arn {ResourceArn} --auto-minor-version-upgrade --apply-immediately",
+		"remediation_risk": "low",
+		"remediation_doc": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_ReplicationInstance.Modifying.html"
+	},
+	"dmsReplicationTaskSourceLoggingDisabled": {
+		"category": "O",
+		"^description": "{$COUNT} DMS replication tasks do not log source events: task logging is off, or the SOURCE_CAPTURE or SOURCE_UNLOAD component is below LOGGER_SEVERITY_DEFAULT. Without these CloudWatch logs you cannot see or troubleshoot problems reading from the source database. This is Security Hub control DMS.8.",
+		"shortDesc": "Enable source logging on DMS replication tasks",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 0,
+		"ref": [
+			"[Logging task settings]<https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Tasks.CustomizingTasks.TaskSettings.Logging.html>",
+			"[Security Hub DMS.8]<https://docs.aws.amazon.com/securityhub/latest/userguide/dms-controls.html#dms-8>"
+		],
+		"remediation": "aws dms modify-replication-task --replication-task-arn {ResourceArn} --replication-task-settings '{\"Logging\":{\"EnableLogging\":true,\"LogComponents\":[{\"Id\":\"SOURCE_CAPTURE\",\"Severity\":\"LOGGER_SEVERITY_DEFAULT\"},{\"Id\":\"SOURCE_UNLOAD\",\"Severity\":\"LOGGER_SEVERITY_DEFAULT\"}]}}'",
+		"remediation_risk": "low",
+		"remediation_doc": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Tasks.CustomizingTasks.TaskSettings.Logging.html"
+	},
+	"dmsReplicationTaskTargetLoggingDisabled": {
+		"category": "O",
+		"^description": "{$COUNT} DMS replication tasks do not log target events: task logging is off, or the TARGET_APPLY or TARGET_LOAD component is below LOGGER_SEVERITY_DEFAULT. Without these CloudWatch logs you cannot see or troubleshoot problems writing to the target database. This is Security Hub control DMS.7.",
+		"shortDesc": "Enable target logging on DMS replication tasks",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 0,
+		"ref": [
+			"[Logging task settings]<https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Tasks.CustomizingTasks.TaskSettings.Logging.html>",
+			"[Security Hub DMS.7]<https://docs.aws.amazon.com/securityhub/latest/userguide/dms-controls.html#dms-7>"
+		],
+		"remediation": "aws dms modify-replication-task --replication-task-arn {ResourceArn} --replication-task-settings '{\"Logging\":{\"EnableLogging\":true,\"LogComponents\":[{\"Id\":\"TARGET_APPLY\",\"Severity\":\"LOGGER_SEVERITY_DEFAULT\"},{\"Id\":\"TARGET_LOAD\",\"Severity\":\"LOGGER_SEVERITY_DEFAULT\"}]}}'",
+		"remediation_risk": "low",
+		"remediation_doc": "https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Tasks.CustomizingTasks.TaskSettings.Logging.html"
 	}
 }

@@ -6,9 +6,11 @@ from datetime import date
 from dateutil.parser import parse
 
 import boto3
+import botocore
 
 from utils.Config import Config
 from utils.Policy import Policy
+from utils.Tools import _warn
 from services.Evaluator import Evaluator
 
 class _PageLog:
@@ -112,12 +114,27 @@ class IamCommon(Evaluator):
                 if policyDocumentMap and policy['PolicyArn'] in policyDocumentMap:
                     doc = policyDocumentMap[policy['PolicyArn']]
                 else:
-                    versInfo = self._iamPolicy(policy['PolicyArn'])
-                    vers = versInfo.get('Policy')
-                    verId = vers['DefaultVersionId']
+                    try:
+                        versInfo = self._iamPolicy(policy['PolicyArn'])
+                        vers = versInfo.get('Policy')
+                        verId = vers['DefaultVersionId']
 
-                    detail = self._iamPolicyVersion(policy['PolicyArn'], verId)
-                    doc = detail.get('PolicyVersion')['Document']
+                        detail = self._iamPolicyVersion(policy['PolicyArn'], verId)
+                    except botocore.exceptions.ClientError as e:
+                        ## NoSuchEntity on GetPolicy (seen on the AWS Emulator for
+                        ## an attached AWS managed policy it does not know):
+                        ## skip that policy, keep the rest of the check.
+                        _warn('IAM policy {}: {}, skipped'.format(
+                            policy['PolicyArn'], e.response.get('Error', {}).get('Code')))
+                        continue
+                    doc = (detail.get('PolicyVersion') or {}).get('Document')
+
+                # Some AWS managed policies come back with no Document (seen
+                # on the AWS Emulator). Skip that policy, and do not cache it,
+                # instead of raising KeyError and losing the whole check.
+                if not doc:
+                    _warn('IAM policy {} has no Document, skipped'.format(policy['PolicyArn']))
+                    continue
 
                 pObj = Policy(doc)
                 pObj.inspectAccess()

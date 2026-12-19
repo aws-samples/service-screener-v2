@@ -88,3 +88,6 @@ venv.bak/
 
 # Additional ignores
 __fork/
+
+# scripts/local-gate.sh venv
+.venv-gate/

@@ -15,6 +15,8 @@ class Elasticache(Service):
         super().__init__(region)
         ssBoto = self.ssBoto
         self.elasticacheClient = ssBoto.client('elasticache', config=self.bConfig)
+        self.ec2Client = ssBoto.client('ec2', config=self.bConfig)
+        self._allClusters = []
 
     def getECClusterInfo(self):
         # list all Elasticahe clusters
@@ -37,6 +39,9 @@ class Elasticache(Service):
         except botocore.exceptions.ClientError as e:
             # print out error to console for now
             print(e)
+
+        # Unfiltered list: replication groups read their engine version from it.
+        self._allClusters = arr
 
         fArr = []
         for i, detail in enumerate(arr):
@@ -211,10 +216,18 @@ class Elasticache(Service):
     def advise(self):
         objs = {}
 
+        self.cluster_info = self.getECClusterInfo()
+        # ReplicationGroup has no EngineVersion: take it from a member cluster.
+        rgEngineVersion = {}
+        for c in self._allClusters:
+            if c.get('ReplicationGroupId') and c.get('EngineVersion'):
+                rgEngineVersion.setdefault(c['ReplicationGroupId'], c['EngineVersion'])
+
         repGroups = self.getReplicationGroupInfo()
         for group in repGroups:
             _pi("ElastiCache::ReplicationGroup", group.get('ReplicationGroupId'))
-            obj = ElasticacheReplicationGroup(group, self.elasticacheClient)
+            obj = ElasticacheReplicationGroup(group, self.elasticacheClient,
+                                              rgEngineVersion.get(group.get('ReplicationGroupId')))
             obj.run(self.__class__)
             objs[f"ElastiCache::{group.get('ReplicationGroupId')}"] = obj.getInfo()
 
@@ -227,14 +240,13 @@ class Elasticache(Service):
             obj.run(self.__class__)
             objs[f"ElastiCache::Serverless::{cache.get('ServerlessCacheName')}"] = obj.getInfo()
 
-        self.cluster_info = self.getECClusterInfo()
-
         # loop through EC nodes
         if len(self.cluster_info) > 0:
             # print("evaluating Elasticache Clusters")
             self.driverInfo = {}
             self.driverInfo['engine_veresions'] = self.getEngineVersions()
             self.driverInfo['latest_instances'] = self.getLatestInstanceTypes()
+            self.driverInfo['ec2Client'] = self.ec2Client
         else:
             return objs
 

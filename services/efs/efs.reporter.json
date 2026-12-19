@@ -240,5 +240,56 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/tag-editor/latest/userguide/tagging.html"
+	},
+	"AccessPointRootDirectory": {
+		"category": "S",
+		"^description": "[Security] {$COUNT} EFS file system(s) have an access point whose root directory is the file system root (/). Clients using that access point can reach every directory on the file system. Set each access point's root directory to the application's own path.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"criticality": "M",
+		"shortDesc": "Set access point root directories",
+		"ref": [
+			"[Enforcing a root directory with an access point]<https://docs.aws.amazon.com/efs/latest/ug/enforce-root-directory-access-point.html>",
+			"[Security Hub EFS.3]<https://docs.aws.amazon.com/securityhub/latest/userguide/efs-controls.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/efs/latest/ug/enforce-root-directory-access-point.html"
+	},
+	"AccessPointNoPosixUser": {
+		"category": "S",
+		"^description": "[Security] {$COUNT} EFS file system(s) have an access point without a POSIX user. Clients can then use any user and group ID they send, and act as other users on shared data. Set a POSIX user on every access point.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"criticality": "M",
+		"shortDesc": "Set a POSIX user on access points",
+		"ref": [
+			"[Enforcing a user identity using an access point]<https://docs.aws.amazon.com/efs/latest/ug/enforce-identity-access-points.html>",
+			"[Security Hub EFS.4]<https://docs.aws.amazon.com/securityhub/latest/userguide/efs-controls.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/efs/latest/ug/enforce-identity-access-points.html"
+	},
+	"MountTargetInPublicSubnet": {
+		"category": "S",
+		"^description": "[Security] {$COUNT} EFS file system(s) have a mount target in a subnet whose route table sends 0.0.0.0/0 or ::/0 to an internet gateway. Put mount targets in private subnets so NFS is not one security group mistake away from the internet.",
+		"downtime": 1,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"criticality": "M",
+		"shortDesc": "Place mount targets in private subnets",
+		"ref": [
+			"[Managing mount targets]<https://docs.aws.amazon.com/efs/latest/ug/accessing-fs.html>",
+			"[Security Hub EFS.6]<https://docs.aws.amazon.com/securityhub/latest/userguide/efs-controls.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/efs/latest/ug/accessing-fs.html"
 	}
 }

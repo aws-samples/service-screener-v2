@@ -6,7 +6,7 @@ from functools import lru_cache
 from pprint import pprint
 from utils.Config import Config
 from typing import Set, Dict, Union
-from ipaddress import ip_address as IPAddress
+from ipaddress import ip_network as IPNetwork
 from urllib.parse import urlparse
 from functools import lru_cache
 from functools import lru_cache
@@ -57,14 +57,18 @@ def htmlLink(href, text):
 
 @lru_cache(maxsize=1024)
 def checkIsPrivateIp(ipaddr):
+    """True when the whole CIDR (or single IP) is in private space.
+
+    Judges the full range, not just its first address: 192.0.0.0/8 starts at a
+    private address but covers public space, so it is not private.
+    """
     try:
-        ip = ipaddr.split('/')
-        if ip[0] == '0.0.0.0':
+        if ipaddr.split('/')[0] == '0.0.0.0':
             return False
-        
-        return IPAddress(ip[0]).is_private
+
+        return IPNetwork(ipaddr, strict=False).is_private
     except ValueError as e:
-        raise ValueError(f"Invalid IP address format: {ip_addr}") from e
+        raise ValueError(f"Invalid IP address format: {ipaddr}") from e
 
 def aws_parseInstanceFamily(instanceFamily: str, region=None) -> Dict[str, str]:
     if region:

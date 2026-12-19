@@ -65,5 +65,5 @@ aws appsync create-api-key --api-id "$API_ID" --expires "$EXPIRES" \
 echo ""
 echo -e "${GREEN}=== Creation Complete ===${NC}"
 echo "Manifest: $OUTPUT_FILE"
-echo "  cd ../../.. && python3 main.py --regions $REGION --services appsync --beta 1 --sequential 1"
+echo "  cd ../../.. && python3 main.py --regions $REGION --services appsync --sequential 1"
 echo -e "${YELLOW}Remember ./cleanup_test_resources.sh — an idle AppSync API is free but clutters scans.${NC}"

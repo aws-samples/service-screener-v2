@@ -448,3 +448,6 @@ echo "  1. Run Service Screener against these APIs"
 echo "  2. Verify expected check results"
 echo "  3. Run cleanup script when done: ./cleanup_test_resources.sh $TIMESTAMP"
 echo ""
+
+# Prowler-gap seeds (optional: SKIPs what the emulator lacks, never fails this script)
+bash "$(dirname "${BASH_SOURCE[0]}")/prowler_gap_seeds.sh" || echo "SKIP prowler-gap seeds (rc=$?)"

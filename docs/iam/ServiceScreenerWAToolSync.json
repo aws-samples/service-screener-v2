@@ -1,0 +1,21 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ServiceScreenerWAToolSync",
+      "Effect": "Allow",
+      "Action": [
+        "wellarchitected:CreateMilestone",
+        "wellarchitected:CreateWorkload",
+        "wellarchitected:GetAnswer",
+        "wellarchitected:GetLensReview",
+        "wellarchitected:GetLensReviewReport",
+        "wellarchitected:ListAnswers",
+        "wellarchitected:ListMilestones",
+        "wellarchitected:ListWorkloads",
+        "wellarchitected:UpdateAnswer"
+      ],
+      "Resource": "*"
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 ## https://boto3.amazonaws.com/v1/documentation/api/latest/reference/services/eks.html
 
+import json
+
 import boto3
 import botocore
 
@@ -956,3 +958,62 @@ class EksCommon(Evaluator):
         else:
             self.results[key] = [1, 'Private subnet(s): ' + ', '.join(sorted(users))]
         return
+
+    # ------------------------------------------------------------------ #
+    # Prowler gap checks (lane L6)
+    # ------------------------------------------------------------------ #
+    def _checkDeletionProtection(self):
+        ## Prowler: eks_cluster_deletion_protection_enabled. Only an explicit
+        ## False fails, as in Prowler; an older API answer without the field
+        ## is not evaluated.
+        if self.clusterInfo.get('deletionProtection') is False:
+            self.results['eksDeletionProtectionDisabled'] = [-1, 'deletionProtection=false']
+        elif self.clusterInfo.get('deletionProtection') is True:
+            self.results['eksDeletionProtectionDisabled'] = [1, 'deletionProtection=true']
+
+    def _checkClusterSecurityGroupMissing(self):
+        ## Prowler: eks_cluster_network_policy_enabled (passes when the cluster
+        ## security group ID is set).
+        sg = (self.clusterInfo.get('resourcesVpcConfig') or {}).get('clusterSecurityGroupId')
+        if not sg:
+            self.results['eksNoClusterSecurityGroup'] = [-1, 'clusterSecurityGroupId not set']
+
+    @staticmethod
+    def _cniBool(value):
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, str) and value.strip().lower() in ('true', 'false'):
+            return value.strip().lower() == 'true'
+        return None
+
+    def _checkVpcCniNetworkPolicy(self):
+        ## Prowler: eks_cluster_vpc_cni_network_policy_enforced. FAIL only when
+        ## the managed vpc-cni add-on sets enableNetworkPolicy to false. Other
+        ## cases (no managed add-on, setting absent, unreadable) are not
+        ## evaluated: Calico/Cilium or a self-managed CNI may enforce policies.
+        key = 'eksVpcCniNetworkPolicyDisabled'
+        try:
+            names = [a for page in self._clusterListPages('list_addons') for a in (page.get('addons') or [])]
+        except botocore.exceptions.ClientError:
+            return
+        if 'vpc-cni' not in names:
+            return
+        try:
+            addon = self._memo(('describe_addon', self.cluster, 'vpc-cni'),
+                               lambda: self.eksClient.describe_addon(clusterName=self.cluster, addonName='vpc-cni'))
+        except botocore.exceptions.ClientError:
+            return
+        raw = (addon.get('addon') or {}).get('configurationValues')
+        if not raw:
+            return
+        try:
+            conf = json.loads(raw)
+        except ValueError:
+            return
+        if not isinstance(conf, dict):
+            return
+        enabled = self._cniBool(conf.get('enableNetworkPolicy'))
+        if enabled is False:
+            self.results[key] = [-1, 'vpc-cni enableNetworkPolicy=false']
+        elif enabled is True:
+            self.results[key] = [1, 'vpc-cni enableNetworkPolicy=true']

@@ -355,5 +355,22 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/prescriptive-guidance/latest/aws-kms-best-practices/key-management.html"
+	},
+	"kmsCmkMultiRegion": {
+		"category": "S",
+		"^description": "{$COUNT} customer managed KMS key(s) are multi-Region keys. A multi-Region key shares its key material with replica keys in other Regions, so data encrypted in one Region can be decrypted in another and each replica has its own key policy to keep in line. Use single-Region keys unless you need cross-Region decryption.",
+		"shortDesc": "Use single-Region KMS keys where possible",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"ref": [
+			"[Multi-Region keys in AWS KMS]<https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html>",
+			"[Security considerations for multi-Region keys]<https://docs.aws.amazon.com/kms/latest/developerguide/mrk-when-to-use.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html"
 	}
 }

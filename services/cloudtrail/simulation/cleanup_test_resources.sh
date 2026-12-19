@@ -245,3 +245,6 @@ echo "- GuardDuty detectors (if enabled during testing)"
 echo "- Security Hub (if enabled during testing)"
 echo "- Organization trails (if created during testing)"
 echo ""
+
+# Prowler-gap seeds (optional: SKIPs what the emulator lacks, never fails this script)
+bash "$(dirname "${BASH_SOURCE[0]}")/prowler_gap_seeds.sh" --cleanup || echo "SKIP prowler-gap seeds (rc=$?)"

@@ -1052,6 +1052,15 @@ def test_vpc_peering_full_route(emu):
     va, vb = _peerVpcs(ec2, '10.211.0.0/16', '10.212.0.0/16')
     pcx = ec2.create_vpc_peering_connection(VpcId=va, PeerVpcId=vb)['VpcPeeringConnection']['VpcPeeringConnectionId']
     ec2.accept_vpc_peering_connection(VpcPeeringConnectionId=pcx)
+    # Like AWS, emulator 1.0.1288 keeps an accepted peering 'provisioning' for a
+    # moment; routes to it are 'blackhole' (ignored by the check) until it is active.
+    for _ in range(30):
+        if ec2.describe_vpc_peering_connections(VpcPeeringConnectionIds=[pcx])[
+                'VpcPeeringConnections'][0]['Status']['Code'] == 'active':
+            break
+        time.sleep(1)
+    else:
+        pytest.fail(f'{pcx} did not become active')
     rt = _mainRouteTable(ec2, va)
     try:
         def misconfigure():

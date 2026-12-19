@@ -73,4 +73,20 @@ describe('Dashboard', () => {
 
     expect(container.textContent).toContain('No services found');
   });
+
+  it('flags a partial scan with the groups scanned', () => {
+    const { container } = draw({
+      ...REPORT,
+      __metadata: { ...REPORT.__metadata, scanGroups: ['foundation', 'core'] }
+    });
+
+    expect(container.textContent).toContain('Partial scan');
+    expect(container.textContent).toContain('foundation, core');
+  });
+
+  it('shows no partial-scan notice on a full scan', () => {
+    const { container } = draw(REPORT);
+
+    expect(container.textContent).not.toContain('Partial scan');
+  });
 });

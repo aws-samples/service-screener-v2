@@ -20,8 +20,10 @@ target account and builds one report with an account picker.
 
 ### 1. Create the role in each target account
 
-The template [crossAccountRoleCF.yml](crossAccountRoleCF.yml) makes one role with
-`ReadOnlyAccess`, plus `cloudformation:CreateStack`/`DeleteStack` on `ssv2-*` stacks.
+The template [crossAccountRoleCF.yml](crossAccountRoleCF.yml) makes one role with the
+AWS managed `SecurityAudit` and `ViewOnlyAccess` policies, a customer managed policy with
+the reads those miss (same as `docs/iam/ServiceScreenerExtraRead.json`), plus
+`cloudformation:CreateStack`/`DeleteStack` on `ssv2-*` stacks.
 It trusts only the exec account, and only with the external ID.
 
 | Parameter | Required | Default | Rule |
@@ -122,7 +124,8 @@ No charge. IAM roles, STS calls and empty CloudFormation stacks are free.
 
 ## Safety
 
-- The role is read-only (`ReadOnlyAccess`) apart from `ssv2-*` stack create and delete.
+- The role reads settings only (`SecurityAudit`, `ViewOnlyAccess` and the extra-read
+  policy, no data reads) apart from `ssv2-*` stack create and delete.
 - Keep the external ID out of git and out of chat logs. `crossAccounts.json` is in
   `.gitignore`; check `git status` anyway.
 - On a failed assume, the tool prints the request, which includes the external ID, to the

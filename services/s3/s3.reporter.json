@@ -567,5 +567,22 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/intro-lifecycle-rules.html"
+	},
+	"S3MultiRegionAccessPointBPA": {
+		"category": "S",
+		"^description": "{$COUNT} S3 Multi-Region Access Point(s) do not have all four Block Public Access settings enabled. Bucket or access point policies could then grant public access through the Multi-Region Access Point. The settings are fixed when the access point is created, so it must be recreated with Block Public Access on.",
+		"shortDesc": "Block public access on Multi-Region Access Points",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[Blocking public access with Multi-Region Access Points]<https://docs.aws.amazon.com/AmazonS3/latest/userguide/multi-region-access-point-block-public-access.html>",
+			"[Security Hub control S3.24]<https://docs.aws.amazon.com/securityhub/latest/userguide/s3-controls.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/multi-region-access-point-block-public-access.html"
 	}
 }

@@ -148,7 +148,9 @@ class ContentAggregator(ContentFetcher):
         
         try:
             # Fetch RSS feed with timeout
-            response = self.session.get(source_url, timeout=timeout)
+            # Short connect timeout: with no egress (firewall drops packets) a
+            # full `timeout` per attempt would add minutes to every scan.
+            response = self.session.get(source_url, timeout=(min(5, timeout), timeout))
             response.raise_for_status()
             
             # Parse RSS feed

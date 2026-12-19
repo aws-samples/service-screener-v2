@@ -288,3 +288,6 @@ echo "     - alarmsWithoutMetricMath: test-tier3-no-metric-math"
 echo "     - missingVendedDashboards: test-tier2-single-account-dashboard"
 echo "  4. Clean up: ./cleanup_test_resources.sh"
 echo ""
+
+# Prowler-gap seeds (optional: SKIPs what the emulator lacks, never fails this script)
+bash "$(dirname "${BASH_SOURCE[0]}")/prowler_gap_seeds.sh" || echo "SKIP prowler-gap seeds (rc=$?)"

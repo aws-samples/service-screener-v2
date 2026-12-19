@@ -318,9 +318,12 @@ echo ""
 echo "Next steps:"
 echo "  1. Run screener:"
 echo "     cd /Users/kuettai/Documents/project/ssvsprowler/service-screener-v2"
-echo "     python main.py --services eks --regions $REGION --sequential 1 --beta 1"
+echo "     python main.py --services eks --regions $REGION --sequential 1"
 echo ""
 echo "  2. Cleanup when done:"
 echo "     ./cleanup_test_resources.sh $OUTPUT_FILE --region $REGION"
 echo ""
 echo -e "${RED}IMPORTANT: ~\$0.10/hour (control plane) + node costs. Clean up promptly!${NC}"
+
+# Prowler-gap seeds (optional: SKIPs what the emulator lacks, never fails this script)
+bash "$(dirname "${BASH_SOURCE[0]}")/prowler_gap_seeds.sh" || echo "SKIP prowler-gap seeds (rc=$?)"

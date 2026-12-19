@@ -8,8 +8,8 @@ Emulated here:
   clears it. (list_resiliency_policies is NotImplemented in the emulator; the check only
   uses it for the informational policy count, so the verdict path is still exercised.)
 
-resilienceHubDriftOrBreach is Stubber-only: the emulator always reports PolicyMet /
-NotChecked, so a breach or drift cannot be produced.
+resilienceHubDriftOrBreach: emulator 1.0.1288 reports PolicyBreached for the SQS
+app below (flag path). Drift and the PASS path are in tests/test_stub_resiliencehub.py.
 """
 import time
 
@@ -87,8 +87,11 @@ def test_resiliencehub_no_policy(emu, uid):
         _cleanup(emu, arn, qurl, policyArn)
 
 
-def test_resiliencehub_drift_pass_path(emu, uid):
-    """Only the non-finding path is emulatable: an assessed app with a policy is PolicyMet."""
+def test_resiliencehub_breach_flagged(emu, uid):
+    """Emulator 1.0.1288 assesses for real: an SQS queue does not recover a
+    Software disruption, so the app is PolicyBreached and the check flags it.
+    (Older releases always said PolicyMet; the PASS path is in
+    tests/test_stub_resiliencehub.py.)"""
     rh = emu.client('resiliencehub')
     arn = qurl = policyArn = None
     try:
@@ -99,10 +102,11 @@ def test_resiliencehub_drift_pass_path(emu, uid):
         assert list(before.values()) == [0], before  # NotAssessed -> not evaluable, never PASS
         rh.start_app_assessment(appArn=arn, appVersion='release', assessmentName=f'ss-{uid}')
         for _ in range(30):
-            if rh.describe_app(appArn=arn)['app'].get('complianceStatus') == 'PolicyMet':
+            if rh.describe_app(appArn=arn)['app'].get('complianceStatus') == 'PolicyBreached':
                 break
             time.sleep(1)
-        after = runCheck(emu, 'resiliencehub', 'resilienceHubDriftOrBreach', f'App::ss-rh-{uid}').statuses()
-        assert list(after.values()) == [1], after
+        res = runCheck(emu, 'resiliencehub', 'resilienceHubDriftOrBreach', f'App::ss-rh-{uid}')
+        assert list(res.statuses().values()) == [-1], res.results
+        assert 'breached' in res.results[f'App::ss-rh-{uid}']['resilienceHubDriftOrBreach'][1]
     finally:
         _cleanup(emu, arn, qurl, policyArn)

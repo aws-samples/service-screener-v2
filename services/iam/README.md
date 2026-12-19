@@ -30,7 +30,7 @@ Added 3 checks for long-term Amazon Bedrock API keys (LLMjacking):
    - Detects Bedrock API key users with no active key (all keys expired, inactive, or deleted)
    - Deleting a key does not delete its IAM user or the attached Bedrock permissions, so these users can still be issued new keys
 
-All three checks use one `iam:ListServiceSpecificCredentials` call (`AllUsers=True`), covered by `ReadOnlyAccess`.
+All three checks use one `iam:ListServiceSpecificCredentials` call (`AllUsers=True`), covered by `SecurityAudit`.
 
 ## Updates (2025-02-25)
 

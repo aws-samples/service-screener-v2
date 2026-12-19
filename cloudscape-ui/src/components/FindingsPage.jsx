@@ -41,6 +41,7 @@ const FindingsPage = ({ data }) => {
     const type = searchParams.get('type');
     const severity = searchParams.get('severity');
     const service = searchParams.get('service');
+    const check = searchParams.get('check');
     
     const tokens = [];
     if (type) {
@@ -51,6 +52,10 @@ const FindingsPage = ({ data }) => {
     }
     if (service) {
       tokens.push({ propertyKey: 'service', value: service, operator: ':' });
+    }
+    if (check) {
+      // Exact match: one check id can be a prefix of another.
+      tokens.push({ propertyKey: 'Check', value: check, operator: '=' });
     }
     
     if (tokens.length > 0) {
@@ -433,7 +438,7 @@ const FindingsPage = ({ data }) => {
 };
 
 // Helper functions
-const getSeverityColor = (severity) => {
+export const getSeverityColor = (severity) => {
   switch (severity?.toLowerCase()) {
     case 'high':
       return 'red';

@@ -25,11 +25,15 @@ class BedrockAgent(Evaluator):
 
     BROAD_ACTIONS = {'*', 'bedrock:*', 'iam:*', 's3:*', 'kms:*'}
 
-    def __init__(self, agent, agentClient, iamClient):
+    def __init__(self, agent, agentClient, iamClient, roleIndex=None, roleIndexGaps=None):
         super().__init__()
         self.agent = agent
         self.agentClient = agentClient
         self.iamClient = iamClient
+        # roleIndex: {roleArn: [(agentArn, agentName)]} over every agent in the
+        # region (working draft role only); None when not built.
+        self.roleIndex = roleIndex
+        self.roleIndexGaps = roleIndexGaps or []
 
         agentName = agent.get('agentName') or agent.get('agentId', 'unknown')
         self._resourceName = agentName
@@ -83,11 +87,12 @@ class BedrockAgent(Evaluator):
     # 3. Empty instruction
     # ------------------------------------------------------------------ #
     def _checkBedrockAgentNoInstruction(self):
-        instruction = (self.agent.get('instruction') or '').strip()
-        if not instruction:
+        # Bedrock._trimAgent keeps only the length; the text is never stored.
+        chars = self.agent.get('_instructionChars') or 0
+        if not chars:
             self.results['bedrockAgentNoInstruction'] = [-1, "Agent has no instruction (system prompt)"]
         else:
-            self.results['bedrockAgentNoInstruction'] = [1, f"Instruction set ({len(instruction)} chars)"]
+            self.results['bedrockAgentNoInstruction'] = [1, f"Instruction set ({chars} chars)"]
 
     # ------------------------------------------------------------------ #
     # 4. Idle session timeout (default or excessively high)
@@ -176,18 +181,14 @@ class BedrockAgent(Evaluator):
         offending = []
         for ag in actionGroups:
             name = ag.get('actionGroupName', 'unknown')
-            apiSchema = ag.get('apiSchema') or {}
-            functionSchema = ag.get('functionSchema') or {}
             parentSignature = ag.get('parentActionSignature')
 
             # Built-in parent action signatures (e.g., AMAZON.UserInput) are considered governed
             if parentSignature:
                 continue
 
-            hasApiSchema = bool(apiSchema.get('payload') or apiSchema.get('s3'))
-            hasFunctionSchema = bool(functionSchema.get('functions'))
-
-            if not (hasApiSchema or hasFunctionSchema):
+            # Bedrock._trimActionGroup reduces the schemas to these flags.
+            if not (ag.get('_hasApiSchema') or ag.get('_hasFunctionSchema')):
                 offending.append(name)
 
         if offending:
@@ -217,6 +218,28 @@ class BedrockAgent(Evaluator):
                 1,
                 f"Collaboration mode: {collab}"
             ]
+
+    # ------------------------------------------------------------------ #
+    # 11. Execution role shared with another agent
+    #     (Prowler bedrock_agent_role_not_shared_across_agents)
+    # ------------------------------------------------------------------ #
+    def _checkBedrockAgentRoleShared(self):
+        key = 'bedrockAgentRoleShared'
+        if self.roleIndex is None:
+            return
+        draftRole = self.agent.get('agentResourceRoleArn')
+        if not draftRole:
+            self.results[key] = [0, "Unable to evaluate (execution role not readable)"]
+            return
+        myArn = self.agent.get('agentArn') or self.agent.get('agentId')
+        if len(self.roleIndex.get(draftRole, [])) >= 2:
+            others = sorted(n for a, n in self.roleIndex[draftRole] if a != myArn)
+            self.results[key] = [-1, f"Role {draftRole} is also used by: {', '.join(others)}"]
+        elif self.roleIndexGaps:
+            self.results[key] = [0, "Not shared with any readable agent, but could not read: "
+                                    + ', '.join(self.roleIndexGaps)]
+        else:
+            self.results[key] = [1, "Dedicated execution role"]
 
     # ------------------------------------------------------------------ #
     # Internal helpers

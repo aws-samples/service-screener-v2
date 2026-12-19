@@ -8,29 +8,30 @@ Using a coding agent? It reads [AGENTS.md](AGENTS.md) to run the tool and [docs/
 
 This version of Service Screener may not compatible with the Greater China region. Our community folks have made it work [here](https://github.com/lijh-aws-tools/service-screener-cn). 
 
-## 🎉 NEW: Enhanced Beta Features (v2.5.0-beta)
+## Report UI: AWS Cloudscape Design System
+The report opens in a modern React UI built on the AWS Cloudscape Design System:
+- Self-contained single HTML file (~2.7MB with embedded React and data)
+- Enhanced GuardDuty reporting with interactive charts
+- Cross-service findings aggregation with advanced filtering
+- Interactive modernization recommendations (Sankey diagrams)
+- Trusted Advisor integration with pillar-based organization
+- Framework compliance reporting with visualizations
+- AWS best practices and security insights for the services found in the scan
+- Built on AWS Cloudscape Design System (designed for accessibility)
+- Mobile responsive design
 
-**Enable beta features with `--beta 1`!**
+The Cloudscape UI is built once during setup (see [Installing service-screener V2](#installing-service-screener-v2)). The previous AdminLTE report is still written next to it as `index-legacy.html`. If the Cloudscape UI is not built, the scan writes the AdminLTE report as `index.html` and prints the build command.
 
-### Latest Beta Features:
-- **🆕 AWS Cloudscape Design System UI**: Modern React-based interface
-  - Self-contained single HTML file (~2.7MB with embedded React and data)
-  - Enhanced GuardDuty reporting with interactive charts
-  - Cross-service findings aggregation with advanced filtering
-  - Interactive modernization recommendations (Sankey diagrams)
-  - Trusted Advisor integration with pillar-based organization
-  - Framework compliance reporting with visualizations
-  - Built on AWS Cloudscape Design System (designed for accessibility)
-  - Mobile responsive design
+`--beta` is no longer needed. It is ignored, prints a warning, and will be removed in a future release.
 
-- **🔧 API Buttons**: Interactive API call functionality in service pages
+The scan does not rebuild the Cloudscape UI. After you update the code (`git pull`), rebuild it; the scan prints a warning when the build is older than the UI source.
+
+The best practices and security insights come from AWS blog RSS feeds, fetched during the scan. To skip that (offline or no-egress environments), add `--disable-content-enrichment 1`.
 
 ### Standard Features (Always Enabled):
 - **⚡ Concurrent Mode**: Parallel check execution for better performance (use `--sequential` to disable)
 - **📊 Enhanced TA Data**: Advanced Trusted Advisor data generation
-- **🔍 Comprehensive Scanning**: All AWS services with Well-Architected best practices
-
-Enable beta features with: `--beta 1` (legacy AdminLTE remains default for backward compatibility)
+- **🔍 Comprehensive Scanning**: All AWS services with Well-Architected best practices (1,386 checks across 58 services, including 125 checks that cover Prowler security checks missing before)
 
 ## Overview
 Service Screener is a tool that runs automated checks on AWS environments and provides recommendations based on AWS and community best practices. 
@@ -48,76 +49,33 @@ Running this tool is free as it is covered under the AWS Free Tier. If you have 
 ## Prerequisites
 1. Please review the [DISCLAIMER](./docs/DISCLAIMER.md) before proceeding. 
 2. You must have an existing AWS Account.
-3. You must have an IAM User with sufficient read permissions. Here is a sample [policy](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/ReadOnlyAccess.html). Additionally, the IAM User must also have the following permissions:
+3. You must have an IAM User (or role) with these permissions. They read your settings, not your data. Details, optional policies and cross-account needs: [docs/iam/README.md](docs/iam/README.md).
+   - AWS managed policies [SecurityAudit](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/SecurityAudit.html) and [ViewOnlyAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/ViewOnlyAccess.html)
+   - [docs/iam/ServiceScreenerExtraRead.json](docs/iam/ServiceScreenerExtraRead.json), as a customer managed policy
    - AWSCloudShellFullAccess
-   - cloudformation:CreateStack
-   - cloudformation:DeleteStack
+   - cloudformation:CreateStack and cloudformation:DeleteStack
 
-   - (Optional, for full WAFS2027 coverage) the extra read-only actions listed in [frameworks/WAFS2027/README.md](frameworks/WAFS2027/README.md#iam-permissions)
-
-4. (Optional) If you need to run cross-account operations, additional permissions are required:
-   - iam:SetSecurityTokenServicePreferences
-
-### Why CloudFormation Permissions Are Required
-
-Service Screener creates a temporary, empty CloudFormation stack during each run for audit and compliance purposes. This stack:
-
-- **Contains no actual resources** - It's an empty "marker" stack that incurs no cost
-- **Provides audit trail** - Creates a record in CloudFormation history of when Service Screener was executed
-- **Enables compliance tracking** - Allows organizations to track security assessment activities
-- **Supports partner integrations** - Enables tracking for AWS Partner evaluations (MPE)
-
-The stack is automatically created at the start of each run with a unique name (format: `ssv2-xxxxxxxxxxxx`) and is automatically deleted when the assessment completes. The stack remains visible in CloudFormation history (when viewing "Deleted" stacks) for audit purposes. This approach leverages AWS's built-in audit capabilities without requiring additional logging infrastructure.
+Each run creates and deletes an empty CloudFormation stack as an audit marker ([why](docs/iam/README.md#why-cloudformation-permissions-are-required)).
 
 ## Installing service-screener V2
-1. [Log in to your AWS account](https://docs.aws.amazon.com/cloudshell/latest/userguide/getting-started.html#start-session) using the IAM User with sufficient permissions described above. 
-2. Launch [AWS CloudShell](https://docs.aws.amazon.com/cloudshell/latest/userguide/getting-started.html#launch-region-shell) in any region. 
-3. In the AWS CloudShell terminal, run this script to update python version to 3.13:
-  ``` bash
-   sudo yum install python3.13 -y
-   ```
-4. In the same CloudShell terminal, run this script to install the dependencies:
-   ``` bash
-   cd /tmp
-   python3.13 -m venv .
-   source bin/activate
-   python3.13 -m pip install --upgrade pip
-   rm -rf service-screener-v2
-   git clone https://github.com/aws-samples/service-screener-v2.git
-   cd service-screener-v2
-   pip install -r requirements.txt
-   python3.13 scripts/unzip_botocore_lambda_runtime.py
-   
-   # Build Cloudscape UI (required for --beta 1 mode)
-   cd cloudscape-ui
-   npm install
-   npm run build
-   cd ..
-   
-   alias screener='python3 $(pwd)/main.py'
-   ```
-
-   **Note:** AWS CloudShell comes with Node.js pre-installed. The Cloudscape UI build takes approximately 30-60 seconds.
-   
-   **Important:** If you skip the Cloudscape UI build step, the `--beta 1` flag will still work but will only generate the legacy AdminLTE UI. To use the new Cloudscape UI features, you must complete the build step above.
-
-5. (Recommended for large accounts or long scans) CloudShell vends credentials through a local proxy that can get overwhelmed under sustained load, causing a scan to fail with `CredentialRetrievalError`. Export static credentials once before running Service Screener to avoid depending on that proxy for the rest of the scan:
-   ``` bash
-   eval "$(aws configure export-credentials --format env)"
-   ```
-   **Note:** These exported credentials expire with your CloudShell session token (typically 1-3 hours). If a scan runs longer than that, re-run this command and restart the scan.
+[Log in to your AWS account](https://docs.aws.amazon.com/cloudshell/latest/userguide/getting-started.html#start-session) with the IAM User above, launch [AWS CloudShell](https://docs.aws.amazon.com/cloudshell/latest/userguide/getting-started.html#launch-region-shell) in any region, and run:
+``` bash
+git clone https://github.com/aws-samples/service-screener-v2.git /tmp/service-screener-v2
+bash /tmp/service-screener-v2/scripts/install.sh
+screener --regions ap-southeast-1
+```
+- The script installs Python 3.13 if needed, makes a venv in `/tmp/service-screener-v2/.venv`, builds the Cloudscape UI (30-60 seconds) and adds a `screener` command. It is safe to run again; `bash scripts/install.sh --help` lists its options, such as `install.sh --no-ui` to skip the UI build (the scan then writes the AdminLTE report).
+- The UI needs Node.js 22.22 or later. If CloudShell's Node.js is older, the script installs nvm v0.41.0 in your home folder and the version in `cloudscape-ui/.nvmrc`.
+- CloudShell clears `/tmp` between sessions. In a new session, clone and run the script again. After `git pull`, run the script again to rebuild the UI.
+- For long scans, run `eval "$(aws configure export-credentials --format env)"` first to avoid `CredentialRetrievalError`.
+- Manual steps and troubleshooting: [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Using Service Screener
 When running Service Screener, you will need to specify the regions and services you would like it to run on. For the full list of services currently supported, please see "SERVICES_IDENTIFIER_MAPPING" in [Config.py](./utils/Config.py).
 
 We recommend running it in all regions where you have workloads deployed in. Adjust the commands below to suit your needs then copy and paste it into CloudShell to run Service Screener. 
 
-**Example 1: (Recommended) Run in the Singapore region, check all services with NEW Cloudscape UI enabled**
-``` bash
-screener --regions ap-southeast-1 --beta 1
-``` 
-
-**Example 1a: Run in the Singapore region, check all services with legacy AdminLTE UI**
+**Example 1: (Recommended) Run in the Singapore region, check all services**
 ``` bash
 screener --regions ap-southeast-1
 ```
@@ -152,6 +110,23 @@ screener --regions ALL
 screener --regions us-east-1 --services s3 --suppress_file ./suppressions.json
 ```
 
+### Scan Groups
+
+Use `--scan-groups` to scan named groups of services instead of everything. The `foundation` group (IAM, CloudTrail, GuardDuty, KMS and other security basics) is always added. Groups combine with `--services`: the scan covers both. The report marks the scan as partial and names the groups scanned.
+
+Groups: `foundation`, `core`, `containers`, `data`, `ai`, `serverless`, `devops`, `resilience`. They are defined in `utils/scan_groups.json`.
+
+``` bash
+# Show each group and its services
+screener --scan-groups list
+
+# Scan foundation + core + data
+screener --regions ap-southeast-1 --scan-groups core,data
+
+# Scan foundation + containers, plus Amazon S3
+screener --regions ap-southeast-1 --scan-groups containers --services s3
+```
+
 ## Performance Options
 
 ### Disable Custom Pages
@@ -180,7 +155,7 @@ This skips processing of:
 
 **Example: Fast security scan**
 ``` bash
-screener --regions us-east-1 --services ec2,iam,s3 --disable-custom-pages 1 --beta 1
+screener --regions us-east-1 --services ec2,iam,s3 --disable-custom-pages 1
 ```
 
 ## Resuming an Interrupted Scan
@@ -280,7 +255,7 @@ Parameters:
 Usage:
 
 ``` bash
-screener --regions ap-southeast-1 --beta 1 --others '{"WA": {"region": "ap-southeast-1", "reportName": "SS_Report", "newMileStone": 1}}'
+screener --regions ap-southeast-1 --others '{"WA": {"region": "ap-southeast-1", "reportName": "SS_Report", "newMileStone": 1}}'
 ```
 
 ### Combining Parameters
@@ -309,9 +284,9 @@ screener --regions ap-southeast-1 --others '{"WA": {"region": "ap-southeast-1", 
 The output is generated as a ~/service-screener-v2/output.zip file. 
 You can [download the file](https://docs.aws.amazon.com/cloudshell/latest/userguide/working-with-cloudshell.html#files-storage) in the CloudShell console by clicking the *Download file* button under the *Actions* menu on the top right of the CloudShell console. 
 
-Once downloaded, unzip the file and open 'index.html' in your browser. You should see a page like [this](https://dev.d11el1twchxpia.amplifyapp.com/961319563195/index.html).
+Once downloaded, unzip the file and open 'index.html' in your browser. The AdminLTE report is in 'index-legacy.html' in the same folder. You should see a page like [this](https://dev.d11el1twchxpia.amplifyapp.com/961319563195/index.html).
 
-The new Cloudscape UI (enabled with `--beta 1`) includes:
+The Cloudscape UI includes:
 - **GuardDuty Special Handling** - Dedicated charts, settings, and grouped findings
 - **Cross-Service Findings** - Aggregated findings across all services with advanced filtering
 - **Modernization Recommendations** - Interactive Sankey diagrams showing modernization pathways
@@ -331,8 +306,14 @@ Besides the HTML report, you can also find two JSON files that record the findin
 - `api-raw.json`: Contains the raw findings
 - `api-full.json`: Contains the full results in JSON format
 
+### Modernize page
+The Cloudscape report's Modernize page (`#/page/modernize`) reuses the findings of the scan; it makes no extra AWS calls. It groups resources flagged by existing checks into tracks: Graviton (Arm), newer generation, end of life / support, older patterns and database moves. Each track shows a Sankey diagram (track → pathway → suggested target) and a table with the service, the number of flagged resources, the suggested target and why. Each pathway links to its check on the Findings page. Suppressed findings are not counted, and pathways with no resources are hidden. The mapping lives in `utils/CustomPage/Pages/Modernize/pathways.json`.
+
+The self-managed to managed track lists EC2 instances that likely run an engine themselves. Databases, caches and search engines come from the existing `selfManagedDataStoreOnEc2` check (a server package in SSM Inventory, or a security group that opens the default port), split by the engine its finding names: MySQL / MariaDB / PostgreSQL / SQL Server / Oracle (RDS or Aurora), Redis / Valkey / Memcached (ElastiCache), Elasticsearch / OpenSearch (OpenSearch Service), MongoDB (DocumentDB) and Cassandra (Keyspaces). Message brokers come from `EC2LikelySelfManagedMessaging`: Kafka (MSK) and RabbitMQ (Amazon MQ). Both checks read SSM Inventory (`AWS:Application`) first, once per instance. A server package there marks the row Confirmed. When inventory shows no broker package, an open broker port is not flagged. Without inventory (instance not SSM-managed, inventory not collected, or the call failed) the broker check falls back to a security group that accepts Kafka 9092 or RabbitMQ 5672, using the same 10-port range cut-off, and the data store check to the default port. Those rows are marked Likely: confirm on the instance. A pathway with both kinds shows how many of each. So each instance gets one finding per check, never two for the same port. When the scan has Cost Optimization Hub data, each pathway and track also shows the estimated monthly savings of the COH recommendations for its flagged resources (each recommendation counted once in the track and page totals). A pathway row shows the savings of any COH recommendation on its resources, not only of that move, so one recommendation can show on several rows. Without COH data no savings are shown.
+
 ## Contributing to service-screener
 We encourage public contributions! Please review [CONTRIBUTING](./CONTRIBUTING.md) for details on our code of conduct and development process.
+Before you open a pull request, run `scripts/local-gate.sh` to run the tests CI runs (see [docs/dev-agents.md](./docs/dev-agents.md#local-gate-all-pr-checks-in-one-run)).
 
 ## Development Guide
 A comprehensive development guide is available at [Development Guide](./docs/DevelopmentGuide.md).

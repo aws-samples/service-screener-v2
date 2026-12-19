@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
+import Alert from '@cloudscape-design/components/alert';
 import Box from '@cloudscape-design/components/box';
 import Button from '@cloudscape-design/components/button';
 import ColumnLayout from '@cloudscape-design/components/column-layout';
@@ -70,6 +71,7 @@ const Dashboard = ({ data }) => {
   const stats = useMemo(() => calculateDashboardStats(data), [data]);
   const serviceStats = useMemo(() => getServiceStats(data), [data]);
   const categoryStats = useMemo(() => getCategoryStats(data), [data]);
+  const scanGroups = data?.__metadata?.scanGroups || [];
 
   // Worst-first, so the services needing attention are on the first page.
   const rankedServices = useMemo(() => {
@@ -210,6 +212,14 @@ const Dashboard = ({ data }) => {
       <Header variant="h1" description="AWS Well-Architected Assessment Report">
         Service Screener Dashboard
       </Header>
+
+      {/* --scan-groups scans only some services; say so before any totals. */}
+      {scanGroups.length > 0 && (
+        <Alert type="info" header="Partial scan">
+          Scanned service groups: <strong>{scanGroups.join(', ')}</strong>.
+          Services outside these groups were not checked unless named in --services.
+        </Alert>
+      )}
 
       {/* Account-wide totals */}
       <Container header={<Header variant="h2">Assessment Summary</Header>}>

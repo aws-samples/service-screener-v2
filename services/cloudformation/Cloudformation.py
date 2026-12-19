@@ -6,7 +6,7 @@ from utils.Tools import _pi, _warn
 from services.Service import Service
 
 from services.cloudformation.drivers.CloudformationStack import (
-    CloudformationStack, plaintextSecretParams)
+    CloudformationStack, cdkBootstrapOutdated, plaintextSecretParams)
 from services.cloudformation.drivers.CloudformationStackSet import \
     CloudformationStackSet
 from services.cloudformation.drivers.CloudformationCommon import \
@@ -210,6 +210,10 @@ class Cloudformation(Service):
         ## A credential readable through DescribeStacks is exposed however old
         ## the stack is; computed from data already in hand (no extra call).
         if plaintextSecretParams(stack):
+            return True
+        ## An old CDKToolkit stack is the usual case of an outdated bootstrap
+        ## (cfnCdkBootstrapOutdated); describe_stacks already has the output.
+        if cdkBootstrapOutdated(stack):
             return True
         return False
 

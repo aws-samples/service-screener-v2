@@ -730,5 +730,21 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/waf/latest/developerguide/working-with-policies.html"
+	},
+	"fmsPolicyNonCompliant": {
+		"category": "S",
+		"^description": "In {$COUNT} region(s) this Firewall Manager administrator account has policies with member accounts marked NON_COMPLIANT. Those accounts are missing the WAF, Shield, security group or Network Firewall protection the policy is meant to enforce. Review the violations and enable auto remediation where safe.",
+		"shortDesc": "Fix Firewall Manager policy violations",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"ref": [
+			"[Viewing compliance information for a Firewall Manager policy]<https://docs.aws.amazon.com/waf/latest/developerguide/fms-compliance.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/waf/latest/developerguide/fms-compliance.html"
 	}
 }

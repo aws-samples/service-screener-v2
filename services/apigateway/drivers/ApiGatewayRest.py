@@ -7,6 +7,7 @@ from utils import PolicyPrincipal
 
 from services.Service import Service
 from services.Evaluator import Evaluator
+from services.ec2.drivers.Ec2UserDataScan import findSecretsInPairs, describeSecretPairs
 
 class ApiGatewayRest(Evaluator):
     
@@ -90,19 +91,23 @@ class ApiGatewayRest(Evaluator):
             self.results['IdleAPIGateway'] = [-1, "No stages found"]
             return
         for stage in item:
-            if stage['methodSettings'] == []:
+            # get_stages returns methodSettings as a dict ({} when none are set).
+            methodSettings = stage.get('methodSettings') or {}
+            if not methodSettings:
                 self.results['ExecutionLogging'] = [-1, "Stage name: " + stage['stageName']]
                 self.results['CachingEnabled'] = [-1, "Stage name: " + stage['stageName']]
-            
-            for k, json in stage['methodSettings'].items():
-                for key, value in json.items():
-                    if key == 'loggingLevel' and value != 'INFO' or 'ERROR':
-                        self.results['ExecutionLogging'] = [-1, "Stage name: " + stage['stageName']]    
-                    if key == 'cachingEnabled' and value is True:
+
+            for setting in methodSettings.values():
+                # Execution logging is on only at INFO or ERROR; OFF or a missing level is off.
+                if setting.get('loggingLevel') not in ('INFO', 'ERROR'):
+                    self.results['ExecutionLogging'] = [-1, "Stage name: " + stage['stageName']]
+                if setting.get('cachingEnabled') is True:
+                    # A cached stage must not clear a finding on an earlier
+                    # stage, or the result would depend on stage order.
+                    if self.results.get('CachingEnabled', [None])[0] != -1:
                         self.results['CachingEnabled'] = [1, "Stage name: " + stage['stageName']]
+                    if not setting.get('cacheDataEncrypted'):
                         self.results['EncryptionAtRest'] = [-1, "Stage name: " + stage['stageName']]
-                        if key == 'cacheDataEncrypted' and value is False:
-                            self.results['EncryptionAtRest'] = [-1, "Stage name: " + stage['stageName']]
             
             try:
                 certid = stage['clientCertificateId']
@@ -862,6 +867,25 @@ class ApiGatewayRest(Evaluator):
             # If we can't check, skip silently
             pass
     
+    def _checkStageVariablesSecrets(self):
+        """Prowler apigateway_restapi_no_secrets_in_stage_variables. Reads the
+        stage variables get_stages already returned; only stage, variable
+        name and kind of credential are reported, never the value."""
+        stages = self._stages().get('item', []) or []
+        withVars = [s for s in stages if s.get('variables')]
+        if not withVars:
+            return
+        hits = []
+        for stage in withVars:
+            for name, labels in findSecretsInPairs((stage.get('variables') or {}).items()):
+                hits.append((f"{stage.get('stageName', 'unknown')}:{name}", labels))
+        if hits:
+            self.results['apigwStageVariablesSecrets'] = [
+                -1, 'Stage variable(s) hold a credential: ' + describeSecretPairs(hits) + ' (values masked)']
+        else:
+            self.results['apigwStageVariablesSecrets'] = [
+                1, f'No credential patterns in the stage variables of {len(withVars)} stage(s)']
+
     def _checkStageLifecycle(self):
         """
         Check proper stage lifecycle management practices.

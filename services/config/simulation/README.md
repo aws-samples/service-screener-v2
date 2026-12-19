@@ -58,7 +58,7 @@ chmod +x create_test_resources.sh cleanup_test_resources.sh
 ./create_test_resources.sh --region ap-southeast-1
 
 cd ../../..
-python3 main.py --regions ap-southeast-1 --services config --beta 1 --sequential 1
+python3 main.py --regions ap-southeast-1 --services config --sequential 1
 ```
 
 ## Exercising the FAIL branches that the account already satisfies
