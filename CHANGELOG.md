@@ -10,7 +10,7 @@ How to cut a release: [docs/RELEASING.md](docs/RELEASING.md).
 
 Nothing yet.
 
-## 2.6.0 - <date TBD by user>
+## 2.6.0 - 2026-12-19
 
 Changes since 2.5.0 (30 March 2026). 2.5.0 had 558 checks across 21 services. Checks and
 services added from April to November 2026 by direct commits (for example ACM, CodeBuild,
