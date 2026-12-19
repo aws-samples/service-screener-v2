@@ -10,7 +10,7 @@ and query the findings by service, pillar or severity.
 ## Prerequisites
 
 - Service Screener installed in a venv (see the root `AGENTS.md`).
-- Python 3.12 or newer.
+- Python 3.13 or newer.
 - `mcp` 1.x, from `usecases/mcp/mcp_server/requirements.txt` (`mcp>=1.28.0,<2`). The
   server uses the 1.x decorator API (`@app.list_tools()`); `mcp` 2.x removed it and the
   server fails at import.

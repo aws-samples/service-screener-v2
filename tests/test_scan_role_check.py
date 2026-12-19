@@ -129,6 +129,15 @@ def test_recommended_set_gives_no_warning_and_no_simulation():
     assert S.consoleBlock(r)[0].endswith(': OK')
 
 
+def test_optional_data_reads_are_never_required():
+    """ssm:GetMaintenanceWindowTask moved to the optional data-read policy:
+    a role without it must not be told it is missing."""
+    todo = _todo({'SecurityAudit', 'ViewOnlyAccess'})
+    for act in S.ips.HELD_BACK:
+        assert act not in todo, act
+    assert 'ssm:GetMaintenanceWindowTask' in S.ips.HELD_BACK
+
+
 def test_missing_extra_policy_reports_may_be_missing():
     s = _Sess()
     _role(s, 'Scan', [AWS + 'SecurityAudit', AWS + 'job-function/ViewOnlyAccess'])

@@ -26,7 +26,8 @@ Two small writes are by design:
 
 ## Prerequisites
 
-- Python 3.10 to 3.15 (boto3 needs 3.10). CI tests 3.13, 3.14 and 3.15. Use one of those if you can.
+- Python 3.13 or newer (`setup.py` `python_requires`; older versions get fewer security
+  fixes). CI tests 3.13, 3.14 and 3.15.
 - `boto3` and `botocore` pinned together in `requirements.txt` (1.44.16 or newer). Older
   botocore drops fields some checks need.
 - Node.js 22.22+ and npm, to build the Cloudscape UI (the default report) once at setup.

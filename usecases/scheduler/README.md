@@ -152,7 +152,7 @@ Each network change replaces the Batch compute environment and its security grou
 
 ### Prereqsuite - running in your own environment 
 Note: All the following is already preinstalled for you in  your Cloudshell environment
-1. Python3.12 & pip3
+1. Python 3.13+ & pip3
 1. awscli & awscdk
 1. git
 

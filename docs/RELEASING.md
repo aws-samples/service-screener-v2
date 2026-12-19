@@ -53,9 +53,8 @@ GitHub releases.
 - `requirements.txt` and `usecases/scheduler/src/infra/requirements.txt` pin exact versions
   of the top-level packages. `usecases/mcp/mcp_server/requirements.txt` keeps the range
   `mcp>=1.28.0,<2` (mcp 2.x breaks the server).
-- The pins must install on Python 3.10, the floor boto3 sets. Some newer releases need 3.11
-  (for example `python-dateutil` 4.x and newer `hypothesis`); keep those back until the
-  floor moves.
+- The pins must install on Python 3.13, the floor `setup.py` sets (`python_requires`), and
+  on every version CI tests (3.13 to 3.15).
 - `cloudscape-ui/package-lock.json` pins the UI. `scripts/install.sh` and the gate run
   `npm ci`, which installs exactly what the lock file says.
 

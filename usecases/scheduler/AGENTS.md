@@ -74,9 +74,9 @@ and stops its charge.
 - An AWS account the user names, and credentials that can create IAM roles, S3, DynamoDB,
   Lambda, Batch, EventBridge Scheduler, SNS, ECR, CodeBuild, Step Functions and a VPC. The
   README lists the actions.
-- Python 3.12+, `pip`, Node.js with the AWS CDK CLI (`npm install -g aws-cdk`), AWS CLI v2,
-  `git`. CloudShell has all of them except, on some images, Python 3.12: check
-  `python3 --version` and install 3.12 if it is older. Docker is not needed.
+- Python 3.13+, `pip`, Node.js with the AWS CDK CLI (`npm install -g aws-cdk`), AWS CLI v2,
+  `git`. CloudShell has all of them except, on some images, Python 3.13: check
+  `python3 --version` and install 3.13 (`sudo yum install -y python3.13`) if it is older. Docker is not needed.
 - A clone of this repo whose `HEAD` commit is on public GitHub. CodeBuild clones that commit.
 - A `CDKToolkit` bootstrap stack in the target region, or rights to make one.
 

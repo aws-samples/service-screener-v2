@@ -16,7 +16,7 @@ A test keeps the policy in step with the code: `python3 scripts/iam_policy_sync.
 
 The extra policy allows `ssm:GetParameter` and `ssm:GetParametersByPath` only on AWS public parameters (`arn:aws:ssm:*::parameter/aws/service/*`), for the ECS agent version, EKS AMI release and Compute Optimizer region checks. It cannot read your own parameters; the ECS secret reference check uses parameter metadata (`ssm:DescribeParameters`) instead.
 
-A few checks need a read that can return data, so this setup leaves it out. Those checks then say `Unable to evaluate` or are skipped, and the rest of the scan runs as normal: `logs:StartQuery` and `logs:GetQueryResults` (Lambda memory size; they read the Lambda `REPORT` log lines) and `glue:GetConnections` (Glue connection checks; it can return connection passwords). To run those checks, also attach the optional [ServiceScreenerOptionalDataRead.json](ServiceScreenerOptionalDataRead.json). No template attaches it by default.
+A few checks need a read that can return data, so this setup leaves it out. Those checks then say `Unable to evaluate` or are skipped, and the rest of the scan runs as normal: `logs:StartQuery` and `logs:GetQueryResults` (Lambda memory size; they read the Lambda `REPORT` log lines), `glue:GetConnections` (Glue connection checks; it can return connection passwords) and `ssm:GetMaintenanceWindowTask` (`ssmNoAutomatedPatching`, for maintenance window tasks registered with invocation parameters; it can return task parameter values). To run those checks, also attach the optional [ServiceScreenerOptionalDataRead.json](ServiceScreenerOptionalDataRead.json). No template attaches it by default.
 
 The old setup, the AWS managed `ReadOnlyAccess` policy, still works and also covers those checks, but it can read data in many services.
 
@@ -48,6 +48,6 @@ The stack is automatically created at the start of each run with a unique name (
 | File | What it is |
 |---|---|
 | [ServiceScreenerExtraRead.json](ServiceScreenerExtraRead.json) | Read-only calls SecurityAudit and ViewOnlyAccess miss. Attach it. |
-| [ServiceScreenerOptionalDataRead.json](ServiceScreenerOptionalDataRead.json) | Optional reads that can return data (Lambda memory size, Glue connections). |
+| [ServiceScreenerOptionalDataRead.json](ServiceScreenerOptionalDataRead.json) | Optional reads that can return data (Lambda memory size, Glue connections, SSM maintenance window task parameters). |
 | [ServiceScreenerWAToolSync.json](ServiceScreenerWAToolSync.json) | Optional, for writing results to the Well-Architected Tool. |
 | `action-map.json`, `managed-policies.json` | Data for `scripts/iam_policy_sync.py` and its test. |

@@ -131,6 +131,23 @@ def test_patching_maintenance_window_task_invocation_parameters_install():
     assert _runPatching(flag)[0] == 1
 
 
+def test_patching_window_task_access_denied_is_unable_to_evaluate():
+    """GetMaintenanceWindowTask is in the optional data-read policy (it can
+    return task parameter values). Without it the check must not PASS or FAIL."""
+    def flag(s):
+        _instances(s)
+        s.add_response('list_associations', {'Associations': []})
+        s.add_response('describe_maintenance_windows', {'WindowIdentities': [
+            {'WindowId': 'mw-0123456789abcdef0', 'Name': 'patch', 'Enabled': True}]})
+        s.add_response('describe_maintenance_window_tasks', {'Tasks': [
+            {'WindowId': 'mw-0123456789abcdef0',
+             'WindowTaskId': '11111111-2222-3333-4444-555555555555',
+             'TaskArn': 'AWS-RunPatchBaseline', 'Type': 'RUN_COMMAND'}]})
+        s.add_client_error('get_maintenance_window_task', 'AccessDeniedException')
+    res = _runPatching(flag, _noQuickSetup)
+    assert res == [0, 'Unable to evaluate (AccessDeniedException)'], res
+
+
 def test_patching_disabled_window_is_ignored():
     def flag(s):
         _instances(s)

@@ -49,7 +49,8 @@ Running this tool is free as it is covered under the AWS Free Tier. If you have 
 ## Prerequisites
 1. Please review the [DISCLAIMER](./docs/DISCLAIMER.md) before proceeding. 
 2. You must have an existing AWS Account.
-3. You must have an IAM User (or role) with these permissions. They read your settings, not your data. Details, optional policies and cross-account needs: [docs/iam/README.md](docs/iam/README.md).
+3. Python 3.13 or newer. `scripts/install.sh` installs it on CloudShell and refuses older versions.
+4. You must have an IAM User (or role) with these permissions. They read your settings, not your data. Details, optional policies and cross-account needs: [docs/iam/README.md](docs/iam/README.md).
    - AWS managed policies [SecurityAudit](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/SecurityAudit.html) and [ViewOnlyAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/ViewOnlyAccess.html)
    - [docs/iam/ServiceScreenerExtraRead.json](docs/iam/ServiceScreenerExtraRead.json), as a customer managed policy
    - AWSCloudShellFullAccess
@@ -173,6 +174,8 @@ Resume from where it left off? [y/n]:
 ```
 - `y` — skips everything already completed, only scans what's left.
 - `n` — discards the checkpoint and scans everything again.
+
+With no terminal (a scheduler, the MCP server, CI), it does not ask: it starts a fresh scan, the same as `--resume 0`, and says so. Pass `--resume 1` to resume.
 
 You can skip the prompt with an explicit flag:
 ``` bash

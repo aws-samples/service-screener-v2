@@ -139,7 +139,6 @@ Resources:
               - "signer:GetSigningProfile"
               - "signer:ListSigningProfiles"
               - "ssm-quicksetup:ListConfigurationManagers"
-              - "ssm:GetMaintenanceWindowTask"
               - "states:ValidateStateMachineDefinition"
               - "support:DescribeSeverityLevels"
               - "tag:GetTagValues"

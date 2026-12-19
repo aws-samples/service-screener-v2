@@ -8,7 +8,19 @@ How to cut a release: [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
-Nothing yet.
+### Changed
+
+- **Python 3.13 or newer is now required** (was 3.10). `setup.py` sets `python_requires='>=3.13'`; `scripts/install.sh` and `scripts/local-gate.sh` refuse an older Python and say which version they found. CI still tests 3.13, 3.14 and 3.15.
+- Dependencies held back for Python 3.10 are bumped: `python-dateutil` 2.9.0.post0 -> 4.0.0, `hypothesis` 6.168.5 -> 6.177.1.
+- The scheduler result-processor Lambda (`openpyxl==3.1.5`) and the COH test requirements now use exact pins.
+- The scheduler's four Lambda functions (config updater, result processor, image build start and check) run on `python3.13` (was `python3.12`), the same minimum as the scanner. Redeploy the scheduler stack to move them.
+- **IAM:** `ssm:GetMaintenanceWindowTask` moves from `docs/iam/ServiceScreenerExtraRead.json` (and the cross-account template) to the optional `docs/iam/ServiceScreenerOptionalDataRead.json`, because it can return task parameter values. Without it, `ssmNoAutomatedPatching` says `Unable to evaluate` for a maintenance window task registered with invocation parameters; the scan-role check does not list it as missing. Update the stack set and redeploy the scheduler to drop it.
+
+### Fixed
+
+- A repeat scan with a matching checkpoint and no terminal on stdin (scheduler, MCP, CI) no longer crashes with `EOFError` at the resume prompt. It starts a fresh scan, the same as `--resume 0`, and prints one line saying so. Pass `--resume 1` to resume. Interactive runs still ask.
+- **EKS:** a cluster deleted between `list_clusters` and `describe_cluster` (or `list_tags_for_resource`) no longer fails the whole EKS scan. That cluster is skipped with one info line; the other clusters are still scanned.
+- `tests/emulator/test_emu_eks.py` waits for each test's cluster to be deleted, so the next test's scan no longer reads a cluster that disappears mid-scan.
 
 ## 2.6.0 - 2026-12-19
 

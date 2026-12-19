@@ -63,6 +63,14 @@ version_ge() {
   [ "$(printf '%s\n%s\n' "$want" "$have" | sort -V | head -n 1)" = "$want" ]
 }
 
+# Python checks against PY_MIN (major.minor).
+py_at_least_min() {
+  "$1" -c "import sys; sys.exit(sys.version_info[:2] < tuple(int(x) for x in '$PY_MIN'.split('.')))" 2>/dev/null
+}
+py_version() {
+  "$1" -c 'import platform; print(platform.python_version())' 2>/dev/null || echo unknown
+}
+
 is_amazon_linux() { grep -qs '^ID="\{0,1\}amzn' /etc/os-release; }
 
 while [ $# -gt 0 ]; do
@@ -102,15 +110,16 @@ fi
 # --- 2. venv and Python packages --------------------------------------------
 say "venv and Python packages"
 if [ ! -x "$VENV/bin/python" ]; then
-  if [ "$DRY_RUN" -eq 0 ]; then
-    "$PY" -c "import sys; sys.exit(sys.version_info < (3, 13))" \
-      || die "$PY is older than Python $PY_MIN"
+  # Checked in --dry-run too: it only asks the interpreter its version.
+  if [ "$DRY_RUN" -eq 0 ] || command -v "$PY" >/dev/null; then
+    py_at_least_min "$PY" \
+      || die "$PY is Python $(py_version "$PY"). Service Screener needs Python $PY_MIN or newer. Install python3.13 (Amazon Linux: sudo yum install -y python3.13) or pass --python, then run this again."
   fi
   run "$PY" -m venv "$VENV"
 fi
 if [ "$DRY_RUN" -eq 0 ]; then
-  "$VENV/bin/python" -c "import sys; sys.exit(sys.version_info < (3, 13))" \
-    || die "venv $VENV has Python older than $PY_MIN. Remove it, or pass --venv with a new directory."
+  py_at_least_min "$VENV/bin/python" \
+    || die "venv $VENV has Python $(py_version "$VENV/bin/python"). Service Screener needs Python $PY_MIN or newer. Remove the venv, or pass --venv with a new directory."
 fi
 run "$VENV/bin/python" -m pip install --upgrade pip
 # requirements.txt ends with `-e .`, which pip reads from the current directory.

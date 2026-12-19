@@ -6,7 +6,7 @@ The [README](../README.md#installing-service-screener-v2) installs with one scri
 
 1. [Log in to your AWS account](https://docs.aws.amazon.com/cloudshell/latest/userguide/getting-started.html#start-session) using the IAM User with sufficient permissions described in the [README](../README.md#prerequisites).
 2. Launch [AWS CloudShell](https://docs.aws.amazon.com/cloudshell/latest/userguide/getting-started.html#launch-region-shell) in any region.
-3. In the AWS CloudShell terminal, run this script to update python version to 3.13:
+3. Service Screener needs Python 3.13 or newer. In the AWS CloudShell terminal, install Python 3.13:
   ``` bash
    sudo yum install python3.13 -y
    ```

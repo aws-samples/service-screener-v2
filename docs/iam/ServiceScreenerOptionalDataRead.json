@@ -7,7 +7,8 @@
       "Action": [
         "glue:GetConnections",
         "logs:GetQueryResults",
-        "logs:StartQuery"
+        "logs:StartQuery",
+        "ssm:GetMaintenanceWindowTask"
       ],
       "Resource": "*"
     }

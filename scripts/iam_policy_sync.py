@@ -77,6 +77,8 @@ HELD_BACK = {
     'logs:GetQueryResults': 'log contents; Lambda memory check reads REPORT lines',
     'glue:GetConnections': 'can return connection passwords; the scanner sends HidePassword=True, '
                            'but IAM cannot enforce that',
+    'ssm:GetMaintenanceWindowTask': 'can return task parameter values; the automated patching '
+                                    'check reads the Operation parameter',
 }
 
 # Opt-in features that write, with their own documented policy.

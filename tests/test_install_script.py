@@ -84,6 +84,19 @@ def test_screener_runs_from_the_clone_and_bashrc_line_is_added_once(tmp_path):
     assert os.path.realpath(scan.stdout.strip()) == os.path.realpath(ROOT)
 
 
+def test_rejects_python_older_than_313(tmp_path):
+    # A stub python that is 3.12: the version check exits 1, the version is 3.12.9.
+    old = tmp_path / 'python3.12'
+    old.write_text('#!/bin/sh\ncase "$2" in *platform*) echo 3.12.9 ;; *) exit 1 ;; esac\n')
+    old.chmod(0o755)
+    for extra in (('--dry-run',), ()):
+        proc, _ = _run(tmp_path, *extra, '--no-ui', '--python', str(old),
+                       '--venv', str(tmp_path / 'venv'))
+        assert proc.returncode != 0
+        assert 'is Python 3.12.9. Service Screener needs Python 3.13 or newer' in proc.stderr
+        assert not (tmp_path / 'venv').exists()
+
+
 def test_dry_run_rejects_a_missing_python(tmp_path):
     proc, _ = _run(tmp_path, '--dry-run', '--python', str(tmp_path / 'no-python'),
                    '--venv', str(tmp_path / 'venv'))

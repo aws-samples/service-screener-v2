@@ -302,7 +302,7 @@ class ServiceScreenerAutomationStack(Stack):
         )
         #Lambda Update Function
         update_fn = lambda_.Function(self, "ScreenerUpdate",
-            runtime=lambda_.Runtime.PYTHON_3_12,
+            runtime=lambda_.Runtime.PYTHON_3_13,
             retry_attempts=1,
             handler="configUpdater.lambda_handler",
             code=lambda_.Code.from_asset(path.join(dirname, "../../lambda/ssv2_configUpdater")),
@@ -349,7 +349,7 @@ class ServiceScreenerAutomationStack(Stack):
         #Findings Function
         # results_fn = PythonFunction(self, "ScreenerResultsProcessor",
         #     entry=path.join(dirname, "../../lambda/ssv2_resultProcesser"),  # required
-        #     runtime=lambda_.Runtime.PYTHON_3_12,  # required
+        #     runtime=lambda_.Runtime.PYTHON_3_13,  # required
         #     index="resultProcesser.py",  # optional, defaults to 'index.py'
         #     handler="lambda_handler",
         #     retry_attempts=1,
@@ -359,7 +359,7 @@ class ServiceScreenerAutomationStack(Stack):
         #     }
         # )
         results_fn = lambda_.Function(self, "ScreenerResultsProcessor",
-            runtime=lambda_.Runtime.PYTHON_3_12,
+            runtime=lambda_.Runtime.PYTHON_3_13,
             retry_attempts=1,
             handler="resultProcesser.lambda_handler",
             code=lambda_.Code.from_asset(path.join(dirname, "../../lambda/ssv2_resultProcesser")),
@@ -572,7 +572,7 @@ class ServiceScreenerAutomationStack(Stack):
 
         builder_code = lambda_.Code.from_asset(path.join(dirname, "../../lambda/ssv2_imageBuilder"))
         start_fn = lambda_.Function(self, "ScreenerImageBuildStart",
-            runtime=lambda_.Runtime.PYTHON_3_12,
+            runtime=lambda_.Runtime.PYTHON_3_13,
             handler="imageBuilder.on_event",
             code=builder_code,
             timeout=Duration.minutes(1),
@@ -583,7 +583,7 @@ class ServiceScreenerAutomationStack(Stack):
             actions=["codebuild:StartBuild"]
         ))
         check_fn = lambda_.Function(self, "ScreenerImageBuildCheck",
-            runtime=lambda_.Runtime.PYTHON_3_12,
+            runtime=lambda_.Runtime.PYTHON_3_13,
             handler="imageBuilder.is_complete",
             code=builder_code,
             timeout=Duration.minutes(1),

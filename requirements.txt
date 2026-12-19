@@ -15,9 +15,7 @@ multiprocess==0.70.19
 simple-term-menu==1.6.6
 feedparser==6.0.14
 bleach==6.4.0
-# 2.9.0.post0 and hypothesis 6.168.5 still install on Python 3.10 (boto3's floor);
-# python-dateutil 4.x and newer hypothesis need 3.11.
-python-dateutil==2.9.0.post0
-hypothesis==6.168.5
+python-dateutil==4.0.0
+hypothesis==6.177.1
 beautifulsoup4==4.15.0  # imported by utils/ContentEnrichment tests; without it pytest collection fails
 -e .

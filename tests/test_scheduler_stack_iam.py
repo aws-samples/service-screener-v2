@@ -257,6 +257,18 @@ def test_synth_functions_log_to_stack_owned_groups(monkeypatch, env):
         assert group['DeletionPolicy'] == 'Delete', k
 
 
+def test_synth_functions_use_python_313(monkeypatch):
+    # Same minimum as the scanner (setup.py python_requires); older runtimes get fewer fixes
+    fns = {k: r for k, r in _template(monkeypatch)['Resources'].items()
+           if r['Type'] == 'AWS::Lambda::Function' and 'Providerframework' not in k
+           and not k.startswith(CDK_HELPER_FUNCTIONS)}
+    # The CDK custom-resource provider framework functions are Node.js, chosen by CDK
+    assert sorted(k[:-8] for k in fns) == ['ScreenerImageBuildCheck', 'ScreenerImageBuildStart',
+                                           'ScreenerResultsProcessor', 'ScreenerUpdate'], sorted(fns)
+    for k, r in fns.items():
+        assert r['Properties']['Runtime'] == 'python3.13', k
+
+
 def test_synth_retained_resources_are_listed_in_readme(monkeypatch):
     # README "Deleting the stack" names every resource the stack keeps on delete
     tpl = _template(monkeypatch)

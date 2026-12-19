@@ -172,6 +172,8 @@ env -u AWS_PROFILE SSV2_REQUIRE_IAC_TESTS=1 pytest -q -rs --ignore=tests/emulato
 - If collection fails with `JSIIError: Cannot use the jsii package cache` (some hosts, for
   example when a parent folder of `$HOME` has another owner), add
   `JSII_RUNTIME_PACKAGE_CACHE=disabled` in front of the `pytest` command.
+- Python 3.13 is the minimum (`setup.py` `python_requires`); `scripts/local-gate.sh` refuses
+  an older venv.
 - Run it on Python 3.13 and on 3.14. 3.14 starts workers with `forkserver` by default;
   `main.py` forces `fork` on Linux (see `tests/test_main_guard.py`).
 - `env -u AWS_PROFILE` keeps your own profile from leaking into tests.

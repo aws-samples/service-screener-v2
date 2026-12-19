@@ -1,6 +1,7 @@
 import json
 import os
 import shutil
+import sys
 from datetime import datetime, timezone
 
 import constants as _C
@@ -153,8 +154,9 @@ class Checkpoint:
           False - explicit --resume 0. Always wipes and starts fresh.
           None  - not specified. Auto-detect: if a leftover checkpoint exists
                   and its scope matches this request exactly, ask the user
-                  whether to resume. If it exists but doesn't match, note it
-                  and start fresh without asking (it's for a different scan).
+                  whether to resume (with no terminal on stdin, start fresh
+                  instead). If it exists but doesn't match, note it and start
+                  fresh without asking (it's for a different scan).
         """
         existing = Checkpoint.loadManifest()
 
@@ -192,7 +194,12 @@ class Checkpoint:
             Checkpoint.writeManifest(manifest)
             return
 
-        if Checkpoint._promptResume(existing):
+        ## No terminal (scheduler, MCP, CI): input() would raise EOFError, so
+        ## start fresh, the same as --resume 0.
+        if not (sys.stdin and sys.stdin.isatty()):
+            print("Found an incomplete scan matching this request, but there is no "
+                  "terminal to ask; starting a fresh scan (pass --resume 1 to resume).")
+        elif Checkpoint._promptResume(existing):
             return  # keep existing checkpoint data, resume
 
         Checkpoint.resetAll()

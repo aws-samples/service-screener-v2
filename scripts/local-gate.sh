@@ -12,7 +12,7 @@
 #
 # Environment:
 #   SSV2_GATE_VENV    venv to make or reuse (default: <repo>/.venv-gate, gitignored)
-#   SSV2_GATE_PYTHON  Python that makes a new venv (default: python3)
+#   SSV2_GATE_PYTHON  Python 3.13+ that makes a new venv (default: python3)
 #   SSV2_GATE_LOG_DIR step logs (default: a new mktemp dir under $TMPDIR)
 #   AWS_EMULATOR_BIN  aws-emulator binary for --e2e (default: aws-emulator on PATH)
 #   E2E_SERVICES      service set for --e2e (default: fast, as CI runs on pull requests)
@@ -119,6 +119,12 @@ step_venv() {
     else
         "$GATE_PYTHON" -m venv "$VENV" || return 1
         DETAIL="new"
+    fi
+    # Service Screener needs Python 3.13 or newer (setup.py python_requires).
+    if ! "$PY" -c 'import sys; sys.exit(sys.version_info < (3, 13))'; then
+        echo "$VENV has Python $("$PY" -c 'import platform; print(platform.python_version())'); Python 3.13 or newer is needed. Set SSV2_GATE_PYTHON or SSV2_GATE_VENV." >&2
+        DETAIL="Python older than 3.13"
+        return 1
     fi
     # Same three installs as ci-tests.yml, then the tools bandit.yml and the
     # tests of the shell scripts use.
