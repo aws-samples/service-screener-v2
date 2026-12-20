@@ -83,7 +83,7 @@ const CategoryCard = ({ category, onClick }) => {
           </SpaceBetween>
         ) : (
           <Box textAlign="center">
-            <StatusIndicator type="success">No findings</StatusIndicator>
+            <StatusIndicator type="success">No failed checks</StatusIndicator>
           </Box>
         )}
       </SpaceBetween>

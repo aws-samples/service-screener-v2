@@ -11,6 +11,11 @@ import Header from '@cloudscape-design/components/header';
 import Link from '@cloudscape-design/components/link';
 import SpaceBetween from '@cloudscape-design/components/space-between';
 import Table from '@cloudscape-design/components/table';
+import {
+  colorTextBodyDefault,
+  colorTextNotificationDefault,
+  colorTextStatusInactive
+} from '@cloudscape-design/design-tokens';
 
 import {
   getCostHighlights,
@@ -54,18 +59,19 @@ const TOP_N = 10;
 // lands on the worst service/pillar intersection.
 const heatStyle = (weight, maxWeight) => {
   if (!weight) {
-    return { backgroundColor: 'transparent', color: '#5f6b7a' };
+    return { backgroundColor: 'transparent', color: colorTextStatusInactive };
   }
 
   const intensity = maxWeight > 0 ? weight / maxWeight : 0;
 
-  // Pale amber through to deep red. Text flips to white once the background is
-  // dark enough that dark text would fail contrast.
+  // A see-through red over the page, pale through to deep. Text uses design
+  // tokens so it reads in light and dark mode: the body text colour on pale
+  // cells, white once the red is deep enough that body text would fail contrast.
   const background = `rgba(211, 50, 18, ${0.08 + intensity * 0.82})`;
 
   return {
     backgroundColor: background,
-    color: intensity > 0.55 ? '#ffffff' : '#16191f',
+    color: intensity > 0.55 ? colorTextNotificationDefault : colorTextBodyDefault,
     fontWeight: 600,
     textAlign: 'center',
     borderRadius: '4px',
@@ -149,8 +155,8 @@ const RiskSummary = ({ data }) => {
     return (
       <Container header={<Header variant="h1">Risk Summary</Header>}>
         <EmptyState
-          title="No findings"
-          description="This report contains no findings to summarise."
+          title="No failed checks"
+          description="This report contains no failed checks to summarise."
           icon="status-positive"
         />
       </Container>
@@ -186,7 +192,7 @@ const RiskSummary = ({ data }) => {
           </ColumnLayout>
 
           <Box variant="p" color="text-body-secondary">
-            <strong>{posture.totalFindings}</strong> findings from{' '}
+            <strong>{posture.totalFindings}</strong> affected resources from{' '}
             <strong>{posture.totalChecks}</strong> failed checks across{' '}
             <strong>{posture.totalServices}</strong>{' '}
             {posture.totalServices === 1 ? 'service' : 'services'}
@@ -201,7 +207,7 @@ const RiskSummary = ({ data }) => {
               team watches. Only meaningful once more than one region has findings. */}
           {regionRisk.regions.length > 1 && (
             <Alert type="warning" header={`Highest-risk region: ${regionRisk.regions[0].region}`}>
-              <strong>{regionRisk.regions[0].total}</strong> findings
+              <strong>{regionRisk.regions[0].total}</strong> affected resources
               {regionRisk.regions[0].high > 0 && (
                 <> including <strong>{regionRisk.regions[0].high}</strong> high severity</>
               )}
@@ -218,7 +224,7 @@ const RiskSummary = ({ data }) => {
         header={
           <Header
             variant="h2"
-            description="Where the findings are. A region you rarely work in can carry more high-severity findings than your primary one."
+            description="Where the affected resources are. A region you rarely work in can carry more high-severity affected resources than your primary one."
           >
             Regions by Risk
           </Header>
@@ -236,7 +242,7 @@ const RiskSummary = ({ data }) => {
                 },
                 {
                   id: 'total',
-                  header: 'Findings',
+                  header: 'Affected resources',
                   cell: item => (
                     <div style={heatStyle(item.weight, regionRisk.maxWeight)}>
                       {item.total}
@@ -279,14 +285,14 @@ const RiskSummary = ({ data }) => {
             />
           ) : (
             <Box variant="p" color="text-body-secondary">
-              No region-specific findings. Every finding in this report comes from a
+              No region-specific affected resources. Every failed check in this report comes from a
               global service.
             </Box>
           )}
 
           {regionRisk.global && (
             <Box variant="small" color="text-body-secondary">
-              A further <strong>{regionRisk.global.total}</strong> findings come from
+              A further <strong>{regionRisk.global.total}</strong> affected resources come from
               global services such as IAM and are not tied to a region.
             </Box>
           )}
@@ -298,7 +304,7 @@ const RiskSummary = ({ data }) => {
               <>
                 This scan covered{' '}
                 <strong>{regionRisk.scannedRegions.join(', ')}</strong>. Regions outside
-                that list were never called, so they contribute no findings here — an
+                that list were never called, so they contribute no affected resources here — an
                 absent region is unassessed, not clean. Re-run with{' '}
                 <Box variant="code">--regions ALL</Box> to cover every enabled region.
               </>
@@ -317,7 +323,7 @@ const RiskSummary = ({ data }) => {
         header={
           <Header
             variant="h2"
-            description="Severity-weighted findings per service and Well-Architected pillar. Darker means higher weighted risk."
+            description="Severity-weighted affected resources per service and Well-Architected pillar. Darker means higher weighted risk."
           >
             Service Risk Matrix
           </Header>
@@ -325,7 +331,7 @@ const RiskSummary = ({ data }) => {
       >
         {matrix.rows.length === 0 ? (
           <Box variant="p" color="text-body-secondary">
-            No pillar-classified findings to plot.
+            No pillar-classified failed checks to plot.
           </Box>
         ) : (
           <Table
@@ -376,7 +382,7 @@ const RiskSummary = ({ data }) => {
           },
           {
             id: 'action',
-            header: 'Finding',
+            header: 'Failed check',
             cell: item => (
               <Link onFollow={() => goToService(item.service)}>
                 {decodeHtml(item.shortDesc)}
@@ -405,7 +411,7 @@ const RiskSummary = ({ data }) => {
           },
           {
             id: 'resources',
-            header: 'Resources',
+            header: 'Affected resources',
             cell: item => item.resourceCount,
             width: 110
           },
@@ -428,11 +434,11 @@ const RiskSummary = ({ data }) => {
             description="Ranked by severity weight multiplied by affected resource count"
             actions={
               <Button onClick={() => navigate('/page/findings')}>
-                All findings
+                All affected resources
               </Button>
             }
           >
-            Top Findings by Impact
+            Top Failed Checks by Impact
           </Header>
         }
         wrapLines
@@ -465,7 +471,7 @@ const RiskSummary = ({ data }) => {
           },
           {
             id: 'resources',
-            header: 'Resources',
+            header: 'Affected resources',
             cell: item => item.resourceCount,
             width: 100
           },
@@ -490,7 +496,7 @@ const RiskSummary = ({ data }) => {
           <Header
             variant="h2"
             counter={`(${quickWins.items.length})`}
-            description="Findings that ship a CLI remediation, ranked by impact"
+            description="Failed checks that ship a CLI remediation, ranked by impact"
           >
             Recommended Actions
           </Header>

@@ -19,6 +19,16 @@ describe('SideNavigation services', () => {
     expect(names).toEqual(['Access Analyzer', 'EC2', 'GuardDuty', 'S3']);
   });
 
+  it('writes the RMiT framework in its own case', () => {
+    const { container } = render(
+      <HashRouter><ServiceScreenerSideNav frameworks={['framework_RMIT', 'framework_CIS']} data={{}} /></HashRouter>
+    );
+    const names = [...container.querySelectorAll('a[href^="#/framework/"]')].map(a => a.textContent);
+
+    expect(names).toContain('RMiT');
+    expect(names).toContain('CIS');
+  });
+
   it('keeps the service key in the link', () => {
     const { container } = draw(['accessanalyzer'], {});
 

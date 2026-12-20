@@ -29,7 +29,7 @@ describe('Dashboard', () => {
     const { container } = draw(REPORT);
 
     // The fixture has no Performance findings.
-    expect(container.textContent).toContain('No findings');
+    expect(container.textContent).toContain('No failed checks');
   });
 
   it('uses status indicators rather than emoji for severity', () => {

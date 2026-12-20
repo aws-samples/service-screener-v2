@@ -257,9 +257,9 @@ const Dashboard = ({ data }) => {
         header={
           <Header
             variant="h2"
-            description="Select a pillar or severity to open the matching findings"
+            description="Select a pillar or severity to open its affected resources"
           >
-            Findings by Pillar
+            Affected Resources by Pillar
           </Header>
         }
       >
@@ -287,7 +287,7 @@ const Dashboard = ({ data }) => {
           <Header
             variant="h2"
             counter={`(${filteredCount})`}
-            description="Ranked by high-severity findings first. Select a column to sort."
+            description="Ranked by high-severity affected resources first. Select a column to sort."
           >
             Services
           </Header>

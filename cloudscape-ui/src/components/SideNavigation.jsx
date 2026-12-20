@@ -112,7 +112,7 @@ const ServiceScreenerSideNav = ({ services = [], frameworks = [], customPages = 
           const frameworkName = framework.replace('framework_', '');
           return {
             type: 'link',
-            text: frameworkName.toUpperCase(),
+            text: frameworkName.toUpperCase() === 'RMIT' ? 'RMiT' : frameworkName.toUpperCase(),
             href: `#/framework/${frameworkName.toLowerCase()}`
           };
         })

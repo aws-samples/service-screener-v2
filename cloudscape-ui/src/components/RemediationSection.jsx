@@ -7,6 +7,14 @@ import Link from '@cloudscape-design/components/link';
 import SpaceBetween from '@cloudscape-design/components/space-between';
 import StatusIndicator from '@cloudscape-design/components/status-indicator';
 
+import {
+  borderRadiusInput,
+  colorBackgroundCellShaded,
+  colorBorderDividerDefault,
+  colorTextBodyDefault,
+  fontFamilyMonospace
+} from '@cloudscape-design/design-tokens';
+
 import { getRemediationForResource, getRiskColor } from '../utils/formatters';
 
 /**
@@ -20,14 +28,15 @@ import { getRemediationForResource, getRiskColor } from '../utils/formatters';
  * hand-editing never looks ready to run.
  */
 
+// Design tokens, so the command block follows light and dark mode.
 const CODE_STYLE = {
-  fontFamily: 'Monaco, Menlo, "Courier New", monospace',
+  fontFamily: fontFamilyMonospace,
   fontSize: '12px',
-  backgroundColor: '#f4f4f4',
-  color: '#16191f',
+  backgroundColor: colorBackgroundCellShaded,
+  color: colorTextBodyDefault,
   padding: '8px 10px',
-  borderRadius: '4px',
-  border: '1px solid #d5dbdb',
+  borderRadius: borderRadiusInput,
+  border: `1px solid ${colorBorderDividerDefault}`,
   margin: 0,
   whiteSpace: 'pre-wrap',
   wordBreak: 'break-all',

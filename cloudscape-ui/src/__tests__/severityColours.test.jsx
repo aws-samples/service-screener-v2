@@ -7,6 +7,12 @@ import RiskSummary from '../components/RiskSummary';
 import ServiceDetail from '../components/ServiceDetail';
 import { getSeverity, SEVERITY, SEVERITY_CODES } from '../utils/severity';
 import { REPORT } from './fixtures/report';
+import {
+  colorBackgroundNotificationSeverityHigh,
+  colorBackgroundNotificationSeverityMedium,
+  colorBackgroundNotificationSeverityLow,
+  colorBackgroundNotificationSeverityNeutral
+} from '@cloudscape-design/design-tokens';
 
 // Badge renders its colour as data, so the test reads the colour each page asked for.
 vi.mock('@cloudscape-design/components/badge', () => ({
@@ -57,8 +63,14 @@ describe('one severity palette on every page', () => {
     expect(expectOnePalette(container)).toContain('severity-high');
   });
 
-  it('charts use the badge colours as hex', () => {
+  it('charts use the badge colours as design tokens, so they follow dark mode', () => {
     expect(SEVERITY_CODES.map(code => SEVERITY[code].chart))
-      .toEqual(['#ce3311', '#f89256', '#f2cd54', '#656871']);
+      .toEqual([
+        colorBackgroundNotificationSeverityHigh,
+        colorBackgroundNotificationSeverityMedium,
+        colorBackgroundNotificationSeverityLow,
+        colorBackgroundNotificationSeverityNeutral
+      ]);
+    SEVERITY_CODES.forEach(code => expect(SEVERITY[code].chart).toMatch(/^var\(--/));
   });
 });
