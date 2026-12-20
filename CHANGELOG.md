@@ -24,6 +24,7 @@ How to cut a release: [docs/RELEASING.md](docs/RELEASING.md).
 
 ### Fixed
 
+- `--ztestmode yes`, `y`, `true` (and a real `True` or `1`) now also skip the CustomPage build in the fallback output path; it used to check only for `'1'`. Every on/off flag in `main.py` and `Screener.py` now goes through one helper, `utils/RunOptions.isTrue()`; the accepted values are unchanged.
 - A repeat scan with a matching checkpoint and no terminal on stdin (scheduler, MCP, CI) no longer crashes with `EOFError` at the resume prompt. It starts a fresh scan, the same as `--resume 0`, and prints one line saying so. Pass `--resume 1` to resume. Interactive runs still ask.
 - **EKS:** a cluster deleted between `list_clusters` and `describe_cluster` (or `list_tags_for_resource`) no longer fails the whole EKS scan. That cluster is skipped with one info line; the other clusters are still scanned.
 - `tests/emulator/test_emu_eks.py` waits for each test's cluster to be deleted, so the next test's scan no longer reads a cluster that disappears mid-scan.

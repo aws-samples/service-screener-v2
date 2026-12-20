@@ -14,6 +14,7 @@ from services.dashboard.DashboardPageBuilder import DashboardPageBuilder
 from utils.CustomPage.CustomPage import CustomPage
 from utils import ForkResults
 from utils.Tools import _warn, _info
+from utils.RunOptions import isTrue
 
 from frameworks.FrameworkPageBuilder import FrameworkPageBuilder
 from utils.ExcelBuilder import ExcelBuilder
@@ -107,7 +108,7 @@ class Screener:
                 eMsg = e.response['Error']['Message']
                 print("Screener.py error: {}, {}".format(eCode, eMsg))
                 print("Screener.py isCrossAccounts: {}".format(_cli_options['crossAccounts']))
-                if eCode == 'InvalidClientTokenId' and _cli_options['crossAccounts'] == True:
+                if eCode == 'InvalidClientTokenId' and isTrue(_cli_options['crossAccounts']):
                     _warn('Impacted Region: [{}], Services: {}... Cross Account limitation, encounted errors: {}'.format(reg, service[0], e))
 
             except botocore.exceptions.EndpointConnectionError as e:
@@ -285,7 +286,7 @@ class Screener:
         emsg = []
         try:
             _cli_options = Config.get('_SS_PARAMS', {})
-            if _cli_options['ztestmode'] == '1':
+            if isTrue(_cli_options['ztestmode']):
                 print('skip page build, testmode ON')
             else:
                 cp.buildPage()

@@ -25,6 +25,7 @@ import boto3
 from utils.Config import Config
 from utils.Checkpoint import Checkpoint
 from utils.ArguParser import ArguParser
+from utils.RunOptions import isTrue
 from utils.CfnTrail import CfnTrail
 from utils import ForkResults
 from utils.CrossAccountsValidator import CrossAccountsValidator
@@ -219,18 +220,18 @@ def main():
     suppress_file = _cli_options['suppress_file']
     sequential = _cli_options['sequential']
     disable_custom_pages = _cli_options['disable_custom_pages']
-    disable_enrichment = _cli_options['disable_content_enrichment'] in _C.CLI_TRUE_KEYWORD_ARRAY or _cli_options['disable_content_enrichment'] is True
+    disable_enrichment = isTrue(_cli_options['disable_content_enrichment'])
     resume = _cli_options['resume']
-    skip_role_check = _cli_options.get('skip_role_check') in _C.CLI_TRUE_KEYWORD_ARRAY or _cli_options.get('skip_role_check') is True
+    skip_role_check = isTrue(_cli_options.get('skip_role_check'))
 
     # print(crossAccounts)
-    DEBUG = True if debugFlag in _C.CLI_TRUE_KEYWORD_ARRAY or debugFlag is True else False
-    testmode = True if testmode in _C.CLI_TRUE_KEYWORD_ARRAY or testmode is True else False
-    crossAccounts = True if crossAccounts in _C.CLI_TRUE_KEYWORD_ARRAY or crossAccounts is True else False
-    disable_custom_pages = True if disable_custom_pages in _C.CLI_TRUE_KEYWORD_ARRAY or disable_custom_pages is True else False
+    DEBUG = isTrue(debugFlag)
+    testmode = isTrue(testmode)
+    crossAccounts = isTrue(crossAccounts)
+    disable_custom_pages = isTrue(disable_custom_pages)
     ## Tri-state: None means --resume wasn't specified, so Checkpoint auto-detects and may prompt.
     if resume is not None:
-        resume = True if resume in _C.CLI_TRUE_KEYWORD_ARRAY or resume is True else False
+        resume = isTrue(resume)
     _cli_options['crossAccounts'] = crossAccounts
 
     # Content enrichment feeds the Cloudscape UI, so it runs when that UI is built.

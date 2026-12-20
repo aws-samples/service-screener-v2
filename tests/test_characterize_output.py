@@ -172,3 +172,17 @@ def test_framework_data_only_on_the_legacy_path(env):
     fallback = json.loads((out / 'api-full.json').read_text())
     # The fallback still builds the MSR page but puts no framework data in the JSON.
     assert 'framework_MSR' not in fallback
+
+
+@pytest.mark.parametrize('ztestmode, built', [
+    ('1', False), ('yes', False), ('true', False), (True, False), (1, False),
+    (False, True), (None, True), ('0', True),
+])
+def test_fallback_ztestmode_skips_custom_page_build(env, monkeypatch, ztestmode, built):
+    # PR 4: the fallback used `== '1'`, so --ztestmode yes/true still built the page.
+    from utils.CustomPage.CustomPage import CustomPage
+    calls = []
+    monkeypatch.setattr(CustomPage, 'buildPage', lambda self: calls.append(1))
+    Config.get('_SS_PARAMS')['ztestmode'] = ztestmode
+    Screener.generateScreenerOutput(CONTEXTS, False, ['us-east-1'], False)
+    assert bool(calls) is built
