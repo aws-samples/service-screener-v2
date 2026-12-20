@@ -14,6 +14,8 @@ How to cut a release: [docs/RELEASING.md](docs/RELEASING.md).
 
 ### Changed
 
+- Cloudscape framework pages: the control table comes first and the charts sit in one collapsed section. The Control column shows `CloudTrail.1` (with its title when the map has one); failed checks link to their findings, and every check shows its status (Not run, Passed, ...). References are a short list of links with their site, each once, with "Show more". "Not Available" is now "Not assessed", with help. The Framework overview drops the summed "Overall Compliance" figure, sorts, and colours each rate by threshold. Reports without `controls` still render.
+- Cloudscape UI: breadcrumbs on service and framework pages; framework names keep their case (RMiT). The side navigation opens again when the window grows back to desktop width, the top navigation stays in view, and a new page starts at the top (the GuardDuty page could show without either navigation).
 - **Python 3.13 or newer is now required** (was 3.10). `setup.py` sets `python_requires='>=3.13'`; `scripts/install.sh` and `scripts/local-gate.sh` refuse an older Python and say which version they found. CI still tests 3.13, 3.14 and 3.15.
 - Dependencies held back for Python 3.10 are bumped: `python-dateutil` 2.9.0.post0 -> 4.0.0, `hypothesis` 6.168.5 -> 6.177.1.
 - The scheduler result-processor Lambda (`openpyxl==3.1.5`) and the COH test requirements now use exact pins.
