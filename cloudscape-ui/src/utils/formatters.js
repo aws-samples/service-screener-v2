@@ -1,8 +1,6 @@
 // Formatting utilities for Service Screener data
 
 import { 
-  CRITICALITY, 
-  CRITICALITY_COLORS, 
   CATEGORY_MAIN, 
   CATEGORY_COLORS,
   CATEGORY_STYLES,
@@ -10,24 +8,6 @@ import {
   COMPLIANCE_COLORS,
   IMPACT_TAGS
 } from './constants';
-
-/**
- * Format criticality level to human-readable text
- * @param {string} criticality - H, M, L, or I
- * @returns {string} Human-readable criticality
- */
-export const formatCriticality = (criticality) => {
-  return CRITICALITY[criticality] || criticality;
-};
-
-/**
- * Get color for criticality badge
- * @param {string} criticality - H, M, L, or I
- * @returns {string} Cloudscape badge color
- */
-export const getCriticalityColor = (criticality) => {
-  return CRITICALITY_COLORS[criticality] || 'grey';
-};
 
 /**
  * Format category code to human-readable text
@@ -118,7 +98,77 @@ export const countAffectedResources = (affectedResources) => {
  * @returns {string} Formatted service name
  */
 export const formatServiceName = (serviceKey) => {
-  return serviceKey.toUpperCase();
+  if (!serviceKey) return '';
+  const key = String(serviceKey).toLowerCase().replace(/_$/, '');
+  if (SERVICE_NAMES[key]) return SERVICE_NAMES[key];
+  // Unknown key: title-case each word.
+  return key
+    .split(/[-_\s]+/)
+    .filter(Boolean)
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+};
+
+// Display names for the service keys in api-full.json (services/ folders).
+const SERVICE_NAMES = {
+  accessanalyzer: 'Access Analyzer',
+  acm: 'ACM',
+  apigateway: 'API Gateway',
+  appsync: 'AppSync',
+  arc: 'ARC',
+  athena: 'Athena',
+  backup: 'Backup',
+  bedrock: 'Bedrock',
+  cloudformation: 'CloudFormation',
+  cloudfront: 'CloudFront',
+  cloudtrail: 'CloudTrail',
+  cloudwatch: 'CloudWatch',
+  codeartifact: 'CodeArtifact',
+  codebuild: 'CodeBuild',
+  codecommit: 'CodeCommit',
+  codedeploy: 'CodeDeploy',
+  codepipeline: 'CodePipeline',
+  cognito: 'Cognito',
+  config: 'Config',
+  dms: 'DMS',
+  drs: 'DRS',
+  dynamodb: 'DynamoDB',
+  ec2: 'EC2',
+  ecr: 'ECR',
+  ecs: 'ECS',
+  efs: 'EFS',
+  eks: 'EKS',
+  elasticache: 'ElastiCache',
+  emr: 'EMR',
+  eventbridge: 'EventBridge',
+  firehose: 'Firehose',
+  fis: 'FIS',
+  fsx: 'FSx',
+  glue: 'Glue',
+  guardduty: 'GuardDuty',
+  iam: 'IAM',
+  inspector: 'Inspector',
+  kinesis: 'Kinesis',
+  kms: 'KMS',
+  lambda: 'Lambda',
+  networkfirewall: 'Network Firewall',
+  opensearch: 'OpenSearch',
+  rds: 'RDS',
+  redshift: 'Redshift',
+  resiliencehub: 'Resilience Hub',
+  route53: 'Route 53',
+  s3: 'S3',
+  sagemaker: 'SageMaker',
+  secretsmanager: 'Secrets Manager',
+  securityhub: 'Security Hub',
+  sns: 'SNS',
+  sqs: 'SQS',
+  ssm: 'SSM',
+  stepfunctions: 'Step Functions',
+  transfer: 'Transfer Family',
+  verifiedpermissions: 'Verified Permissions',
+  vpclattice: 'VPC Lattice',
+  wafv2: 'WAF'
 };
 
 /**

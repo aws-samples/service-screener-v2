@@ -1,7 +1,19 @@
 import React from 'react';
 import SideNavigation from '@cloudscape-design/components/side-navigation';
 import { useLocation, useNavigate } from 'react-router';
+import Badge from '@cloudscape-design/components/badge';
 import { formatServiceName } from '../utils/formatters';
+
+// Failed-check count next to a service name (the service page's "Failed
+// checks"), or nothing when it has none.
+const findingCountBadge = (data, service) => {
+  const summary = data?.[service]?.summary || data?.[String(service).toLowerCase()]?.summary;
+  const count = summary ? Object.keys(summary).length : 0;
+  const label = `${count} failed ${count === 1 ? 'check' : 'checks'}`;
+  return count > 0
+    ? <span title={label} aria-label={label} role="img"><Badge>{count}</Badge></span>
+    : undefined;
+};
 
 /**
  * SideNavigation component for Service Screener
@@ -122,23 +134,13 @@ const ServiceScreenerSideNav = ({ services = [], frameworks = [], customPages = 
     items.push({
       type: 'section',
       text: 'Services',
-      items: sortedServices.map(service => {
-        // Special handling for GuardDuty - single consolidated view for all regions
-        if (service.toLowerCase() === 'guardduty') {
-          return {
-            type: 'link',
-            text: formatServiceName(service),
-            href: `#/service/guardduty`
-          };
-        }
-        
-        // Regular service link
-        return {
-          type: 'link',
-          text: formatServiceName(service),
-          href: `#/service/${service.toLowerCase()}`
-        };
-      })
+      items: sortedServices.map(service => ({
+        // GuardDuty has one consolidated view for all regions, at the same path.
+        type: 'link',
+        text: formatServiceName(service),
+        href: `#/service/${service.toLowerCase()}`,
+        info: findingCountBadge(data, service)
+      }))
     });
   }
   

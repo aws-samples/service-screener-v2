@@ -1,20 +1,6 @@
 // Constants for Service Screener Cloudscape UI
 
-// Criticality levels
-export const CRITICALITY = {
-  H: 'High',
-  M: 'Medium',
-  L: 'Low',
-  I: 'Informational'
-};
-
-// Criticality colors for badges
-export const CRITICALITY_COLORS = {
-  H: 'red',
-  M: 'orange',
-  L: 'blue',
-  I: 'grey'
-};
+// Severity words and colours live in utils/severity.js.
 
 // Category mappings (T excluded - internal use only)
 export const CATEGORY_MAIN = {

@@ -10,7 +10,6 @@ import CopyToClipboard from '@cloudscape-design/components/copy-to-clipboard';
 import Header from '@cloudscape-design/components/header';
 import Link from '@cloudscape-design/components/link';
 import SpaceBetween from '@cloudscape-design/components/space-between';
-import StatusIndicator from '@cloudscape-design/components/status-indicator';
 import Table from '@cloudscape-design/components/table';
 
 import {
@@ -24,14 +23,13 @@ import {
 } from '../utils/dataLoader';
 import {
   formatCategory,
-  formatCriticality,
   formatServiceName,
-  getCriticalityColor,
   getRemediationForResource,
   getRiskColor
 } from '../utils/formatters';
 import { decodeHtml } from '../utils/htmlDecoder';
 import EmptyState from './EmptyState';
+import SeverityBadge from './SeverityBadge';
 
 /**
  * Risk Summary - a single ranked "what to fix first" view.
@@ -172,21 +170,9 @@ const RiskSummary = ({ data }) => {
       <Container header={<Header variant="h2">Risk Posture</Header>}>
         <SpaceBetween size="m">
           <ColumnLayout columns={4} variant="text-grid">
-            <StatBlock
-              label="High"
-              value={posture.high}
-              color="text-status-error"
-            />
-            <StatBlock
-              label="Medium"
-              value={posture.medium}
-              color="text-status-warning"
-            />
-            <StatBlock
-              label="Low"
-              value={posture.low}
-              color="text-status-info"
-            />
+            <StatBlock label={<SeverityBadge severity="H" />} value={posture.high} />
+            <StatBlock label={<SeverityBadge severity="M" />} value={posture.medium} />
+            <StatBlock label={<SeverityBadge severity="L" />} value={posture.low} />
             <StatBlock
               label="Runnable fixes"
               value={posture.remediableChecks}
@@ -262,7 +248,7 @@ const RiskSummary = ({ data }) => {
                   id: 'high',
                   header: 'High',
                   cell: item => item.high > 0
-                    ? <StatusIndicator type="error">{item.high}</StatusIndicator>
+                    ? <SeverityBadge severity="H">{item.high}</SeverityBadge>
                     : <Box color="text-status-inactive">—</Box>,
                   width: 110
                 },
@@ -270,7 +256,7 @@ const RiskSummary = ({ data }) => {
                   id: 'medium',
                   header: 'Medium',
                   cell: item => item.medium > 0
-                    ? <StatusIndicator type="warning">{item.medium}</StatusIndicator>
+                    ? <SeverityBadge severity="M">{item.medium}</SeverityBadge>
                     : <Box color="text-status-inactive">—</Box>,
                   width: 120
                 },
@@ -278,7 +264,7 @@ const RiskSummary = ({ data }) => {
                   id: 'low',
                   header: 'Low',
                   cell: item => item.low > 0
-                    ? <StatusIndicator type="info">{item.low}</StatusIndicator>
+                    ? <SeverityBadge severity="L">{item.low}</SeverityBadge>
                     : <Box color="text-status-inactive">—</Box>,
                   width: 110
                 },
@@ -413,9 +399,7 @@ const RiskSummary = ({ data }) => {
             id: 'severity',
             header: 'Severity',
             cell: item => (
-              <Badge color={getCriticalityColor(item.severity)}>
-                {formatCriticality(item.severity)}
-              </Badge>
+              <SeverityBadge severity={item.severity} />
             ),
             width: 120
           },

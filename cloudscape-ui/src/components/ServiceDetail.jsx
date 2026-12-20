@@ -17,6 +17,7 @@ import Table from '@cloudscape-design/components/table';
 import Button from '@cloudscape-design/components/button';
 import Checkbox from '@cloudscape-design/components/checkbox';
 import Alert from '@cloudscape-design/components/alert';
+import Icon from '@cloudscape-design/components/icon';
 
 import { 
   loadReportData,
@@ -31,7 +32,85 @@ import {
   parseLinks
 } from '../utils/formatters';
 import { renderHtml } from '../utils/htmlDecoder';
+import { SEVERITY, SEVERITY_CODES, getSeverity, compareSeverity } from '../utils/severity';
 import RemediationSection from './RemediationSection';
+import EmptyState from './EmptyState';
+import SeverityBadge from './SeverityBadge';
+
+// Impact indicators: `text` is shown on the pill, `label` is the tooltip,
+// `hint` is the legend line.
+const IMPACT = {
+  quickWin: { icon: 'thumbs-up', text: 'Quick win', label: 'Quick Win', color: 'green', hint: 'No downtime, cost, or testing required' },
+  cliFix: { icon: 'command-prompt', text: 'CLI fix', label: 'A single AWS CLI command can fix this finding', color: 'green' },
+  downtime: { icon: 'status-stopped', text: 'Downtime', label: 'Downtime Required', color: 'red', hint: 'Requires service downtime' },
+  cost: { icon: 'arrow-up', text: 'Extra cost', label: 'Additional Cost', color: 'orange', hint: 'Additional costs incurred' },
+  savings: { icon: 'arrow-down', text: 'Saves cost', label: 'Cost Savings', color: 'green', hint: 'Potential cost savings' },
+  testing: { icon: 'bug', text: 'Test', label: 'Testing Required', color: 'blue', hint: 'Testing required' },
+  performance: { icon: 'status-in-progress', text: 'Performance', label: 'Performance Impact', color: 'purple', hint: 'Performance impact' }
+};
+
+// One impact pill: an SVG icon plus a word. Icons, not emoji, so nothing
+// renders as an empty box when the viewer has no emoji font.
+const IMPACT_COLORS = {
+  red: { backgroundColor: '#f8d7da', color: '#721c24' },
+  orange: { backgroundColor: '#fff3cd', color: '#856404' },
+  green: { backgroundColor: '#d4edda', color: '#155724' },
+  blue: { backgroundColor: '#cce5ff', color: '#004085' },
+  purple: { backgroundColor: '#e2d9f3', color: '#5a2d82' }
+};
+
+const ImpactPill = ({ icon, text, color, label, title, size = '11px' }) => (
+  <span
+    title={title || label || text}
+    style={{
+      ...(IMPACT_COLORS[color] || IMPACT_COLORS.purple),
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: '4px',
+      padding: '2px 6px',
+      borderRadius: '4px',
+      fontSize: size,
+      fontWeight: 600,
+      marginRight: '4px',
+      whiteSpace: 'nowrap'
+    }}
+  >
+    <span aria-hidden="true" style={{ display: 'inline-flex' }}>
+      <Icon name={icon} size="small" />
+    </span>
+    {text}
+  </span>
+);
+
+// Empty findings list on an unfiltered service: say why and what to do next.
+const NoFindingsState = ({ serviceName, metrics }) => {
+  const name = formatServiceName(serviceName);
+  if (!metrics || metrics.resources === 0) {
+    return (
+      <EmptyState
+        title={`No ${name} resources found`}
+        description={`The scan found no ${name} resources in the scanned regions, so no checks ran. If you use ${name} in other regions, run Service Screener again with those regions in --regions.`}
+        icon="status-info"
+      />
+    );
+  }
+  return (
+    <EmptyState
+      title="No failed checks"
+      description={`All ${metrics.rulesExecuted} checks passed on ${metrics.resources} ${name} ${metrics.resources === 1 ? 'resource' : 'resources'}. Nothing to fix here.`}
+      icon="status-positive"
+    />
+  );
+};
+
+// One stat: a short label that does not wrap, the value, an optional note.
+const StatValue = ({ label, value, color, description }) => (
+  <div>
+    <Box variant="awsui-key-label"><span style={{ whiteSpace: 'nowrap' }}>{label}</span></Box>
+    <Box fontSize="display-l" fontWeight="bold" color={color}>{value}</Box>
+    {description && <Box variant="small" color="text-body-secondary">{description}</Box>}
+  </div>
+);
 
 /**
  * ServiceDetail component - shows detailed findings for a specific service
@@ -78,47 +157,23 @@ const ServiceDetail = () => {
     const indicators = [];
     
     if (finding.downtime !== 0) {
-      indicators.push({
-        type: 'downtime',
-        label: 'Downtime Required',
-        color: 'red',
-        icon: '⏱️'
-      });
+      indicators.push({ ...IMPACT.downtime, type: 'downtime' });
     }
     
     if (finding.additionalCost === 1) {
-      indicators.push({
-        type: 'cost',
-        label: 'Additional Cost',
-        color: 'orange',
-        icon: '💰'
-      });
+      indicators.push({ ...IMPACT.cost, type: 'cost' });
     } else if (finding.additionalCost === -1) {
-      indicators.push({
-        type: 'savings',
-        label: 'Cost Savings',
-        color: 'green',
-        icon: '💰'
-      });
+      indicators.push({ ...IMPACT.savings, type: 'savings' });
     }
     
     if (finding.needFullTest !== 0) {
-      const testLabel = finding.needFullTest === 1 ? 'Testing Required' : 'Testing Maybe Required';
-      indicators.push({
-        type: 'testing',
-        label: testLabel,
-        color: 'blue',
-        icon: '🧪'
-      });
+      indicators.push(finding.needFullTest === 1
+        ? { ...IMPACT.testing, type: 'testing' }
+        : { ...IMPACT.testing, type: 'testing', text: 'Maybe test', label: 'Testing Maybe Required' });
     }
     
     if (finding.slowness !== 0) {
-      indicators.push({
-        type: 'performance',
-        label: 'Performance Impact',
-        color: 'purple',
-        icon: '⚡'
-      });
+      indicators.push({ ...IMPACT.performance, type: 'performance' });
     }
     
     return indicators;
@@ -150,60 +205,12 @@ const ServiceDetail = () => {
   }, [serviceData]);
   
   // Helper functions (defined before useMemo hooks that use them)
-  const getCriticalityIcon = (criticality) => {
-    switch (criticality) {
-      case 'H': return '🔴';
-      case 'M': return '🟡';
-      case 'L': return '🔵';
-      case 'I': return '⚪';
-      default: return '⚫';
-    }
-  };
-  
-  const getSeverityCardStyle = (criticality) => {
-    switch (criticality) {
-      case 'H': 
-        return {
-          backgroundColor: '#d13212',
-          color: '#16191f',
-          headerTextColor: '#16191f',
-          categoryBgColor: '#d13212',
-          categoryTextColor: 'white'
-        };
-      case 'M': 
-        return {
-          backgroundColor: '#ff9900',
-          color: '#16191f',
-          headerTextColor: '#16191f',
-          categoryBgColor: '#ff9900',
-          categoryTextColor: 'white'
-        };
-      case 'L': 
-        return {
-          backgroundColor: '#0073bb',
-          color: '#16191f',
-          headerTextColor: '#16191f',
-          categoryBgColor: '#0073bb',
-          categoryTextColor: 'white'
-        };
-      case 'I': 
-        return {
-          backgroundColor: '#f2f3f3',
-          color: '#16191f',
-          headerTextColor: '#16191f',
-          categoryBgColor: '#545b64',
-          categoryTextColor: 'white'
-        };
-      default: 
-        return {
-          backgroundColor: '#f9f9f9',
-          color: '#16191f',
-          headerTextColor: '#16191f',
-          categoryBgColor: '#545b64',
-          categoryTextColor: 'white'
-        };
-    }
-  };
+  // Card edge colour from the shared severity map; the word is in the header.
+  const getSeverityCardStyle = (criticality) => ({
+    backgroundColor: getSeverity(criticality).chart,
+    color: '#16191f',
+    headerTextColor: '#16191f'
+  });
   
   const getCategoryStyle = (category) => {
     const styles = {
@@ -233,7 +240,10 @@ const ServiceDetail = () => {
       resources: stats.resources || 0,
       totalFindings,
       rulesExecuted: stats.rules || 0,
-      uniqueRules: stats.checksCount || 0,  // Use checksCount from stats, not calculated from findings
+      // Checks that flagged something: one summary key per check.
+      // api-full.json has no stats.checksCount, so reading it always gave 0.
+      uniqueRules: Object.keys(serviceData.summary || {}).length,
+      high: findings.filter(finding => finding.criticality === 'H').length,
       suppressed: stats.suppressed || 0,
       timespent: formatTime(stats.timespent),
       quickWins: quickWinCount,
@@ -274,12 +284,7 @@ const ServiceDetail = () => {
   }, [findings, searchText, severityFilter, categoryFilter, showQuickWins]);
   
   const sortedFindings = useMemo(() => {
-    const criticalityOrder = { 'H': 0, 'M': 1, 'L': 2, 'I': 3 };
-    return [...filteredFindings].sort((a, b) => {
-      const orderA = criticalityOrder[a.criticality] ?? 4;
-      const orderB = criticalityOrder[b.criticality] ?? 4;
-      return orderA - orderB;
-    });
+    return [...filteredFindings].sort((a, b) => compareSeverity(a.criticality, b.criticality));
   }, [filteredFindings]);
   
   // Chart data
@@ -328,32 +333,12 @@ const ServiceDetail = () => {
     }));
     
     // Create series data for stacked bars
-    const stackedSeries = [
-      {
-        title: 'High',
-        type: 'bar',
-        data: regions.map(region => ({ x: region, y: regionSeverityData[region]['H'] })),
-        color: '#d13212'
-      },
-      {
-        title: 'Medium', 
-        type: 'bar',
-        data: regions.map(region => ({ x: region, y: regionSeverityData[region]['M'] })),
-        color: '#ff9900'
-      },
-      {
-        title: 'Low',
-        type: 'bar', 
-        data: regions.map(region => ({ x: region, y: regionSeverityData[region]['L'] })),
-        color: '#0073bb'
-      },
-      {
-        title: 'Info',
-        type: 'bar',
-        data: regions.map(region => ({ x: region, y: regionSeverityData[region]['I'] })),
-        color: '#545b64'
-      }
-    ].filter(series => series.data.some(item => item.y > 0));
+    const stackedSeries = SEVERITY_CODES.map(code => ({
+      title: SEVERITY[code].label,
+      type: 'bar',
+      data: regions.map(region => ({ x: region, y: regionSeverityData[region][code] })),
+      color: SEVERITY[code].chart
+    })).filter(series => series.data.some(item => item.y > 0));
     
     const categoryChart = Object.entries(categoryCounts).map(([category, count]) => {
       const style = getCategoryStyle(category);
@@ -376,40 +361,13 @@ const ServiceDetail = () => {
     
     // Severity distribution table data
     const totalFindings = findings.length;
-    const severityData = [
-      {
-        severity: 'High',
-        icon: '🔴',
-        count: Object.values(regionSeverityData).reduce((sum, region) => sum + region.H, 0),
-        resources: severityResources.H,
-        color: 'text-status-error',
-        barColor: '#d13212'
-      },
-      {
-        severity: 'Medium',
-        icon: '🟡',
-        count: Object.values(regionSeverityData).reduce((sum, region) => sum + region.M, 0),
-        resources: severityResources.M,
-        color: 'text-status-warning',
-        barColor: '#ff9900'
-      },
-      {
-        severity: 'Low',
-        icon: '🔵',
-        count: Object.values(regionSeverityData).reduce((sum, region) => sum + region.L, 0),
-        resources: severityResources.L,
-        color: 'text-status-info',
-        barColor: '#0073bb'
-      },
-      {
-        severity: 'Info',
-        icon: '⚪',
-        count: Object.values(regionSeverityData).reduce((sum, region) => sum + region.I, 0),
-        resources: severityResources.I,
-        color: 'text-status-inactive',
-        barColor: '#545b64'
-      }
-    ].map(item => ({
+    const severityData = SEVERITY_CODES.map(code => ({
+      code,
+      severity: SEVERITY[code].label,
+      count: Object.values(regionSeverityData).reduce((sum, region) => sum + region[code], 0),
+      resources: severityResources[code],
+      barColor: SEVERITY[code].chart
+    })).map(item => ({
       ...item,
       percentage: totalFindings > 0 ? ((item.count / totalFindings) * 100).toFixed(1) : '0.0'
     })).filter(item => item.count > 0); // Only show severities that have findings
@@ -425,13 +383,22 @@ const ServiceDetail = () => {
   
 
   
+  const filtersActive = Boolean(searchText)
+    || severityFilter.value !== 'all'
+    || categoryFilter.value !== 'all'
+    || showQuickWins;
+
+  const clearFilters = () => {
+    setSearchText('');
+    setSeverityFilter({ label: 'All Severities', value: 'all' });
+    setCategoryFilter({ label: 'All Categories', value: 'all' });
+    setShowQuickWins(false);
+  };
+
   // Filter options
   const severityOptions = [
     { label: 'All Severities', value: 'all' },
-    { label: 'High', value: 'H' },
-    { label: 'Medium', value: 'M' },
-    { label: 'Low', value: 'L' },
-    { label: 'Informational', value: 'I' }
+    ...SEVERITY_CODES.map(code => ({ label: SEVERITY[code].label, value: code }))
   ];
   
   const categoryOptions = useMemo(() => {
@@ -461,12 +428,12 @@ const ServiceDetail = () => {
   // Service not found
   if (!serviceData) {
     return (
-      <Box textAlign="center" padding={{ vertical: 'xxl' }}>
-        <Box variant="h2" color="text-status-inactive">Service not found</Box>
-        <Box variant="p" color="text-status-inactive">
-          The service "{serviceName}" was not found in the report data.
-        </Box>
-      </Box>
+      <EmptyState
+        title={`${formatServiceName(serviceName)} is not in this report`}
+        description={`This service was not scanned. Run Service Screener again with --services ${String(serviceName).toLowerCase()} to include it.`}
+        icon="search"
+        action={<Button href="#/">Back to dashboard</Button>}
+      />
     );
   }
   
@@ -475,7 +442,7 @@ const ServiceDetail = () => {
       {/* Page Header */}
       <Header
         variant="h1"
-        description={`Detailed findings for ${formatServiceName(serviceName)}`}
+        description={`Failed checks for ${formatServiceName(serviceName)}`}
       >
         {formatServiceName(serviceName)}
       </Header>
@@ -489,87 +456,35 @@ const ServiceDetail = () => {
         </Alert>
       )}
 
-      {/* Stats Section */}
+      {/* Stats: five key values, so the row fits one line at 1280 px */}
       <Container
         header={
-          <Header variant="h2" description="Key metrics and statistics for this service">
+          <Header
+            variant="h2"
+            description={[
+              `Scanned in ${metrics.timespent}`,
+              metrics.suppressed > 0 ? `${metrics.suppressed} suppressed` : null
+            ].filter(Boolean).join(' · ')}
+          >
             Stats
           </Header>
         }
       >
-        <ColumnLayout columns={8} variant="default" minColumnWidth={120}>
-          <Box padding="l" backgroundColor="background-container-content" borderRadius="s">
-            <SpaceBetween size="xs">
-              <Box variant="awsui-key-label">Resources</Box>
-              <Box fontSize="display-l" fontWeight="bold" color="text-status-info">
-                {metrics.resources}
-              </Box>
-            </SpaceBetween>
-          </Box>
-          
-          <Box padding="l" backgroundColor="background-container-content" borderRadius="s">
-            <SpaceBetween size="xs">
-              <Box variant="awsui-key-label">Total Findings</Box>
-              <Box fontSize="display-l" fontWeight="bold" color="text-status-warning">
-                {metrics.totalFindings}
-              </Box>
-            </SpaceBetween>
-          </Box>
-          
-          <Box padding="l" backgroundColor="background-container-content" borderRadius="s">
-            <SpaceBetween size="xs">
-              <Box variant="awsui-key-label">Rules Executed</Box>
-              <Box fontSize="display-l" fontWeight="bold" color="text-status-success">
-                {metrics.rulesExecuted}
-              </Box>
-            </SpaceBetween>
-          </Box>
-          
-          <Box padding="l" backgroundColor="background-container-content" borderRadius="s">
-            <SpaceBetween size="xs">
-              <Box variant="awsui-key-label">Unique Rules</Box>
-              <Box fontSize="display-l" fontWeight="bold" color="text-status-info">
-                {metrics.uniqueRules}
-              </Box>
-            </SpaceBetween>
-          </Box>
-          
-          <Box padding="l" backgroundColor="background-container-content" borderRadius="s">
-            <SpaceBetween size="xs">
-              <Box variant="awsui-key-label">Suppressed</Box>
-              <Box fontSize="display-l" fontWeight="bold" color="text-status-inactive">
-                {metrics.suppressed}
-              </Box>
-            </SpaceBetween>
-          </Box>
-          
-          <Box padding="l" backgroundColor="background-container-content" borderRadius="s">
-            <SpaceBetween size="xs">
-              <Box variant="awsui-key-label">Quick Wins</Box>
-              <Box fontSize="display-l" fontWeight="bold" color="text-status-success">
-                {metrics.quickWins}
-              </Box>
-            </SpaceBetween>
-          </Box>
-          
-          <Box padding="l" backgroundColor="background-container-content" borderRadius="s">
-            <SpaceBetween size="xs">
-              <Box variant="awsui-key-label">CLI Fix Available</Box>
-              <Box fontSize="display-l" fontWeight="bold" color="text-status-success">
-                {metrics.remediable}
-                <Box variant="small" display="inline"> / {metrics.totalFindings}</Box>
-              </Box>
-            </SpaceBetween>
-          </Box>
-
-          <Box padding="l" backgroundColor="background-container-content" borderRadius="s">
-            <SpaceBetween size="xs">
-              <Box variant="awsui-key-label">Time Spent</Box>
-              <Box fontSize="display-l" fontWeight="bold">
-                {metrics.timespent}
-              </Box>
-            </SpaceBetween>
-          </Box>
+        <ColumnLayout columns={5} variant="text-grid" minColumnWidth={120}>
+          <StatValue label="Resources" value={metrics.resources} />
+          <StatValue
+            label="Failed checks"
+            value={metrics.uniqueRules}
+            description={`from ${metrics.rulesExecuted} rules run`}
+          />
+          <StatValue label={<SeverityBadge severity="H" />} value={metrics.high} />
+          <StatValue label="Quick wins" value={metrics.quickWins} color="text-status-success" />
+          <StatValue
+            label="CLI fix"
+            value={metrics.remediable}
+            color="text-status-success"
+            description={`of ${metrics.totalFindings} failed checks`}
+          />
         </ColumnLayout>
       </Container>
       
@@ -579,12 +494,12 @@ const ServiceDetail = () => {
           headerText="Charts"
           variant="container"
           defaultExpanded={false}
-          headerDescription="Visual breakdown of findings by severity and category"
+          headerDescription="Visual breakdown of failed checks by severity and category"
         >
           <SpaceBetween size="l">
             {/* Full-width stacked bar chart for regions */}
             <div>
-              <Box variant="h3" padding={{ bottom: 's' }}>Findings by Region and Severity</Box>
+              <Box variant="h3" padding={{ bottom: 's' }}>Failed checks by Region and Severity</Box>
               <BarChart
                 series={chartData.stackedSeries}
                 xDomain={chartData.regions}
@@ -606,15 +521,15 @@ const ServiceDetail = () => {
               ]}
             >
               <div>
-                <Box variant="h3" padding={{ bottom: 's' }}>Findings by Category</Box>
+                <Box variant="h3" padding={{ bottom: 's' }}>Failed checks by Category</Box>
                 <PieChart
                   data={chartData.categoryChart}
                   detailPopoverContent={(datum) => [
                     { key: 'Category', value: datum.title },
-                    { key: 'Findings', value: datum.value },
+                    { key: 'Failed checks', value: datum.value },
                     { key: 'Percentage', value: `${((datum.value / findings.length) * 100).toFixed(1)}%` }
                   ]}
-                  segmentDescription={(datum) => `${datum.title}: ${datum.value} findings (${((datum.value / findings.length) * 100).toFixed(1)}%)`}
+                  segmentDescription={(datum) => `${datum.title}: ${datum.value} failed checks (${((datum.value / findings.length) * 100).toFixed(1)}%)`}
                   height={300}
                   hideFilter
                   hideLegend
@@ -629,18 +544,15 @@ const ServiceDetail = () => {
                       id: 'severity',
                       header: 'Severity',
                       cell: item => (
-                        <SpaceBetween size="xs" direction="horizontal" alignItems="center">
-                          <span style={{ fontSize: '16px' }}>{item.icon}</span>
-                          <span style={{ fontWeight: '500' }}>{item.severity}</span>
-                        </SpaceBetween>
+                        <SeverityBadge severity={item.code} />
                       ),
-                      width: 120
+                      width: 150
                     },
                     {
                       id: 'count',
-                      header: 'Findings',
+                      header: 'Failed checks',
                       cell: item => (
-                        <Box fontSize="heading-s" fontWeight="bold" color={item.color}>
+                        <Box fontSize="heading-s" fontWeight="bold">
                           {item.count}
                         </Box>
                       ),
@@ -648,7 +560,7 @@ const ServiceDetail = () => {
                     },
                     {
                       id: 'resources',
-                      header: 'Resources',
+                      header: 'Affected resources',
                       cell: item => (
                         <Box fontSize="body-m" color="text-body-secondary">
                           {item.resources}
@@ -700,7 +612,7 @@ const ServiceDetail = () => {
           <Header 
             variant="h2" 
             counter={`(${sortedFindings.length})`}
-            description="Filter and expand findings to view detailed information"
+            description="Filter and expand failed checks to view detailed information"
             actions={
               <SpaceBetween direction="horizontal" size="xs">
                 <Button 
@@ -720,7 +632,7 @@ const ServiceDetail = () => {
               </SpaceBetween>
             }
           >
-            Findings
+            Failed checks
           </Header>
         }
       >
@@ -735,8 +647,8 @@ const ServiceDetail = () => {
           >
             <TextFilter
               filteringText={searchText}
-              filteringPlaceholder="Search findings..."
-              filteringAriaLabel="Filter findings"
+              filteringPlaceholder="Search failed checks..."
+              filteringAriaLabel="Filter failed checks"
               onChange={({ detail }) => setSearchText(detail.filteringText)}
             />
             
@@ -771,112 +683,28 @@ const ServiceDetail = () => {
               </Header>
             }
           >
-            <Grid
-              gridDefinition={[
-                { colspan: { default: 12, xs: 6, s: 4, m: 3, l: 2 } },
-                { colspan: { default: 12, xs: 6, s: 4, m: 3, l: 2 } },
-                { colspan: { default: 12, xs: 6, s: 4, m: 3, l: 2 } },
-                { colspan: { default: 12, xs: 6, s: 4, m: 3, l: 2 } },
-                { colspan: { default: 12, xs: 6, s: 4, m: 3, l: 2 } },
-                { colspan: { default: 12, xs: 6, s: 4, m: 3, l: 2 } }
-              ]}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{
-                  backgroundColor: '#d4edda',
-                  color: '#155724',
-                  padding: '4px 8px',
-                  borderRadius: '4px',
-                  fontSize: '12px',
-                  fontWeight: '600'
-                }}>
-                  🍃 Quick Win
-                </span>
-                <Box variant="small">No downtime, cost, or testing required</Box>
-              </div>
-              
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{
-                  backgroundColor: '#f8d7da',
-                  color: '#721c24',
-                  padding: '4px 8px',
-                  borderRadius: '4px',
-                  fontSize: '12px',
-                  fontWeight: '500'
-                }}>
-                  ⏱️
-                </span>
-                <Box variant="small">Requires service downtime</Box>
-              </div>
-              
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{
-                  backgroundColor: '#fff3cd',
-                  color: '#856404',
-                  padding: '4px 8px',
-                  borderRadius: '4px',
-                  fontSize: '12px',
-                  fontWeight: '500'
-                }}>
-                  💰
-                </span>
-                <Box variant="small">Additional costs incurred</Box>
-              </div>
-              
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{
-                  backgroundColor: '#d4edda',
-                  color: '#155724',
-                  padding: '4px 8px',
-                  borderRadius: '4px',
-                  fontSize: '12px',
-                  fontWeight: '500'
-                }}>
-                  💰
-                </span>
-                <Box variant="small">Potential cost savings</Box>
-              </div>
-              
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{
-                  backgroundColor: '#cce5ff',
-                  color: '#004085',
-                  padding: '4px 8px',
-                  borderRadius: '4px',
-                  fontSize: '12px',
-                  fontWeight: '500'
-                }}>
-                  🧪
-                </span>
-                <Box variant="small">Testing required</Box>
-              </div>
-              
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{
-                  backgroundColor: '#e2d9f3',
-                  color: '#5a2d82',
-                  padding: '4px 8px',
-                  borderRadius: '4px',
-                  fontSize: '12px',
-                  fontWeight: '500'
-                }}>
-                  ⚡
-                </span>
-                <Box variant="small">Performance impact</Box>
-              </div>
-            </Grid>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 24px' }}>
+              {['quickWin', 'downtime', 'cost', 'savings', 'testing', 'performance'].map(key => (
+                <div key={key} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <ImpactPill {...IMPACT[key]} size="12px" />
+                  <Box variant="small">{IMPACT[key].hint}</Box>
+                </div>
+              ))}
+            </div>
           </Container>
           
           {/* Findings List */}
           {sortedFindings.length === 0 ? (
-            <Box textAlign="center" padding={{ vertical: 'l' }}>
-              <Box variant="h3" color="text-status-inactive">No findings</Box>
-              <Box variant="p" color="text-status-inactive">
-                {searchText || severityFilter.value !== 'all' || categoryFilter.value !== 'all' || showQuickWins
-                  ? 'No findings match your filter criteria.' 
-                  : 'This service has no findings.'}
-              </Box>
-            </Box>
+            filtersActive ? (
+              <EmptyState
+                title="No matching failed checks"
+                description="No failed check matches your search and filters."
+                icon="search"
+                action={<Button onClick={clearFilters}>Clear filters</Button>}
+              />
+            ) : (
+              <NoFindingsState serviceName={serviceName} metrics={metrics} />
+            )
           ) : (
             <ColumnLayout columns={2} variant="default" minColumnWidth={300}>
               {sortedFindings.map(finding => {
@@ -911,76 +739,28 @@ const ServiceDetail = () => {
                           margin: 0,
                           padding: 0
                         }}>
-                          <div style={{ display: 'flex', alignItems: 'center', flex: 1 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px', flex: 1 }}>
+                            <Badge color={getSeverity(finding.criticality).badge}>
+                              {getSeverity(finding.criticality).label}
+                            </Badge>
                             <span style={{ 
                               fontWeight: '500',
                               color: severityStyle.headerTextColor,
-                              marginRight: '8px'
+                              marginRight: '4px'
                             }}>
                               {finding.ruleName}
                             </span>
                             
-                            {/* Low-Hanging Fruit Badge */}
-                            {isLHF && (
-                              <span style={{
-                                backgroundColor: '#d4edda',
-                                color: '#155724',
-                                padding: '2px 6px',
-                                borderRadius: '4px',
-                                fontSize: '10px',
-                                fontWeight: '600',
-                                marginRight: '4px'
-                              }}>
-                                🍃 Quick Win
-                              </span>
-                            )}
+                            {isLHF && <ImpactPill {...IMPACT.quickWin} size="10px" />}
                             
                             {/* Fix availability. Findings here render as
                                 expandable cards rather than table rows, so this
                                 sits in the header alongside Quick Win; the
                                 Findings page carries the equivalent column. */}
-                            {finding.remediation && (
-                              <span
-                                style={{
-                                  backgroundColor: '#d4edda',
-                                  color: '#155724',
-                                  padding: '2px 6px',
-                                  borderRadius: '4px',
-                                  fontSize: '10px',
-                                  fontWeight: '600',
-                                  marginRight: '4px',
-                                  whiteSpace: 'nowrap'
-                                }}
-                                title="A single AWS CLI command can fix this finding"
-                              >
-                                ⚡ CLI Fix
-                              </span>
-                            )}
+                            {finding.remediation && <ImpactPill {...IMPACT.cliFix} size="10px" />}
 
-                            {/* Impact Indicators */}
-                            {impactIndicators.map((indicator, idx) => (
-                              <span
-                                key={idx}
-                                style={{
-                                  backgroundColor: indicator.color === 'red' ? '#f8d7da' : 
-                                                 indicator.color === 'orange' ? '#fff3cd' :
-                                                 indicator.color === 'green' ? '#d4edda' :
-                                                 indicator.color === 'blue' ? '#cce5ff' : '#e2d9f3',
-                                  color: indicator.color === 'red' ? '#721c24' : 
-                                         indicator.color === 'orange' ? '#856404' :
-                                         indicator.color === 'green' ? '#155724' :
-                                         indicator.color === 'blue' ? '#004085' : '#5a2d82',
-                                  padding: '2px 6px',
-                                  borderRadius: '4px',
-                                  fontSize: '10px',
-                                  fontWeight: '500',
-                                  marginRight: '4px',
-                                  whiteSpace: 'nowrap'
-                                }}
-                                title={indicator.label}
-                              >
-                                {indicator.icon}
-                              </span>
+                            {impactIndicators.map(indicator => (
+                              <ImpactPill key={indicator.type} {...indicator} size="10px" />
                             ))}
                           </div>
                           

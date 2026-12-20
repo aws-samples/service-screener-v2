@@ -158,7 +158,12 @@ export function GuardDutyDetail({ data }) {
   const pageSize = 10;
   
   if (!data || !data.guardduty) {
-    return <EmptyState title="No GuardDuty data available" />;
+    return (
+      <EmptyState
+        title="GuardDuty is not in this report"
+        description="GuardDuty was not scanned. Run Service Screener again with --services guardduty to include it."
+      />
+    );
   }
 
   const guardDutyData = data.guardduty;
@@ -167,7 +172,12 @@ export function GuardDutyDetail({ data }) {
   const availableRegions = Object.keys(guardDutyData.detail || {});
   
   if (availableRegions.length === 0) {
-    return <EmptyState title="No GuardDuty regions available" />;
+    return (
+      <EmptyState
+        title="GuardDuty is not enabled in the scanned regions"
+        description="No region in this scan has a GuardDuty detector, so there are no findings to show. Enable GuardDuty in each region you use, then run Service Screener again."
+      />
+    );
   }
 
   // Process the data for charts and tables (aggregate all regions)

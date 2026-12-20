@@ -86,6 +86,20 @@ describe('GuardDutyDetail', () => {
     expect(text).not.toContain('AiProtectionStatus');
   });
 
+  it('says GuardDuty is not enabled, with a next step, when no region has a detector', () => {
+    const text = draw({ guardduty: { summary: {}, detail: {} } }).container.textContent;
+
+    expect(text).toContain('GuardDuty is not enabled in the scanned regions');
+    expect(text).toContain('Enable GuardDuty');
+  });
+
+  it('says how to include GuardDuty when it was not scanned', () => {
+    const text = draw({}).container.textContent;
+
+    expect(text).toContain('GuardDuty is not in this report');
+    expect(text).toContain('--services guardduty');
+  });
+
   it('omits the AI Protection table when the scan has no AI Protection data', () => {
     const report = {
       guardduty: {

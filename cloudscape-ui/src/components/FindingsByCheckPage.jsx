@@ -11,10 +11,8 @@ import Badge from '@cloudscape-design/components/badge';
 import Button from '@cloudscape-design/components/button';
 import Link from '@cloudscape-design/components/link';
 
-import { getSeverityColor } from './FindingsPage';
 import { findCheckSummary } from '../utils/formatters';
-
-const SEVERITY_ORDER = { High: 4, Medium: 3, Low: 2, Informational: 1 };
+import { getSeverity } from '../utils/severity';
 
 /**
  * Group the Findings page's active rows (one per flagged resource) into one
@@ -142,7 +140,7 @@ const FindingsByCheckPage = ({ data }) => {
       if (field === 'count') {
         comparison = a.count - b.count;
       } else if (field === 'Severity') {
-        comparison = (SEVERITY_ORDER[a.Severity] || 0) - (SEVERITY_ORDER[b.Severity] || 0);
+        comparison = getSeverity(a.Severity).rank - getSeverity(b.Severity).rank;
       } else {
         comparison = (a[field] || '').toString().localeCompare((b[field] || '').toString());
       }
@@ -192,7 +190,7 @@ const FindingsByCheckPage = ({ data }) => {
       id: 'severity',
       header: 'Severity',
       cell: item => (
-        <Badge color={getSeverityColor(item.Severity)}>
+        <Badge color={getSeverity(item.Severity).badge}>
           {item.Severity || '-'}
         </Badge>
       ),

@@ -6,23 +6,24 @@ import SpaceBetween from '@cloudscape-design/components/space-between';
 import StatusIndicator from '@cloudscape-design/components/status-indicator';
 
 import { formatCategory } from '../utils/formatters';
+import { SEVERITY, SEVERITY_CODES } from '../utils/severity';
+import SeverityBadge from './SeverityBadge';
 
 /**
  * CategoryCard - one Well-Architected pillar, with a clickable severity
  * breakdown that deep-links into the filtered findings table.
  *
- * Severity is rendered with StatusIndicator rather than emoji so the icons
- * follow the Cloudscape theme (including dark mode) instead of depending on
+ * Severity is rendered with the shared severity Badge rather than emoji, so
+ * it has the same colour as on every other page and does not depend on
  * whichever emoji font the viewer's OS ships.
  */
 
-// Cloudscape StatusIndicator types, ordered high to low.
-const SEVERITY_ROWS = [
-  { key: 'high', code: 'H', label: 'High', type: 'error' },
-  { key: 'medium', code: 'M', label: 'Medium', type: 'warning' },
-  { key: 'low', code: 'L', label: 'Low', type: 'info' },
-  { key: 'informational', code: 'I', label: 'Info', type: 'pending' }
-];
+// Ordered high to low; words from the shared severity map.
+const SEVERITY_ROWS = SEVERITY_CODES.map(code => ({
+  key: SEVERITY[code].label.toLowerCase(),
+  code,
+  label: SEVERITY[code].label
+}));
 
 const TOTAL_COLOR = {
   S: 'text-status-error',
@@ -64,7 +65,7 @@ const CategoryCard = ({ category, onClick }) => {
             </Box>
           </Link>
           <Box variant="small" color="text-body-secondary">
-            {total === 1 ? 'finding' : 'findings'}
+            {total === 1 ? 'affected resource' : 'affected resources'}
           </Box>
         </Box>
 
@@ -76,9 +77,7 @@ const CategoryCard = ({ category, onClick }) => {
                 onFollow={() => onClick(categoryCode, row.code)}
                 variant="secondary"
               >
-                <StatusIndicator type={row.type}>
-                  {category[row.key]} {row.label}
-                </StatusIndicator>
+                <SeverityBadge severity={row.code} /> {category[row.key]}
               </Link>
             ))}
           </SpaceBetween>

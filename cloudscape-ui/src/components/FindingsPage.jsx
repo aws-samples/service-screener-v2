@@ -15,6 +15,7 @@ import Button from '@cloudscape-design/components/button';
 import CopyToClipboard from '@cloudscape-design/components/copy-to-clipboard';
 
 import { getRemediationForRow } from '../utils/formatters';
+import { getSeverity } from '../utils/severity';
 
 /**
  * FindingsPage component
@@ -124,7 +125,7 @@ const FindingsPage = ({ data }) => {
       id: 'severity',
       header: 'Severity',
       cell: item => (
-        <Badge color={getSeverityColor(item.Severity)}>
+        <Badge color={getSeverity(item.Severity).badge}>
           {item.Severity || '-'}
         </Badge>
       ),
@@ -264,9 +265,8 @@ const FindingsPage = ({ data }) => {
       
       // Handle severity sorting with custom order
       if (sortingColumn.sortingField === 'Severity') {
-        const severityOrder = { 'High': 4, 'Medium': 3, 'Low': 2, 'Informational': 1 };
-        const aOrder = severityOrder[aValue] || 0;
-        const bOrder = severityOrder[bValue] || 0;
+        const aOrder = getSeverity(aValue).rank;
+        const bOrder = getSeverity(bValue).rank;
         return isDescending ? bOrder - aOrder : aOrder - bOrder;
       }
       
@@ -438,21 +438,6 @@ const FindingsPage = ({ data }) => {
 };
 
 // Helper functions
-export const getSeverityColor = (severity) => {
-  switch (severity?.toLowerCase()) {
-    case 'high':
-      return 'red';
-    case 'medium':
-      return 'blue';
-    case 'low':
-      return 'green';
-    case 'informational':
-      return 'grey';
-    default:
-      return 'grey';
-  }
-};
-
 const getTypeStyle = (type) => {
   switch (type?.toLowerCase()) {
     case 'security':
