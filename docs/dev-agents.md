@@ -288,6 +288,10 @@ python3 scripts/report-snapshot.py --compare ../snap-main.json ../snap-branch.js
   which names make the cut depends on random seed names. `UnpredictableBucketNames` keeps
   only its status: its message is worked out from the random digits in the seed's names. Text before the list (`3 of 9: `) stays, so a change
   in the real count still shows.
+- The CloudTrail threat checks (`cloudtrailThreatPrivilegeEscalation`, `cloudtrailThreatEnumeration`,
+  `cloudtrailThreatLlmJacking`) read events until a time budget runs out, so the number read
+  changes from run to run (400 vs 450). That count becomes `{SAMPLED}`; the status and the rest
+  of the message stay.
 - A diff you did not mean is a behaviour change: fix it, or explain it in the PR body.
 - Without the emulator: `python3 scripts/report-snapshot.py output.zip --out snap.json`
   on any scan's `output.zip`.

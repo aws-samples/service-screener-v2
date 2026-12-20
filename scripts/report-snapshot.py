@@ -12,6 +12,9 @@ api-full.json and api-raw.json after normalise():
 - keys are sorted; run times and clock readings (VOLATILE_KEYS) become {VOLATILE};
 - the account id becomes {ACCOUNT0}; timestamps, the time-based and random name
   suffixes the seeds use, and the ids the emulator makes become placeholders (SCRUBS);
+- a few checks keep their status but lose the part of the message that follows a
+  random name or a time-budgeted sample size (FROM_NAME: S3 bucket name
+  predictability, the event count of the CloudTrail threat checks);
 - lists of strings or of records are sorted, and so are ", " lists inside a
   string that hold a placeholder (their order follows the random names).
 
@@ -82,6 +85,13 @@ FROM_NAME = {
     # S3Bucket: "Predictable: sequential numbers, common word: test"
     'UnpredictableBucketNames': (re.compile(r'^Predictable: .*$'), 'Predictable: {FROM-NAME}'),
 }
+# Checks that read a sample cut off by a time budget, so the number of events
+# read changes between runs (400 vs 450). The count becomes {SAMPLED}; the
+# status and the rest of the message stay. The three CloudTrail threat checks
+# share one LookupEvents sample (CloudtrailThreatHelper.sampleEvents).
+_SAMPLED_COUNT = (re.compile(r'\b\d+(?= (?:most recent )?event\(s\))'), '{SAMPLED}')
+FROM_NAME.update({k: _SAMPLED_COUNT for k in (
+    'cloudtrailThreatPrivilegeEscalation', 'cloudtrailThreatEnumeration', 'cloudtrailThreatLlmJacking')})
 # A run of text between HTML tags, ';' or a line break, read as a ", " list.
 SEGMENT = re.compile(r'[^<>;\n]+')
 # How a check marks a list it cut short.

@@ -11,7 +11,6 @@ class Service:
     chartsType = {}
     RULESPREFIX = None
     tags = []
-    chartsConfig = {}
 
     TAGS_SEPARATOR = '%'
     KEYVALUE_SEPARATOR = '='
@@ -35,6 +34,9 @@ class Service:
             }
         )
         
+        # Per instance: a class-level dict was shared by every service scanned
+        # in one pool worker, so EC2 charts leaked into later services.
+        self.chartsConfig = {}
         self.charts = {}
         self.chartData = {}
         

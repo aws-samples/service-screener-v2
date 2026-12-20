@@ -160,3 +160,21 @@ def test_cli_bad_source_exits_2(tmp_path):
         proc = _run(str(src))
         assert proc.returncode == 2
         assert proc.stderr.startswith('report-snapshot: ')
+
+
+@pytest.mark.parametrize('key', ['cloudtrailThreatPrivilegeEscalation', 'cloudtrailThreatEnumeration',
+                                 'cloudtrailThreatLlmJacking'])
+def test_cloudtrail_threat_sample_count_is_normalised_status_kept(key):
+    # The sample is cut by a time budget: 400 events in one run, 450 in the next.
+    a = {key: [0, 'None flagged in the 400 most recent event(s) of the last 24h (sample only)']}
+    b = {key: [0, 'None flagged in the 450 most recent event(s) of the last 24h (sample only)']}
+    want = {key: [0, 'None flagged in the {SAMPLED} most recent event(s) of the last 24h (sample only)']}
+    assert rs.normalise(a) == rs.normalise(b) == want
+    full = {key: {'criticality': 'I', 'value': 'Sampling stopped early (throttled) after 37 event(s); none flagged in the sample'}}
+    assert rs.normalise(full) == {key: {'criticality': 'I', 'value':
+                                        'Sampling stopped early (throttled) after {SAMPLED} event(s); none flagged in the sample'}}
+    # The status still shows: a pass and a sample-only result differ.
+    assert rs.normalise({key: [1, 'None flagged in 12 event(s) of the last 24h']}) == \
+        {key: [1, 'None flagged in {SAMPLED} event(s) of the last 24h']}
+    # Other checks keep their counts.
+    assert rs.normalise({'Other': [0, 'None flagged in 400 event(s)']}) == {'Other': [0, 'None flagged in 400 event(s)']}
