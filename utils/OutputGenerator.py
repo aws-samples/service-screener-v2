@@ -247,7 +247,9 @@ class OutputGenerator:
                     api_result_array[framework_key] = {
                         'metadata': o.framework.getMetaData(),
                         'summary': o.framework.generateGraphInformation(),
-                        'details': o.framework.generateMappingInformation()
+                        'details': o.framework.generateMappingInformation(),
+                        # Set by the generateMappingInformation call above.
+                        'controls': o.framework.controls
                     }
                     _info(f"Added framework data for {framework} to API")
                 else:

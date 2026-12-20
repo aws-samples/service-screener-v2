@@ -57,6 +57,34 @@ Code, Codex, Copilot, Amazon Q) and for people.
    A name with no reporter entry is dropped with a warning.
 6. Framework pages read `map.json`. Output goes to `adminlte/aws/<account-id>/` and `output.zip`.
 
+### framework_<NAME> in api-full.json
+
+`metadata`, `summary` and `details` keep their old shape. `details` is one
+`[category, section, status, checksHtml, referencesHtml]` row per control.
+`controls` holds the same controls, in the same order, as plain data:
+
+```json
+{"id": "CloudTrail.1", "title": "", "category": "CloudTrail.", "section": "1", "status": -1,
+ "checks": [{"service": "cloudtrail", "check": "NeedToEnableCloudTrail", "status": "fail"}],
+ "references": [{"title": "AWS Docs", "url": "https://docs.aws.amazon.com/..."}]}
+```
+
+- `id`: `category + section` when the category ends with `.` (CIS, NIST, MSR);
+  `category-section` when the section is only `BPnn` or a number (WAFS, AAIL, RMiT);
+  else the section's own id (`DS.1`, `CC1.1`, `FND01-BP01`).
+- `title`: the text after the id in the section key (`CC1.1 - <title>`,
+  `FND01-BP01 <title>`), so SOC2 and WAFS2027 have one; else the map's optional
+  top-level `titles` object (section key -> title; IRDAI). WAFS takes it from the
+  WA Tool lens when the scan can read it. Empty string when unknown.
+- `status`: `1` compliant, `-1` need attention, `0` not available (same as `details[2]`).
+- `checks[].status`: `fail`, `pass` or `notRun` (base frameworks: a check of a scanned
+  service that is not in the failure summary counts as passed; a check of a service
+  the scan did not cover is `notRun`, while `details` shows it as passed); WAFS2027 uses its outcomes (`fail`, `pass`,
+  `notEvaluated`, `unreadable`, `suppressed`, `notRun`, `evidence`). `$length` entries
+  have `check: "$length"`. Affected resources stay in `<service>.summary.<check>`.
+- `references`: links of the failed checks, deduped by URL, first title kept.
+  Only `http(s)` URLs are kept; titles are plain text (entities decoded, tags removed).
+
 ## Add or change a check
 
 1. Read the service class, its drivers, its reporter file, its simulation and its tests.

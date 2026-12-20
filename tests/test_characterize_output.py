@@ -164,7 +164,8 @@ def test_framework_data_only_on_the_legacy_path(env):
     gen.frameworks = ['MSR']
     gen._generate_legacy()
     legacy = json.loads((out / 'api-full.json').read_text())
-    assert set(legacy['framework_MSR']) == {'metadata', 'summary', 'details'}
+    assert set(legacy['framework_MSR']) == {'metadata', 'summary', 'details', 'controls'}
+    assert len(legacy['framework_MSR']['controls']) == len(legacy['framework_MSR']['details'])
     assert (out / 'MSR.html').exists()
 
     Screener.generateScreenerOutput(CONTEXTS, False, ['us-east-1'], False)

@@ -125,6 +125,16 @@ class WAFS(Framework):
 
         pass
 
+    def controlTitle(self, category, section, mapTitle):
+        # The map has no titles; the WA Tool lens has them when the scan can read it.
+        if self.WATools is None or self.WATools.HASPERMISSION is False:
+            return mapTitle
+        paired = "{}::{}".format(self.extractNumber(category), self.extractNumber(section))
+        entry = self.WATools.answerSets.get(paired)
+        if isinstance(entry, list) and len(entry) >= 2 and entry[1]:
+            return entry[1]
+        return mapTitle
+
     def extractNumber(self, s):
         match = re.search(r'\d+', s)
         return match.group() if match else None

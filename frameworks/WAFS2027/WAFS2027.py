@@ -369,6 +369,10 @@ class WAFS2027(Framework):
             comp = 0
         return ["".join(checks), "<br>".join(links), comp]
 
+    def checkStatus(self, packed, serv, check):
+        # One of the CHECK_* outcomes above.
+        return packed.get('o') or CHECK_NOT_RUN
+
     # ------------------------------------------------------------------ #
     @staticmethod
     def splitSection(section):
