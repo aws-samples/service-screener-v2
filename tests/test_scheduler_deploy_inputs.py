@@ -127,11 +127,12 @@ def test_quotes_and_backslashes_are_stored_as_typed(tmp_path):
 
 
 def test_shell_scripts_have_no_shellcheck_warnings():
-    # One test for deploy.sh and scripts/install.sh, so a host without shellcheck skips once
+    # One test for deploy.sh and the install scripts, so a host without shellcheck skips once
     shellcheck = shutil.which('shellcheck')
     if shellcheck is None:
         pytest.skip('needs shellcheck')
     install = os.path.join(ROOT, 'scripts', 'install.sh')
-    proc = subprocess.run([shellcheck, '-S', 'warning', DEPLOY, install], capture_output=True,
+    asset = os.path.join(ROOT, 'scripts', 'build-ui-asset.sh')
+    proc = subprocess.run([shellcheck, '-S', 'warning', DEPLOY, install, asset], capture_output=True,
                           text=True, timeout=60)
     assert proc.returncode == 0, proc.stdout

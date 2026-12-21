@@ -13,8 +13,8 @@ Service Screener scans your AWS account and tells you what to fix first. It call
 **Start in 3 commands.** In [AWS CloudShell](https://docs.aws.amazon.com/cloudshell/latest/userguide/getting-started.html#launch-region-shell), signed in with the [permissions below](#prerequisites):
 <!-- Same commands as "Installing service-screener V2" below; change both together. -->
 ``` bash
-git clone https://github.com/aws-samples/service-screener-v2.git /tmp/service-screener-v2
-bash /tmp/service-screener-v2/scripts/install.sh
+git clone https://github.com/aws-samples/service-screener-v2.git ~/service-screener-v2
+bash ~/service-screener-v2/scripts/install.sh
 screener --regions ap-southeast-1
 ```
 Then download `output.zip` and open `index.html` ([Downloading the report](#downloading-the-report)). Options: [Using Service Screener](#using-service-screener).
@@ -93,13 +93,13 @@ Each run creates an empty CloudFormation stack as an audit trail and leaves it i
 ## Installing service-screener V2
 [Log in to your AWS account](https://docs.aws.amazon.com/cloudshell/latest/userguide/getting-started.html#start-session) with the IAM User above, launch [AWS CloudShell](https://docs.aws.amazon.com/cloudshell/latest/userguide/getting-started.html#launch-region-shell) in any region, and run:
 ``` bash
-git clone https://github.com/aws-samples/service-screener-v2.git /tmp/service-screener-v2
-bash /tmp/service-screener-v2/scripts/install.sh
+git clone https://github.com/aws-samples/service-screener-v2.git ~/service-screener-v2
+bash ~/service-screener-v2/scripts/install.sh
 screener --regions ap-southeast-1
 ```
-- The script installs Python 3.13 if needed, makes a venv in `/tmp/service-screener-v2/.venv`, builds the Cloudscape UI (30-60 seconds) and adds a `screener` command. It is safe to run again; `bash scripts/install.sh --help` lists its options, such as `install.sh --no-ui` to skip the UI build (the scan then writes the AdminLTE report).
-- The UI needs Node.js 22.22 or later. If CloudShell's Node.js is older, the script installs nvm v0.41.0 in your home folder and the version in `cloudscape-ui/.nvmrc`.
-- CloudShell clears `/tmp` between sessions. In a new session, clone and run the script again. After `git pull`, run the script again to rebuild the UI.
+- The script installs Python 3.13 if needed, makes a venv in `~/service-screener-v2/.venv`, gets the Cloudscape UI and adds a `screener` command. It is safe to run again; `bash scripts/install.sh --help` lists its options, such as `install.sh --no-ui` to skip the UI (the scan then writes the AdminLTE report).
+- The UI comes prebuilt from the latest GitHub release, checked by its sha256, when it matches your clone. Otherwise the script builds it (30-60 seconds, Node.js 22.22 or later; it installs nvm v0.41.0 and that Node.js if needed). A scan never needs Node.js.
+- CloudShell keeps your home folder (1 GB) between sessions, so in a new session just run `screener` again. The install takes about 130 MB. To update: `git -C ~/service-screener-v2 pull`, then run the script again.
 - For long scans, run `eval "$(aws configure export-credentials --format env)"` first to avoid `CredentialRetrievalError`.
 - Manual steps and troubleshooting: [docs/INSTALL.md](docs/INSTALL.md).
 
@@ -316,7 +316,7 @@ screener --regions ap-southeast-1 --others '{"WA": {"region": "ap-southeast-1", 
 ```
 
 ## Downloading the report
-The output is generated as a /tmp/service-screener-v2/output.zip file. 
+The output is generated as `output.zip` in your clone; the scan prints its full path at the end. With the commands above that is /home/cloudshell-user/service-screener-v2/output.zip (in the *Download file* dialog, `service-screener-v2/output.zip` also works). 
 You can [download the file](https://docs.aws.amazon.com/cloudshell/latest/userguide/working-with-cloudshell.html#files-storage) in the CloudShell console by clicking the *Download file* button under the *Actions* menu on the top right of the CloudShell console. 
 
 Once downloaded, unzip the file and open 'index.html' in your browser. The AdminLTE report is in 'index-legacy.html' in the same folder. You should see a page like the [sample report](docs/sample-report/README.md).

@@ -24,7 +24,7 @@ def _run(tmp_path, *args):
 def test_help_lists_the_options(tmp_path):
     proc, _ = _run(tmp_path, '--help')
     assert proc.returncode == 0, proc.stderr
-    for opt in ('--no-ui', '--venv', '--python', '--dry-run', '--help'):
+    for opt in ('--no-ui', '--build-ui', '--ui-release-url', '--venv', '--python', '--dry-run', '--help'):
         assert opt in proc.stdout
 
 
@@ -43,6 +43,8 @@ def test_dry_run_prints_every_step_and_changes_nothing(tmp_path):
         f'+ {sys.executable} -m venv {venv}',
         f'+ {venv}/bin/python -m pip install --upgrade pip',
         f'{venv}/bin/python -m pip install -r requirements.txt',
+        '/releases/latest/download/cloudscape-ui-dist.tar.gz',
+        'otherwise builds the UI',
         'npm ci',
         'npm run build',
         'screener --regions ap-southeast-1',

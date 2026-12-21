@@ -38,7 +38,7 @@ A short checklist for the maintainer. Version numbers follow
 7. **Install check.** In a clean HOME or container: `bash scripts/install.sh --no-ui`, then
    `screener --help`.
 8. **Merge** the release pull request into `main`.
-Steps 9 and 10 are for the maintainer to run by hand. Agents and CI never create tags or
+Steps 9 to 11 are for the maintainer to run by hand. Agents and CI never create tags or
 GitHub releases.
 
 9. **Tag** the merge commit on `main` and push the tag:
@@ -51,6 +51,21 @@ GitHub releases.
 
 10. **GitHub release.** Create a release from tag `vX.Y.Z`; paste the `X.Y.Z` section of
     `CHANGELOG.md` as the notes.
+11. **Prebuilt UI.** On the tag, build the Cloudscape UI and attach it, so
+    `scripts/install.sh` needs no Node.js (CloudShell users then install without npm):
+
+    ```bash
+    git checkout vX.Y.Z
+    bash scripts/build-ui-asset.sh          # needs Node.js 22.22+; writes release-assets/
+    gh release upload vX.Y.Z release-assets/cloudscape-ui-dist.tar.gz \
+      release-assets/cloudscape-ui-dist.tar.gz.sha256
+    ```
+
+    `install.sh` takes the asset from the latest release only when its `UI_SOURCE_SHA256`
+    equals the hash of the user's `cloudscape-ui` source (`scripts/ui_source_hash.py`), and
+    only after the `.sha256` file matches. A clone of `main` whose UI changed after the
+    release builds the UI with Node.js instead. Check it in a clean HOME with no Node.js on
+    PATH: `bash scripts/install.sh` prints `Using the prebuilt UI`.
 
 ## Python dependencies
 

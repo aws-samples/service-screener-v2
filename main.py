@@ -632,7 +632,7 @@ def main():
     shutil.make_archive('output', 'zip', adminlteDir)
 
     print("Pages generated, download \033[1;42moutput.zip\033[0m to view")
-    print("CloudShell user, you may use this path: \033[1;42m =====> \033[0m /tmp/service-screener-v2/output.zip \033[1;42m <===== \033[0m")
+    print("CloudShell user, you may use this path: \033[1;42m =====> \033[0m " + os.path.join(_C.ROOT_DIR, 'output.zip') + " \033[1;42m <===== \033[0m")
 
     # Summarize slow-checks log if any entries beyond the header were written.
     _slow_log_path = Config.get('slow_log_path')

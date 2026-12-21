@@ -227,9 +227,18 @@ def test_other_errors_are_not_hidden():
 
 # ------------------------------------------------------------ README zip path
 def test_readme_zip_path_matches_main():
+    # main.py prints the zip path of the clone it runs from; the README clones
+    # into ~/service-screener-v2, which CloudShell keeps between sessions.
     with open(os.path.join(ROOT, 'main.py'), encoding='utf-8') as f:
-        assert '/tmp/service-screener-v2/output.zip' in f.read()
+        src = f.read()
+    assert "os.path.join(_C.ROOT_DIR, 'output.zip')" in src
+    assert '/tmp/service-screener-v2/output.zip' not in src
     with open(os.path.join(ROOT, 'README.md'), encoding='utf-8') as f:
         readme = f.read()
-    assert 'generated as a /tmp/service-screener-v2/output.zip file' in readme
+    # The CloudShell Download file dialog takes an absolute path or one
+    # relative to the home folder; it does not expand '~'.
+    assert '/home/cloudshell-user/service-screener-v2/output.zip' in readme
+    assert '`service-screener-v2/output.zip` also works' in readme
     assert '~/service-screener-v2/output.zip' not in readme
+    assert 'git clone https://github.com/aws-samples/service-screener-v2.git ~/service-screener-v2' in readme
+    assert '/tmp/service-screener-v2' not in readme

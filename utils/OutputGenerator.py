@@ -29,7 +29,8 @@ class OutputGenerator:
 
     CLOUDSCAPE_BUILD_HINT = (
         "Cloudscape UI is not built, so index.html is the AdminLTE report. "
-        "To get the Cloudscape UI (needs Node.js 22.22+), run once: "
+        "To get the Cloudscape UI, run bash scripts/install.sh again (it downloads "
+        "the prebuilt UI when the release has one), or build it once (needs Node.js 22.22+): "
         "cd cloudscape-ui && npm install && npm run build && cd .."
     )
 
@@ -42,11 +43,13 @@ class OutputGenerator:
         return os.path.isfile(OutputGenerator.cloudscapeBuildPath())
 
     # Files whose change needs a UI rebuild; src/ is walked as a whole.
+    # scripts/ui_source_hash.py hashes the same list (a test checks they match).
     CLOUDSCAPE_SOURCES = ('src', 'package.json', 'package-lock.json', 'index.html', 'vite.config.js')
 
     STALE_BUILD_WARNING = (
         "Cloudscape UI build is older than its source (did you update the code?). "
-        "Rebuild it: cd cloudscape-ui && npm install && npm run build && cd .."
+        "Run bash scripts/install.sh again, or rebuild it: "
+        "cd cloudscape-ui && npm install && npm run build && cd .."
     )
 
     @staticmethod

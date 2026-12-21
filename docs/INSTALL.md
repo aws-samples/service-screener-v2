@@ -37,7 +37,7 @@ The [README](../README.md#installing-service-screener-v2) installs with one scri
 
 5. (Recommended for large accounts or long scans) Export static credentials once before the scan. See [CredentialRetrievalError](#credentialretrievalerror-during-a-long-scan) below.
 
-The `screener` alias lasts for this shell only. In a new shell, run `source /tmp/bin/activate` and set the alias again from `/tmp/service-screener-v2`.
+The `screener` alias lasts for this shell only. In a new shell, run `source /tmp/bin/activate` and set the alias again from `/tmp/service-screener-v2`. With this manual install the report is `/tmp/service-screener-v2/output.zip`; the scan prints the path at the end.
 
 ## Troubleshooting
 
@@ -67,13 +67,13 @@ eval "$(aws configure export-credentials --format env)"
 
 ### `screener: command not found` or the repo is gone in a new session
 
-CloudShell keeps your home folder between sessions but clears `/tmp`. The `screener` command from `scripts/install.sh` lives in `~/.local/bin` and stays, but it runs the clone in `/tmp/service-screener-v2`, which is gone. Clone again and run the script again:
+CloudShell keeps your home folder between sessions but clears `/tmp`. The `screener` command from `scripts/install.sh` lives in `~/.local/bin` and stays, but if you cloned into `/tmp`, the clone is gone. Clone into your home folder once and run the script; later sessions need only `screener`:
 ``` bash
-git clone https://github.com/aws-samples/service-screener-v2.git /tmp/service-screener-v2
-bash /tmp/service-screener-v2/scripts/install.sh
+git clone https://github.com/aws-samples/service-screener-v2.git ~/service-screener-v2
+bash ~/service-screener-v2/scripts/install.sh
 ```
 If `screener` is not found right after the script, run `source ~/.bashrc` (the script prints this when it had to add `~/.local/bin` to your PATH).
 
 ### The report is the AdminLTE page, not the Cloudscape UI
 
-The Cloudscape UI was not built, or the build is older than the code. Run `scripts/install.sh` again (without its no-ui option), or run the build step from step 4 above.
+The Cloudscape UI was not built, or the build is older than the code. Run `scripts/install.sh` again (without its no-ui option): it downloads the prebuilt UI when the latest release has one for your clone's UI source, and builds it otherwise. Or run the build step from step 4 above.

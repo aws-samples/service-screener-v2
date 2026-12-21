@@ -91,3 +91,6 @@ __fork/
 
 # scripts/local-gate.sh venv
 .venv-gate/
+
+# scripts/build-ui-asset.sh output
+release-assets/
