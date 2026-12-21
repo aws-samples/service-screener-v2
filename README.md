@@ -1,12 +1,44 @@
 # Service Screener
 
-An open source guidance tool for the AWS environment. Click [here](https://d3si63niga8mq9.cloudfront.net/961319563195/index.html) for sample report.
+**A free, read-only health check for your AWS account: 1,386 best-practice checks across 58 services, run from AWS CloudShell in minutes.**
 
-***Important note***: *The generated report has to be hosted locally and MUST NOT be internet accessible*
+Service Screener scans your AWS account and tells you what to fix first. It calls read-only `describe`, `get` and `list` APIs and writes one offline HTML report. Findings are sorted by the 5 Well-Architected pillars: Security, Reliability, Operational Excellence, Performance Efficiency and Cost Optimization. They are also mapped to 13 frameworks: CIS AWS Foundations, NIST SP 800-53, SOC 2, AWS FTR, AWS Startup Security Baseline (SSB), Well-Architected Security Pillar (WAFS, WAFS2027 preview), Agentic AI Lens (AAIL), AWS SPIP, MSR, BNM RMiT, RBI and IRDAI. The report stays on your computer. [Sample report](docs/sample-report/README.md) · [Trust and safety](#trust-and-safety) · [IAM](docs/iam/README.md)
+
+| Who it's for | What they get |
+|---|---|
+| AWS Solutions Architects and Partners | Pre-work for a Well-Architected Review, FTR or migration evaluation (MPE), with an optional [WA Tool export](#well-architected-tool-integration) |
+| Customer cloud and platform teams | A fix list per service and pillar; run it on a timer with the [scheduler](usecases/scheduler/README.md), or ask an AI assistant about it through the [MCP server](usecases/mcp/README.md) |
+| Security, risk and audit teams | Findings mapped to CIS, NIST, SOC 2 and regional rules (RMiT, RBI, IRDAI), plus a CloudTrail record of who ran each scan and when |
+
+**Start in 3 commands.** In [AWS CloudShell](https://docs.aws.amazon.com/cloudshell/latest/userguide/getting-started.html#launch-region-shell), signed in with the [permissions below](#prerequisites):
+<!-- Same commands as "Installing service-screener V2" below; change both together. -->
+``` bash
+git clone https://github.com/aws-samples/service-screener-v2.git /tmp/service-screener-v2
+bash /tmp/service-screener-v2/scripts/install.sh
+screener --regions ap-southeast-1
+```
+Then download `output.zip` and open `index.html` ([Downloading the report](#downloading-the-report)). Options: [Using Service Screener](#using-service-screener).
+
+![Service Screener report overview, from a scan of the AWS Emulator](docs/images/sample-overview.png)
+
+More: an [MCP server](usecases/mcp/README.md) for AI assistants, a [scheduler](usecases/scheduler/README.md) for repeat scans, [cross-account](usecases/crossAccounts/README.md) and [organization](usecases/accountsWithinOrganization/README.md) scans. Report screenshots: [a service page](docs/images/sample-service.png) and [a framework page](docs/images/sample-framework.png).
 
 Using a coding agent? It reads [AGENTS.md](AGENTS.md) to run the tool and [docs/dev-agents.md](docs/dev-agents.md) to change the code.
 
 This version of Service Screener may not compatible with the Greater China region. Our community folks have made it work [here](https://github.com/lijh-aws-tools/service-screener-cn). 
+
+## Trust and safety
+- **Read-only checks.** The scan reads your settings through `describe`, `get` and `list` API calls. It does not change, create or delete your resources. The permissions are in [Prerequisites](#prerequisites) and [docs/iam/README.md](docs/iam/README.md).
+- **One write: an audit marker stack.** Each run creates one empty CloudFormation stack named `ssv2-<12 hex characters>` (one per account in a cross-account scan), in the first region you scan (`us-east-1` for `--regions ALL`). It holds no resources and costs nothing. It is an audit trail of every Service Screener run in the account. Many runs are done by AWS Partners assessing a customer's account, so the customer can see who ran it and when: the CloudTrail `CreateStack` event and the `ssv2-` stack show it. The scan leaves the stack in place. This is the only write the scan makes, and it is required: without `cloudformation:CreateStack` the scan stops. You may delete old `ssv2-` stacks; their CloudTrail events stay. More: [why CloudFormation permissions are required](docs/iam/README.md#why-cloudformation-permissions-are-required).
+- **Opt-in write.** [`--others` with `WA`](#well-architected-tool-integration) creates a workload and milestone in the Well-Architected Tool and fills in its answers. It runs only when you pass it.
+- **Your data stays local.** Results are written to files in CloudShell (`output.zip`, `api-raw.json`, `api-full.json`). The scan does not upload them. You download the report yourself. (The optional [scheduler](usecases/scheduler/README.md) stores results in an S3 bucket in your own account.)
+- **What goes out.** Besides AWS API calls, the scan makes plain HTTPS GET requests to two public sources. No account data is sent to either.
+  - Public AWS RSS feeds (`aws.amazon.com/blogs/.../feed/` and the What's New feed) for the report's best-practice and security-insight content. Add `--disable-content-enrichment 1` to skip them, for offline or no-egress scans.
+  - The EC2 scan reads `endoflife.date/api/mssqlserver.json` and `endoflife.date/api/windows-server.json` for SQL Server and Windows Server end-of-life dates. If they cannot be reached, it uses built-in dates.
+- **Cost.** Some checks (EC2, RDS, IAM) and the Cost Optimization Hub page call Cost Explorer, and Cost Explorer bills its API requests. See [docs/COST.md](docs/COST.md).
+- **Tested before each change.** Pull requests run pytest, Bandit (security lint), the framework and reporter validators, and an end-to-end scan on the local AWS Emulator, with no AWS account. `scripts/local-gate.sh` runs the same checks locally ([how](docs/dev-agents.md#local-gate-all-pr-checks-in-one-run)).
+- **Keep the report private.** ***Important note***: *The generated report has to be hosted locally and MUST NOT be internet accessible*
+- **Report a security issue** through [SECURITY.md](SECURITY.md), not a public issue.
 
 ## Report UI: AWS Cloudscape Design System
 The report opens in a modern React UI built on the AWS Cloudscape Design System:
@@ -56,7 +88,7 @@ Running this tool is free as it is covered under the AWS Free Tier. If you have 
    - AWSCloudShellFullAccess
    - cloudformation:CreateStack and cloudformation:DeleteStack
 
-Each run creates and deletes an empty CloudFormation stack as an audit marker ([why](docs/iam/README.md#why-cloudformation-permissions-are-required)).
+Each run creates an empty CloudFormation stack as an audit trail and leaves it in place ([why](docs/iam/README.md#why-cloudformation-permissions-are-required)).
 
 ## Installing service-screener V2
 [Log in to your AWS account](https://docs.aws.amazon.com/cloudshell/latest/userguide/getting-started.html#start-session) with the IAM User above, launch [AWS CloudShell](https://docs.aws.amazon.com/cloudshell/latest/userguide/getting-started.html#launch-region-shell) in any region, and run:
@@ -287,7 +319,7 @@ screener --regions ap-southeast-1 --others '{"WA": {"region": "ap-southeast-1", 
 The output is generated as a ~/service-screener-v2/output.zip file. 
 You can [download the file](https://docs.aws.amazon.com/cloudshell/latest/userguide/working-with-cloudshell.html#files-storage) in the CloudShell console by clicking the *Download file* button under the *Actions* menu on the top right of the CloudShell console. 
 
-Once downloaded, unzip the file and open 'index.html' in your browser. The AdminLTE report is in 'index-legacy.html' in the same folder. You should see a page like [this](https://dev.d11el1twchxpia.amplifyapp.com/961319563195/index.html).
+Once downloaded, unzip the file and open 'index.html' in your browser. The AdminLTE report is in 'index-legacy.html' in the same folder. You should see a page like the [sample report](docs/sample-report/README.md).
 
 The Cloudscape UI includes:
 - **GuardDuty Special Handling** - Dedicated charts, settings, and grouped findings
@@ -325,7 +357,7 @@ A comprehensive development guide is available at [Development Guide](./docs/Dev
 Please review [CONTRIBUTING](./CONTRIBUTING.md) to raise any issues. 
 
 ## Security
-See [CONTRIBUTING](CONTRIBUTING.md#security-issue-notifications) for more information.
+See [SECURITY.md](SECURITY.md) and [CONTRIBUTING](CONTRIBUTING.md#security-issue-notifications) for more information. How the tool treats your account: [Trust and safety](#trust-and-safety).
 
 ## License
 This project is licensed under the Apache-2.0 License. Third-party licences are listed in [docs/THIRD_PARTY_LICENSES.md](docs/THIRD_PARTY_LICENSES.md).

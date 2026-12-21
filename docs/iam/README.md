@@ -34,14 +34,12 @@ At scan start, Service Screener checks the identity it runs as. It warns if that
 
 ## Why CloudFormation Permissions Are Required
 
-Service Screener creates a temporary, empty CloudFormation stack during each run for audit and compliance purposes. This stack:
+Service Screener creates one empty CloudFormation stack during each run (one per account in a cross-account scan). The stack is an audit trail of every Service Screener run in the account. Many runs are done by AWS Partners assessing a customer's account, so the customer can see who ran it and when. This stack:
 
 - **Contains no actual resources** - It's an empty "marker" stack that incurs no cost
-- **Provides audit trail** - Creates a record in CloudFormation history of when Service Screener was executed
-- **Enables compliance tracking** - Allows organizations to track security assessment activities
-- **Supports partner integrations** - Enables tracking for AWS Partner evaluations (MPE)
+- **Provides audit trail** - The CloudTrail `CreateStack` event and the `ssv2-` stack show who ran Service Screener in the account, and when
 
-The stack is automatically created at the start of each run with a unique name (format: `ssv2-xxxxxxxxxxxx`) and is automatically deleted when the assessment completes. The stack remains visible in CloudFormation history (when viewing "Deleted" stacks) for audit purposes. This approach leverages AWS's built-in audit capabilities without requiring additional logging infrastructure.
+The stack is created at the start of each run with a unique name (format: `ssv2-xxxxxxxxxxxx`), in the first region you scan (`us-east-1` for `--regions ALL`). The scan leaves it in place. You may delete old `ssv2-` stacks; their CloudTrail events stay, and a deleted stack still shows under "Deleted" stacks in CloudFormation for 90 days. This approach leverages AWS's built-in audit capabilities without requiring additional logging infrastructure.
 
 ## Policy files in this folder
 

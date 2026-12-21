@@ -62,7 +62,8 @@ class ArguParser:
         },
         "frameworks": {
             "required": False,
-            "default": 'MSR,FTR,SSB,WAFS,CIS,NIST,RMiT,SPIP,RBI'
+            "default": 'MSR,FTR,SSB,WAFS,CIS,NIST,RMiT,SPIP,RBI',
+            "help": "Frameworks to map findings to, comma list, case-sensitive: AAIL,CIS,FTR,IRDAI,MSR,NIST,RBI,RMiT,SOC2,SPIP,SSB,WAFS,WAFS2027 (default: MSR,FTR,SSB,WAFS,CIS,NIST,RMiT,SPIP,RBI)"
         },
         "others":{
             "required": False,

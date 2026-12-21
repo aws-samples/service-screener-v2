@@ -10,6 +10,7 @@ How to cut a release: [docs/RELEASING.md](docs/RELEASING.md).
 
 ### Added
 
+- README first screen: who it is for, the 3-command CloudShell start, a report screenshot, and the pillars, 13 frameworks, MCP server and scheduler by name. A new "Trust and safety" section (read-only checks, the one CloudFormation audit marker stack, what goes out, cost, test gates), `SECURITY.md`, and a Cloudscape sample report from an AWS Emulator scan in `docs/sample-report/` with screenshots in `docs/images/`. The dead Amplify sample link is gone; the old AdminLTE sample is labelled legacy. `--frameworks` now has help text that lists the valid names. `docs/iam/README.md` now says the marker stack stays after the scan (it said it was deleted; the delete call has been off since cross-account support).
 - `api-full.json`: each `framework_<NAME>` has a new `controls` list with the control id, title (SOC2, WAFS2027, IRDAI; WAFS with WA Tool access), status, mapped `{service, check, status}` and references as `{title, url}`. It replaces the old `details` HTML rows (see Changed). Shape in `docs/dev-agents.md`.
 
 ### Changed
