@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from dateutil.tz import tzlocal
 
 from utils.Config import Config
+from utils import CostExplorer
 from utils.Tools import _warn, _pr
 from .IamCommon import IamCommon
 from . import IamPolicyHelpers
@@ -2648,6 +2649,9 @@ class IamAccount(IamCommon):
         attributed to owners / workloads. Cost allocation tags are managed by
         the payer (management) account; member accounts are not evaluable."""
         key = 'costAllocationTagsNotActivated'
+        if not CostExplorer.enabled():
+            self.results[key] = [0, 'Not evaluated (--skip-cost-explorer 1)']
+            return
         if self._orgUnknown(key):
             return
         if self.organizationIsEnabled and not self._isOrgManagementAccount():

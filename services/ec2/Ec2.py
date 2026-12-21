@@ -13,6 +13,7 @@ from utils.Tools import _pi
 from utils.Tools import _warn
 
 from utils.Config import Config
+from utils import CostExplorer
 from services.Evaluator import _isTransient
 from services.ec2.acctCache import acctKey
 from services.Service import Service
@@ -738,6 +739,8 @@ class Ec2(Service):
         Generate Chart by EC2 Instance Type & Region
         Provide customer insight on percentage of older generation EC2 Instance Type
         '''
+        if not CostExplorer.enabled():
+            return
         def get_next_gen(instance_family):
             # Extract the numeric part from the instance family
             numeric_part = re.search(r'\d+', instance_family)
@@ -763,7 +766,8 @@ class Ec2(Service):
         ec2_response = {}
         
         try:
-            ec2_response = self.ceClient.get_cost_and_usage(
+            # Account-wide query (grouped by REGION): sent once, every region reads it.
+            ec2_response = CostExplorer.call(self.ceClient, 'get_cost_and_usage',
             TimePeriod=time_period,
             Granularity='MONTHLY',
             Metrics=['UnblendedCost'],
@@ -893,6 +897,7 @@ class Ec2(Service):
         #EC2 Cost Explorer checks
         hasRunRISP = Config.get(acctKey('EC2_HasRunRISP'), False)
         if hasRunRISP == False:
+            # With --skip-cost-explorer the checks send nothing and say "Not evaluated".
             _pi('Cost Explorer Recommendations')
             obj = Ec2CostExplorerRecs(self.ceClient)
             obj.run(self.__class__)

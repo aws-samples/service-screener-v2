@@ -18,6 +18,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from services.Service import Service
 from utils.Tools import _pr, _warn
 from utils.Config import Config
+from utils import CostExplorer
 from utils.CustomPage.CustomObject import CustomObject
 from .sources import (
     CostOptimizationHubClient,
@@ -1569,6 +1570,13 @@ class COH(CustomObject):
                 self._process_cached_cost_explorer_data(cached_data)
                 return True
         
+        if not CostExplorer.enabled():
+            msg = "Cost Explorer rightsizing not collected (--skip-cost-explorer 1)"
+            _pr(msg)
+            # Kept in the page data, so 'no rightsizing rows' is not read as 'no savings'.
+            self.error_messages.append(msg)
+            return True
+
         # Collect fresh data
         try:
             _pr("Collecting Cost Explorer recommendations...")
@@ -1624,40 +1632,13 @@ class COH(CustomObject):
                 self._process_cached_savings_plans_data(cached_data)
                 return True
         
-        # Collect fresh data
-        try:
-            _pr("Collecting Savings Plans recommendations...")
-            
-            # Collect purchase recommendations
-            sp_recs = self.savings_plans_client.get_savings_plans_purchase_recommendations()
-            
-            if sp_recs:
-                _pr(f"✓ Found {len(sp_recs)} Savings Plans recommendations")
-                
-                # Cache the raw data
-                if self.cache_enabled:
-                    self._store_in_cache(cache_key, sp_recs)
-                
-                # Transform to unified format
-                for rec in sp_recs:
-                    try:
-                        unified_rec = self._transform_savings_plans_recommendation(rec)
-                        if unified_rec:
-                            self.recommendations.append(unified_rec)
-                    except Exception as e:
-                        _warn(f"Error transforming Savings Plans recommendation: {str(e)}")
-            else:
-                _pr("✓ Savings Plans API call successful - No purchase recommendations available")
-                _pr("   This is normal if: 1) Already have optimal coverage, 2) No consistent usage patterns, 3) Account is new")
-            
-            # Return True for successful API call regardless of recommendation count
-            return True
-                
-        except Exception as e:
-            error_msg = f"Error collecting Savings Plans recommendations: {str(e)}"
-            _warn(error_msg)
-            self.error_messages.append(error_msg)
-            raise
+        # No Cost Explorer request here (USD 0.01 each). Its answer has no
+        # 'SavingsPlansRecommendations' key (the API returns
+        # 'SavingsPlansPurchaseRecommendation'), so this source never added a
+        # row. Cost Optimization Hub, which is free, already lists Savings
+        # Plans recommendations in the COH source.
+        _pr("Savings Plans recommendations come from Cost Optimization Hub (no Cost Explorer call)")
+        return True
     
     # Caching Methods
     

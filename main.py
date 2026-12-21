@@ -28,6 +28,7 @@ from utils.ArguParser import ArguParser
 from utils.RunOptions import isTrue
 from utils.CfnTrail import CfnTrail
 from utils import ForkResults
+from utils import CostExplorer
 from utils.CrossAccountsValidator import CrossAccountsValidator
 from utils.SuppressionsManager import SuppressionsManager
 from utils.Tools import _info, _warn
@@ -417,6 +418,11 @@ def main():
         print("Processing the following account id: " + acctInfo['Account'])
         print("=================================================")
         print("")
+
+        ceLine = CostExplorer.startLine(services, not disable_custom_pages)
+        if ceLine:
+            _info(ceLine, alwaysPrint=True)
+            print("")
 
         # Warn when the scanning identity is over-permissive or may miss reads.
         # Per account (cross-account: the assumed role there). Never blocks the scan;

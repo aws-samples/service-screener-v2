@@ -1,6 +1,7 @@
 import botocore
 
 from utils.Config import Config
+from utils import CostExplorer
 from utils.Tools import _pr, _warn, _pi
 from services.Service import Service
 ##import drivers here
@@ -175,13 +176,14 @@ class Rds(Service):
         startDate = endDate - timedelta(days=30)
         response = {}
 
-        if self.hasCEPermission == True:
+        if self.hasCEPermission == True and CostExplorer.enabled():
             try:
-                response = self.ceClient.get_cost_and_usage(
+                response = CostExplorer.costAndUsage(
+                    self.ceClient,
                     TimePeriod={"Start": str(startDate), "End": str(endDate)},
                     Granularity="MONTHLY",
                     Metrics=["UnblendedCost"],
-                    GroupBy=[{"Type": "DIMENSION", "Key": groupBy}],
+                    GroupBy=[{"Type": "DIMENSION", "Key": groupBy}, {"Type": "DIMENSION", "Key": "REGION"}],
                     Filter=filter,
                 )
             except botocore.exceptions.ClientError as e:
@@ -195,13 +197,10 @@ class Rds(Service):
     
     
     def getRDSCost(self, dimension, unuse_group=[]):
+        """RDS cost in this region by one dimension. The query is account-wide,
+        grouped by REGION as well, so every region reuses one answer."""
         results = {}
-        filter = {
-            "And": [
-                {"Dimensions": {"Key": "SERVICE", "Values": ["Amazon Relational Database Service"]}},
-                {"Dimensions": {"Key": "REGION", "Values": [self.region]}}
-            ]
-        }
+        filter = {"Dimensions": {"Key": "SERVICE", "Values": ["Amazon Relational Database Service"]}}
         response = self.getCEResults(dimension, filter)
         if response == {}:
             return results
@@ -209,6 +208,8 @@ class Rds(Service):
         for item in response.get('ResultsByTime'):
             for group in item.get("Groups"):
                 if 'Keys' in group:
+                    if group.get("Keys")[1:2] != [self.region]:
+                        continue
                     key = group.get("Keys")[0]
                     if key in unuse_group:
                         continue

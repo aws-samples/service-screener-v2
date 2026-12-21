@@ -35,7 +35,7 @@ This version of Service Screener may not compatible with the Greater China regio
 - **What goes out.** Besides AWS API calls, the scan makes plain HTTPS GET requests to two public sources. No account data is sent to either.
   - Public AWS RSS feeds (`aws.amazon.com/blogs/.../feed/` and the What's New feed) for the report's best-practice and security-insight content. Add `--disable-content-enrichment 1` to skip them, for offline or no-egress scans.
   - The EC2 scan reads `endoflife.date/api/mssqlserver.json` and `endoflife.date/api/windows-server.json` for SQL Server and Windows Server end-of-life dates. If they cannot be reached, it uses built-in dates.
-- **Cost.** Some checks (EC2, RDS, IAM) and the Cost Optimization Hub page call Cost Explorer, and Cost Explorer bills its API requests. See [docs/COST.md](docs/COST.md).
+- **Cost.** Some checks (EC2, RDS, IAM) and the Cost Optimization Hub page call Cost Explorer, and Cost Explorer bills USD 0.01 per request. A scan sends about 9 per account, whatever the number of regions. Skip them with `--skip-cost-explorer 1`. See [docs/COST.md](docs/COST.md).
 - **Tested before each change.** Pull requests run pytest, Bandit (security lint), the framework and reporter validators, and an end-to-end scan on the local AWS Emulator, with no AWS account. `scripts/local-gate.sh` runs the same checks locally ([how](docs/dev-agents.md#local-gate-all-pr-checks-in-one-run)).
 - **Keep the report private.** ***Important note***: *The generated report has to be hosted locally and MUST NOT be internet accessible*
 - **Report a security issue** through [SECURITY.md](SECURITY.md), not a public issue.

@@ -102,6 +102,7 @@ Most used flags (from `utils/ArguParser.py`):
 | `--sequential` | `1` | No worker pool. Use it on macOS if the scan hangs. |
 | `--workerCounts` | `4` (default) | Parallel workers. |
 | `--disable-custom-pages` | `1` | Skips TA, COH, Findings and Modernize pages. |
+| `--skip-cost-explorer` | `1` | Sends no Cost Explorer request (USD 0.01 each, 9 per account by default). See `docs/COST.md`. |
 
 Boolean flags take `1`, `true` or `yes` (see `CLI_TRUE_KEYWORD_ARRAY` in `constants.py`).
 

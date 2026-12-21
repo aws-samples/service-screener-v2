@@ -2,6 +2,9 @@ import boto3
 import botocore
 
 from services.Evaluator import Evaluator
+from utils import CostExplorer
+
+SKIPPED = [0, 'Not evaluated (--skip-cost-explorer 1)']
 
 class Ec2CostExplorerRecs(Evaluator):
 
@@ -16,6 +19,9 @@ class Ec2CostExplorerRecs(Evaluator):
    # checks
 
     def _checkRIRecommendations(self):
+        if not CostExplorer.enabled():
+            self.results['CEReservedInstance'] = list(SKIPPED)
+            return
         results = {}
         try:
             results = self.ceClient.get_reservation_purchase_recommendation(
@@ -35,6 +41,9 @@ class Ec2CostExplorerRecs(Evaluator):
         return
 
     def _checkSPRecommendations(self):
+        if not CostExplorer.enabled():
+            self.results['CESavingsPlans'] = list(SKIPPED)
+            return
         try:
             results = self.ceClient.get_savings_plans_purchase_recommendation(
                 LookbackPeriodInDays = 'THIRTY_DAYS',
@@ -52,4 +61,4 @@ class Ec2CostExplorerRecs(Evaluator):
             print('Compute Savings Plans recommendation API call is getting the following error:')
             print(e) 
 
-        return 
+        return

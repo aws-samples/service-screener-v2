@@ -115,6 +115,11 @@ class ArguParser:
             "default": False,
             "help": "Skip the scan-start check of the scanning identity's permissions (over-permissive or missing): --skip-role-check 1"
         },
+        'skip-cost-explorer': {
+            "required": False,
+            "default": False,
+            "help": "Skip every Cost Explorer read (USD 0.01 per request; about 9 per account). Drops the EC2/RDS cost charts, the EC2 RI and Savings Plans checks, costAllocationTagsNotActivated and COH rightsizing: --skip-cost-explorer 1"
+        },
         'scan-groups': {
             "required": False,
             "default": None,
