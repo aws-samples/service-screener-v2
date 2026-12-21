@@ -1,4 +1,4 @@
-"""framework_<NAME>.controls: the structured view next to the HTML `details` rows."""
+"""framework_<NAME>.controls: the structured view of the HTML rows the AdminLTE page shows."""
 import glob
 import json
 import os

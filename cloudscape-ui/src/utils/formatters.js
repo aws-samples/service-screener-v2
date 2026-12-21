@@ -4,6 +4,7 @@ import {
   CATEGORY_MAIN, 
   CATEGORY_COLORS,
   CATEGORY_STYLES,
+  CATEGORY_STYLE_OTHER,
   COMPLIANCE_STATUS,
   COMPLIANCE_COLORS,
   IMPACT_TAGS
@@ -33,7 +34,7 @@ export const getCategoryColor = (category) => {
  * @returns {Object} Style object with backgroundColor and color
  */
 export const getCategoryStyle = (category) => {
-  return CATEGORY_STYLES[category] || { backgroundColor: '#545b64', color: 'white' };
+  return CATEGORY_STYLES[category] || CATEGORY_STYLE_OTHER;
 };
 
 /**

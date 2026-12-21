@@ -56,3 +56,19 @@ describe('FindingsPage severity', () => {
     expect(shown).toEqual(['HighCheck', 'MediumCheck', 'LowCheck', 'InfoCheck']);
   });
 });
+
+describe('FindingsPage resource names', () => {
+  it('shows the root user without the <b> tags the scan adds for the old report', () => {
+    const data = { ...DATA, customPage_findings: { findings: [row('rootMfaActive', 'High', 'User::<b>root_id</b>')], suppressed: [] } };
+    const { container } = render(<MemoryRouter initialEntries={['/page/findings']}><FindingsPage data={data} /></MemoryRouter>);
+    expect(container.querySelector('tbody').textContent).toContain('User::root_id');
+    expect(container.querySelector('tbody').textContent).not.toContain('<b>');
+  });
+
+  it('uses pillar tag colours that keep white text readable', () => {
+    const data = { ...DATA, customPage_findings: { findings: [{ ...row('OpsCheck', 'Low', 'r9'), Type: 'Operational Excellence' }], suppressed: [] } };
+    const { container } = render(<MemoryRouter initialEntries={['/page/findings']}><FindingsPage data={data} /></MemoryRouter>);
+    const tag = [...container.querySelectorAll('tbody span')].find(s => s.textContent === 'Operational Excellence');
+    expect(tag.style.backgroundColor).toBe('rgb(179, 80, 10)');
+  });
+});

@@ -9,7 +9,7 @@ import Link from '@cloudscape-design/components/link';
 import SpaceBetween from '@cloudscape-design/components/space-between';
 
 import { formatCategory, countAffectedResources } from '../utils/formatters';
-import { renderHtml } from '../utils/htmlDecoder';
+import { renderHtml, resourceText } from '../utils/htmlDecoder';
 import RemediationSection from './RemediationSection';
 import SeverityBadge from './SeverityBadge';
 
@@ -133,7 +133,7 @@ const FindingDetail = ({ finding }) => {
           <Box variant="awsui-key-label">Affected resources by region</Box>
           <SpaceBetween size="xs">
             {regions.map(region => {
-              const ids = Array.isArray(resources[region]) ? resources[region] : [String(resources[region])];
+              const ids = (Array.isArray(resources[region]) ? resources[region] : [resources[region]]).map(resourceText);
               return (
                 <ExpandableSection
                   key={region}

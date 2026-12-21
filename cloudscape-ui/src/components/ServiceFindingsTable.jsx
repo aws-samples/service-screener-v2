@@ -11,7 +11,7 @@ import StatusIndicator from '@cloudscape-design/components/status-indicator';
 import Table from '@cloudscape-design/components/table';
 
 import { countAffectedResources, formatCategory } from '../utils/formatters';
-import { decodeHtml } from '../utils/htmlDecoder';
+import { decodeHtml, resourceText } from '../utils/htmlDecoder';
 import { getSeverity } from '../utils/severity';
 import { toCsv, downloadCsv } from '../utils/csv';
 import EmptyState from './EmptyState';
@@ -108,7 +108,7 @@ const CSV_COLUMNS = [
     header: 'Resource IDs',
     value: row => Object.entries(row.finding.__affectedResources || {})
       .sort(([a], [b]) => a.localeCompare(b))
-      .flatMap(([region, ids]) => (Array.isArray(ids) ? ids : [ids]).map(id => `${region}:${id}`))
+      .flatMap(([region, ids]) => (Array.isArray(ids) ? ids : [ids]).map(id => `${region}:${resourceText(id)}`))
       .join('; ')
   }
 ];

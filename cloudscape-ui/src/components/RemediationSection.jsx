@@ -16,6 +16,7 @@ import {
 } from '@cloudscape-design/design-tokens';
 
 import { getRemediationForResource, getRiskColor } from '../utils/formatters';
+import { resourceText } from '../utils/htmlDecoder';
 
 /**
  * Renders the remediation block for one finding: the risk badge, one
@@ -46,12 +47,12 @@ const CODE_STYLE = {
 const CommandRow = ({ identifier, remediation, showIdentifier }) => (
   <div>
     {showIdentifier && (
-      <Box variant="small" fontWeight="bold">{identifier}</Box>
+      <Box variant="small" fontWeight="bold">{resourceText(identifier)}</Box>
     )}
     <div style={{ display: 'flex', alignItems: 'flex-start', gap: '4px' }}>
       <pre style={CODE_STYLE}>{remediation.command}</pre>
       <CopyToClipboard
-        copyButtonAriaLabel={`Copy CLI command for ${identifier}`}
+        copyButtonAriaLabel={`Copy CLI command for ${resourceText(identifier)}`}
         copySuccessText="Command copied"
         copyErrorText="Failed to copy command"
         textToCopy={remediation.command}

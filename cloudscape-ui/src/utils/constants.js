@@ -20,14 +20,17 @@ export const CATEGORY_COLORS = {
   O: 'orange'    // Operational Excellence: Orange
 };
 
-// Category custom styles for badges
+// Category custom styles for badges. The tag colour is the same in light and
+// dark mode, so each background keeps white text at 4.5:1 or more (WCAG AA).
 export const CATEGORY_STYLES = {
-  S: { backgroundColor: '#d13212', color: 'white' }, // Security: Red
-  C: { backgroundColor: '#0073bb', color: 'white' }, // Cost Optimization: Blue
-  P: { backgroundColor: '#1d8102', color: 'white' }, // Performance Efficiency: Green
-  R: { backgroundColor: '#f012be', color: 'white' }, // Reliability: Magenta/Pink
-  O: { backgroundColor: '#ff851b', color: 'white' }  // Operational Excellence: Orange
+  S: { backgroundColor: '#d13212', color: 'white' }, // Security: Red, 5.0:1
+  C: { backgroundColor: '#0073bb', color: 'white' }, // Cost Optimization: Blue, 5.0:1
+  P: { backgroundColor: '#1d8102', color: 'white' }, // Performance Efficiency: Green, 5.0:1
+  R: { backgroundColor: '#c7108f', color: 'white' }, // Reliability: Magenta, 5.4:1 (was #f012be, 3.8:1)
+  O: { backgroundColor: '#b3500a', color: 'white' }  // Operational Excellence: Orange, 5.2:1 (was #ff851b, 2.4:1)
 };
+// Tags of a type the UI does not know.
+export const CATEGORY_STYLE_OTHER = { backgroundColor: '#545b64', color: 'white' };
 
 // Compliance status
 export const COMPLIANCE_STATUS = {

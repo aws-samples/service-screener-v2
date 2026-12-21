@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { render, fireEvent, within } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, fireEvent, within, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, Link } from 'react-router';
 
 import FrameworkDetail from '../components/FrameworkDetail';
@@ -81,6 +81,12 @@ describe('FrameworkDetail resource lists (old reports, no controls)', () => {
     expect(container.querySelector('img[data-t]')).toBeNull();
     expect(container.textContent).toContain('<img src=x data-t=a>');
     expect(container.textContent).toContain('&lt;img src=x data-t=b&gt;');
+  });
+
+  it('shows the root user name without the old <b> tags (services/iam/Iam.py)', () => {
+    const { container } = draw(report(describe_('User::&lt;b&gt;root_id&lt;/b&gt;')));
+    expect(container.textContent).toContain('User::root_id');
+    expect(container.textContent).not.toContain('<b>');
   });
 
   it('joins category and rule id into one control id', () => {
@@ -176,6 +182,30 @@ describe('FrameworkDetail with structured controls', () => {
   it('uses the framework code in its own case in the title', () => {
     const { container } = draw(structured());
     expect(container.querySelector('h1').textContent).toBe('Test framework (TeST)');
+  });
+});
+
+describe('FrameworkDetail column widths', () => {
+  const checksHeader = (container) => [...container.querySelectorAll('thead th')]
+    .find(th => th.textContent.includes('Mapped checks'));
+
+  afterEach(() => {
+    vi.useRealTimers();
+    window.innerWidth = 1024;
+  });
+
+  it('gives Mapped checks half the room above 1280 px, again after a window resize', () => {
+    vi.useFakeTimers();
+    window.innerWidth = 1280;
+    const { container } = draw(structured());
+    expect(checksHeader(container).style.width).toBe('290px');
+
+    window.innerWidth = 1440;
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+      vi.advanceTimersByTime(200);
+    });
+    expect(checksHeader(container).style.width).toBe('370px');
   });
 });
 

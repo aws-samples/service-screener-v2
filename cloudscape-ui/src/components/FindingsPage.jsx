@@ -15,6 +15,8 @@ import Button from '@cloudscape-design/components/button';
 import CopyToClipboard from '@cloudscape-design/components/copy-to-clipboard';
 
 import { getRemediationForRow } from '../utils/formatters';
+import { CATEGORY_STYLES, CATEGORY_STYLE_OTHER } from '../utils/constants';
+import { resourceText } from '../utils/htmlDecoder';
 import { getSeverity } from '../utils/severity';
 
 /**
@@ -115,7 +117,7 @@ const FindingsPage = ({ data }) => {
       header: 'Resource ID',
       cell: item => (
         <Box fontSize="body-s" color="text-body-secondary">
-          {item.ResourceID || '-'}
+          {resourceText(item.ResourceID) || '-'}
         </Box>
       ),
       sortingField: 'ResourceID',
@@ -164,7 +166,7 @@ const FindingsPage = ({ data }) => {
               {preview}
             </code>
             <CopyToClipboard
-              copyButtonAriaLabel={`Copy CLI command for ${item.ResourceID || item.Check}`}
+              copyButtonAriaLabel={`Copy CLI command for ${resourceText(item.ResourceID) || item.Check}`}
               copySuccessText="Command copied"
               copyErrorText="Failed to copy command"
               textToCopy={remediation.command}
@@ -438,24 +440,25 @@ const FindingsPage = ({ data }) => {
 };
 
 // Helper functions
+// Same colours as the pillar tags elsewhere (utils/constants.js).
 const getTypeStyle = (type) => {
   switch (type?.toLowerCase()) {
     case 'security':
-      return { backgroundColor: '#d13212', color: 'white' }; // Red
+      return CATEGORY_STYLES.S;
     case 'cost optimization':
     case 'cost ops':
-      return { backgroundColor: '#0073bb', color: 'white' }; // Blue
+      return CATEGORY_STYLES.C;
     case 'performance efficiency':
     case 'performance':
-      return { backgroundColor: '#1d8102', color: 'white' }; // Green
+      return CATEGORY_STYLES.P;
     case 'reliability':
-      return { backgroundColor: '#f012be', color: 'white' }; // Magenta/Pink
+      return CATEGORY_STYLES.R;
     case 'operational excellence':
     case 'operation excellence':
     case 'ops excellence':
-      return { backgroundColor: '#ff851b', color: 'white' }; // Orange
+      return CATEGORY_STYLES.O;
     default:
-      return { backgroundColor: '#545b64', color: 'white' }; // Grey
+      return CATEGORY_STYLE_OTHER;
   }
 };
 

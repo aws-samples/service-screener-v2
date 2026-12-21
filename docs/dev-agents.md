@@ -59,9 +59,11 @@ Code, Codex, Copilot, Amazon Q) and for people.
 
 ### framework_<NAME> in api-full.json
 
-`metadata`, `summary` and `details` keep their old shape. `details` is one
-`[category, section, status, checksHtml, referencesHtml]` row per control.
-`controls` holds the same controls, in the same order, as plain data:
+`metadata` and `summary` keep their old shape. `controls` holds one entry per
+control, in map order, as plain data. Reports made before this had a `details`
+list instead: one `[category, section, status, checksHtml, referencesHtml]` row
+per control. The UI still reads `details` when `controls` is missing; the scan
+no longer writes it (the AdminLTE framework page keeps the HTML).
 
 ```json
 {"id": "CloudTrail.1", "title": "", "category": "CloudTrail.", "section": "1", "status": -1,
@@ -76,10 +78,10 @@ Code, Codex, Copilot, Amazon Q) and for people.
   `FND01-BP01 <title>`), so SOC2 and WAFS2027 have one; else the map's optional
   top-level `titles` object (section key -> title; IRDAI). WAFS takes it from the
   WA Tool lens when the scan can read it. Empty string when unknown.
-- `status`: `1` compliant, `-1` need attention, `0` not available (same as `details[2]`).
+- `status`: `1` compliant, `-1` need attention, `0` not available (same as the old `details[2]`).
 - `checks[].status`: `fail`, `pass` or `notRun` (base frameworks: a check of a scanned
   service that is not in the failure summary counts as passed; a check of a service
-  the scan did not cover is `notRun`, while `details` shows it as passed); WAFS2027 uses its outcomes (`fail`, `pass`,
+  the scan did not cover is `notRun`, while the AdminLTE page shows it as passed); WAFS2027 uses its outcomes (`fail`, `pass`,
   `notEvaluated`, `unreadable`, `suppressed`, `notRun`, `evidence`). `$length` entries
   have `check: "$length"`. Affected resources stay in `<service>.summary.<check>`.
 - `references`: links of the failed checks, deduped by URL, first title kept.

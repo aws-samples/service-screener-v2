@@ -10,11 +10,14 @@ How to cut a release: [docs/RELEASING.md](docs/RELEASING.md).
 
 ### Added
 
-- `api-full.json`: each `framework_<NAME>` has a new `controls` list with the control id, title (SOC2, WAFS2027, IRDAI; WAFS with WA Tool access), status, mapped `{service, check, status}` and references as `{title, url}`. The old `details` rows are unchanged. Shape in `docs/dev-agents.md`.
+- `api-full.json`: each `framework_<NAME>` has a new `controls` list with the control id, title (SOC2, WAFS2027, IRDAI; WAFS with WA Tool access), status, mapped `{service, check, status}` and references as `{title, url}`. It replaces the old `details` HTML rows (see Changed). Shape in `docs/dev-agents.md`.
 
 ### Changed
 
 - Cloudscape framework pages: the control table comes first and the charts sit in one collapsed section. The Control column shows `CloudTrail.1` (with its title when the map has one); failed checks link to their findings, and every check shows its status (Not run, Passed, ...). References are a short list of links with their site, each once, with "Show more". "Not Available" is now "Not assessed", with help. The Framework overview drops the summed "Overall Compliance" figure, sorts, and colours each rate by threshold. Reports without `controls` still render.
+- `api-full.json`: `framework_<NAME>` no longer has the `details` HTML rows; `controls` holds the same controls. On a 47-service emulator scan the file drops from 3.7 MB to 2.6 MB with the default 9 frameworks, and from 5.1 MB to 3.1 MB with all 13. The AdminLTE framework pages still show the HTML, and the Cloudscape UI still reads `details` in older reports.
+- Cloudscape framework pages: columns can be resized, and References is wider: at least 200 px, it takes the space left over (220 px at a 1280 px window, 299 px at 1440; was about 120-175 and 185-215). Above 1280 px, Mapped checks gets half of the extra room; the widths follow a window resize.
+- Cloudscape UI: the Reliability and Ops Excellence pillar tags are darker (`#c7108f`, `#b3500a`), so white text on them is 5.4:1 and 5.2:1 (was 3.8:1 and 2.4:1) in light and dark mode.
 - Cloudscape UI: breadcrumbs on service and framework pages; framework names keep their case (RMiT). The side navigation opens again when the window grows back to desktop width, the top navigation stays in view, and a new page starts at the top (the GuardDuty page could show without either navigation).
 - **Python 3.13 or newer is now required** (was 3.10). `setup.py` sets `python_requires='>=3.13'`; `scripts/install.sh` and `scripts/local-gate.sh` refuse an older Python and say which version they found. CI still tests 3.13, 3.14 and 3.15.
 - Dependencies held back for Python 3.10 are bumped: `python-dateutil` 2.9.0.post0 -> 4.0.0, `hypothesis` 6.168.5 -> 6.177.1.
@@ -29,6 +32,7 @@ How to cut a release: [docs/RELEASING.md](docs/RELEASING.md).
 
 ### Fixed
 
+- Cloudscape UI: the root user shows as `User::root_id`, not `User::<b>root_id</b>`, on the Findings page, the service split panel, CSV exports and old-report framework pages. The AdminLTE report shows it in bold again (IAM page, Findings page, framework pages) instead of showing the `<b>` tags as text; any other markup in a resource name is still escaped.
 - `--ztestmode yes`, `y`, `true` (and a real `True` or `1`) now also skip the CustomPage build in the fallback output path; it used to check only for `'1'`. Every on/off flag in `main.py` and `Screener.py` now goes through one helper, `utils/RunOptions.isTrue()`; the accepted values are unchanged.
 - A repeat scan with a matching checkpoint and no terminal on stdin (scheduler, MCP, CI) no longer crashes with `EOFError` at the resume prompt. It starts a fresh scan, the same as `--resume 0`, and prints one line saying so. Pass `--resume 1` to resume. Interactive runs still ask.
 - **EKS:** a cluster deleted between `list_clusters` and `describe_cluster` (or `list_tags_for_resource`) no longer fails the whole EKS scan. That cluster is skipped with one info line; the other clusters are still scanned.

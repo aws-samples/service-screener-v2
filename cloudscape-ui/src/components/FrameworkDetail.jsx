@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useParams } from 'react-router';
 import { useCollection } from '@cloudscape-design/collection-hooks';
 import Container from '@cloudscape-design/components/container';
@@ -20,7 +20,7 @@ import ProgressBar from '@cloudscape-design/components/progress-bar';
 import StatusIndicator from '@cloudscape-design/components/status-indicator';
 
 import { getFrameworkData } from '../utils/dataLoader';
-import { decodeHtml } from '../utils/htmlDecoder';
+import { decodeHtml, resourceText } from '../utils/htmlDecoder';
 import { formatServiceName } from '../utils/formatters';
 import { findingsLinkFor } from './FindingsByCheckPage';
 import {
@@ -101,7 +101,7 @@ const CheckLine = ({ check, data }) => {
       {check.resources?.length > 0 && (
         <Box padding={{ left: 'l' }} color="text-body-secondary" fontSize="body-s">
           {check.resources.map((r, j) => (
-            <div key={j}>{r.region !== null && <b>[{r.region}]</b>}{r.names}</div>
+            <div key={j}>{r.region !== null && <b>[{r.region}]</b>}{resourceText(r.names)}</div>
           ))}
         </Box>
       )}
@@ -161,12 +161,31 @@ export const ReferenceList = ({ references }) => {
 
 const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
+// Window width, updated 150 ms after a resize stops.
+const useWindowWidth = () => {
+  const [width, setWidth] = useState(window.innerWidth);
+  useEffect(() => {
+    let timer;
+    const onResize = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setWidth(window.innerWidth), 150);
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('resize', onResize);
+    };
+  }, []);
+  return width;
+};
+
 /**
  * FrameworkDetail: one compliance framework, control table first, charts collapsed below.
  */
 const FrameworkPage = ({ data, frameworkName }) => {
   const frameworkData = getFrameworkData(data, frameworkName);
   const [statusFilter, setStatusFilter] = useState('all');
+  const windowWidth = useWindowWidth();
 
   const { metadata, summary } = frameworkData || {};
   const label = frameworkLabel(data, frameworkName);
@@ -247,20 +266,29 @@ const FrameworkPage = ({ data, frameworkName }) => {
     document.body.removeChild(a);
   };
 
+  // Resizable columns keep these widths; References, the last one, takes what is left.
+  // Above 1280 px half of the extra room goes to Mapped checks, so long check names
+  // do not break there while References is wide and empty. The table reads widths
+  // only when it mounts, so it is keyed on checksWidth and redrawn after a window
+  // resize; a column the user dragged goes back to these widths then.
+  const checksWidth = 290 + Math.round(Math.min(300, Math.max(0, (windowWidth - 1280) / 2)));
+
   const columnDefinitions = [
     {
       id: 'control',
       header: 'Control',
       cell: r => <Box fontWeight="bold">{controlLabel(r)}</Box>,
       sortingComparator: byId,
-      width: 260
+      width: 140,
+      minWidth: 120
     },
     {
       id: 'category',
       header: 'Category',
       cell: r => r.category.replace(/\.$/, ''),
       sortingField: 'category',
-      width: 140
+      width: 120,
+      minWidth: 100
     },
     {
       id: 'status',
@@ -270,7 +298,8 @@ const FrameworkPage = ({ data, frameworkName }) => {
         return <span style={{ whiteSpace: 'nowrap' }}><StatusIndicator type={s.type}>{s.label}</StatusIndicator></span>;
       },
       sortingComparator: (a, b) => (STATUS_RANK[a.status] ?? 1) - (STATUS_RANK[b.status] ?? 1),
-      width: 170
+      width: 140,
+      minWidth: 130
     },
     {
       id: 'checks',
@@ -278,13 +307,15 @@ const FrameworkPage = ({ data, frameworkName }) => {
       cell: r => r.checks.length > 0
         ? <MappedChecks checks={r.checks} data={data} />
         : (r.legacyHtml ? <LegacyText html={r.legacyHtml} /> : <Box color="text-status-inactive">No mapped check</Box>),
-      width: 420
+      width: checksWidth,
+      minWidth: 200
     },
     {
       id: 'references',
       header: 'References',
       cell: r => <ReferenceList references={r.references} />,
-      width: 260
+      width: 220,
+      minWidth: 200
     }
   ];
 
@@ -303,9 +334,11 @@ const FrameworkPage = ({ data, frameworkName }) => {
       </Header>
 
       <Table
+        key={checksWidth}
         {...collectionProps}
         columnDefinitions={columnDefinitions}
         items={items}
+        resizableColumns
         variant="container"
         header={
           <Header

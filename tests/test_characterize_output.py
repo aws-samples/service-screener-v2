@@ -164,8 +164,11 @@ def test_framework_data_only_on_the_legacy_path(env):
     gen.frameworks = ['MSR']
     gen._generate_legacy()
     legacy = json.loads((out / 'api-full.json').read_text())
-    assert set(legacy['framework_MSR']) == {'metadata', 'summary', 'details', 'controls'}
-    assert len(legacy['framework_MSR']['controls']) == len(legacy['framework_MSR']['details'])
+    # No `details`: its HTML rows are only for the AdminLTE page (MSR.html).
+    assert set(legacy['framework_MSR']) == {'metadata', 'summary', 'controls'}
+    with open(os.path.join(os.path.dirname(__file__), '..', 'frameworks', 'MSR', 'map.json')) as f:
+        msr_map = json.load(f)['mapping']
+    assert len(legacy['framework_MSR']['controls']) == sum(len(s) for s in msr_map.values())
     assert (out / 'MSR.html').exists()
 
     Screener.generateScreenerOutput(CONTEXTS, False, ['us-east-1'], False)

@@ -150,17 +150,20 @@ The UI expects data in `window.__REPORT_DATA__` with this structure:
       "description": "Framework Description"
     },
     "summary": {
-      "compliant": 10,
-      "non_compliant": 5,
-      "not_applicable": 2
+      "mcn": [2, 10, 5],
+      "stats": { "Category": [2, 10, 5] }
     },
-    "details": [
+    // One entry per control; shape in docs/dev-agents.md. Older reports have
+    // `details` (HTML rows) instead, which the UI still reads.
+    "controls": [
       {
-        "controlId": "MSR-001",
-        "controlName": "Control Name",
-        "service": "s3",
-        "status": "COMPLIANT|NON_COMPLIANT|NOT_APPLICABLE",
-        "findingCount": 5
+        "id": "S3.1",
+        "title": "",
+        "category": "S3.",
+        "section": "1",
+        "status": -1,
+        "checks": [{ "service": "s3", "check": "BucketEncryption", "status": "fail" }],
+        "references": [{ "title": "AWS Docs", "url": "https://docs.aws.amazon.com/..." }]
       }
     ]
   },

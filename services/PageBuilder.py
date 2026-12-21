@@ -283,7 +283,8 @@ $(document).ready(function() {
             resHtml.append(f"<dd class='detail-regions'>{escape(str(region))}: ")
             for identifier in resource:
                 href = escape(quote(f"{self.service}-{identifier}", safe=':/@'))
-                items.append(f"<a href='#{href}'>{escape(str(identifier))}</a>")
+                # escapeFindingValue: a bare <b> (the IAM root user) stays bold, not text.
+                items.append(f"<a href='#{href}'>{escapeFindingValue(identifier)}</a>")
             resHtml.append(" | ".join(items))
             resHtml.append("</dd>")
 
@@ -967,7 +968,7 @@ $('#changeAcctId').change(function(){
                 if previousCategory != category and category != '' and count % 2 == 0:
                     items.append([])
 
-                item = self.generateCard(pid=escape(self.getHtmlId(identifierx)), html=tab, cardClass='warning', title=self.generateTitleWithCategory(count, escape(identifier), escape(category)), titleBadge='', collapse=False, noPadding=True)
+                item = self.generateCard(pid=escape(self.getHtmlId(identifierx)), html=tab, cardClass='warning', title=self.generateTitleWithCategory(count, escapeFindingValue(identifier), escape(category)), titleBadge='', collapse=False, noPadding=True)
                 items.append([item, ''])
 
                 previousCategory = category

@@ -244,13 +244,15 @@ class OutputGenerator:
                     
                     # Add framework data to api_result_array for Cloudscape UI
                     framework_key = f"framework_{framework}"
-                    api_result_array[framework_key] = {
+                    fw_entry = {
                         'metadata': o.framework.getMetaData(),
                         'summary': o.framework.generateGraphInformation(),
-                        'details': o.framework.generateMappingInformation(),
-                        # Set by the generateMappingInformation call above.
-                        'controls': o.framework.controls
                     }
+                    # Fills o.framework.controls. Its HTML rows (the old `details`)
+                    # are only for the AdminLTE page buildPage() already wrote.
+                    o.framework.generateMappingInformation()
+                    fw_entry['controls'] = o.framework.controls
+                    api_result_array[framework_key] = fw_entry
                     _info(f"Added framework data for {framework} to API")
                 else:
                     print(framework + " GATECHECK==FALSE")
