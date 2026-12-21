@@ -1,6 +1,6 @@
 # Third-party licences
 
-Service Screener v2 2.6.0 is licensed under Apache-2.0 ([LICENSE](../LICENSE)).
+Service Screener v2 2.7.0 is licensed under Apache-2.0 ([LICENSE](../LICENSE)).
 The AdminLTE notice is in [NOTICE](../NOTICE).
 
 This file lists the direct dependencies and their licences. Their own dependencies
