@@ -100,7 +100,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/MultiFactorAuthenticationDelete.html"
 	},
 	"EnableTrailS3BucketLifecycle": {
-		"category": "CO",
+		"category": "C",
 		"^description": "You have not configured lifecycle policies for objects in {$COUNT} CloudTrail buckets. Lifecycle configuration is a set of rules that define actions that Amazon S3 applies to a group of objects. This will save you cost by moving infrequently accessed objects to lower cost storage tiers and expiring objects that are no longer needed.",
 		"shortDesc": "Enable S3 Bucket Lifecycle",
 		"criticality": "M",

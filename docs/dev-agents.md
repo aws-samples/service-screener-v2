@@ -133,7 +133,7 @@ Checked by `scripts/validate_reporter.py`:
 
 | Field | Required | Values |
 |---|---|---|
-| `category` | yes | One or more of `S R O P C T`, no repeats. First letter is the main pillar. `T` = custom page, alone. |
+| `category` | yes | Exactly one of `S R O P C T` (one pillar per rule; `RS` is rejected). `T` = custom page. |
 | `^description` | yes | Long text. Use `{$COUNT}` for the number of failing resources. |
 | `shortDesc` | yes | Short label. |
 | `criticality` | yes | One of `H`, `M`, `L`, `I`. |

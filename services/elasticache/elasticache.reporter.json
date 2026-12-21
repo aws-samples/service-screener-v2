@@ -19,7 +19,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Clusters.Modify.html"
 	},
 	"EngineVersion": {
-		"category": "SP",
+		"category": "S",
 		"^description": "There are {$COUNT} instances/clusters are not running on the latest engine. Refer to the individual engine changelog in the references.",
 		"shortDesc": "Upgrade to latest engine version",
 		"criticality": "M",
@@ -36,7 +36,7 @@
 		"remediation_doc": null
 	},
 	"EngineVersionUnlisted": {
-		"category": "SP",
+		"category": "S",
 		"^description": "There are {$COUNT} instances/clusters running on an unlisted engine version. Refer to the individual engine changelog in the references.",
 		"shortDesc": "Upgrade to supported engine version",
 		"criticality": "H",
@@ -53,7 +53,7 @@
 		"remediation_doc": null
 	},
 	"LatestInstance": {
-		"category": "PCS",
+		"category": "P",
 		"^description": "You have {$COUNT} instances still using older instance types. If there are no Reserved Instances tied to older generation of instance class, then you should consider upgrading your instance type to use latest instance class families - r5, m5, t3, m6g, and r6g. Latest instance classes (for the same size of instance) often offer better performance either at same or lesser cost. Changing the instance class will cause some downtime.",
 		"shortDesc": "Upgrade to latest instance",
 		"criticality": "M",
@@ -70,7 +70,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/CacheNodes.SupportedTypes.html"
 	},
 	"RInstanceType": {
-		"category": "PCS",
+		"category": "P",
 		"^description": "You have {$COUNT} instances not running on R instance (Memory-Optimised). It is recommended to use R instance for better performance over cost efficiency. (Only flagged this when you are running instance with more than 8GB ram)",
 		"shortDesc": "Use R instance type",
 		"criticality": "L",

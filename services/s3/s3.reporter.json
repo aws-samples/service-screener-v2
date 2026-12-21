@@ -113,7 +113,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/MultiFactorAuthenticationDelete.html"
 	},
 	"BucketVersioning": {
-		"category": "RS",
+		"category": "R",
 		"^description": "You have not enabled versioning on {$COUNT} buckets. Versioning in Amazon S3 is a means of keeping multiple variants of an object in the same bucket. You can use the S3 Versioning feature to preserve, retrieve, and restore every version of every object stored in your buckets.With versioning you can recover more easily from both unintended user actions and application failures.",
 		"shortDesc": "Enable Versioning",
 		"criticality": "L",
@@ -146,7 +146,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html"
 	},
 	"BucketReplication": {
-		"category": "RS",
+		"category": "R",
 		"^description": "You have not enabled bucket replication on {$COUNT} buckets. Replication enables automatic, asynchronous copying of objects across Amazon S3 buckets.",
 		"shortDesc": "Enable Bucket Replication",
 		"criticality": "I",
@@ -162,7 +162,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html"
 	},
 	"CrossRegionReplication": {
-		"category": "RS",
+		"category": "R",
 		"^description": "You have not enabled cross-region replication on {$COUNT} buckets. Replication enables automatic, asynchronous copying of objects across Amazon S3 buckets.",
 		"shortDesc": "Enable Bucket Replication",
 		"criticality": "I",
@@ -178,7 +178,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication.html"
 	},
 	"EventNotification": {
-		"category": "OS",
+		"category": "O",
 		"^description": "When you enable S3 Event Notifications, you receive alerts when specific events occur that impact your S3 buckets. For example, you can be notified of object creation, object removal, and object restoration. These notifications can alert relevant teams to accidental or intentional modifications that may lead to unauthorized data access.",
 		"shortDesc": "Enable Event Notification",
 		"criticality": "I",
@@ -194,7 +194,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/EventNotifications.html"
 	},
 	"BucketLifecycle": {
-		"category": "CO",
+		"category": "C",
 		"^description": "You have not configured lifecycle policies for objects in {$COUNT} buckets. Lifecycle configuration is a set of rules that define actions that Amazon S3 applies to a group of objects. This will save you cost by moving infrequently accessed objects to lower cost storage tiers and expiring objects that are no longer needed.",
 		"shortDesc": "Configure Lifecycle Policies",
 		"criticality": "M",
@@ -226,7 +226,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/ServerLogs.html"
 	},
 	"ObjectsInIntelligentTier": {
-		"category": "CO",
+		"category": "C",
 		"^description": "Your objects in {$COUNT} S3 buckets are not in S3 Intelligent Tier. The S3 Intelligent-Tiering storage class is designed to optimize storage costs by automatically moving data to the most cost-effective access tier when access patterns change. For a small monthly object monitoring and automation charge, S3 Intelligent-Tiering monitors access patterns and automatically moves objects that have not been accessed to lower-cost access tiers. Unless all your objects are very frequently accessed, or the data lifecycle is very clearly known and defined, it is considered best practice to store your objects in Intelligent Tier. A general purpose bucket can now set Intelligent-Tiering as its default storage class, so uploads without a storage class header land in Intelligent-Tiering. The check reads that bucket default first and samples up to 10 objects; use a lifecycle transition to move existing objects.",
 		"shortDesc": "Set Intelligent-Tiering as the bucket default storage class",
 		"criticality": "L",
@@ -325,7 +325,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/transfer-acceleration.html"
 	},
 	"CloudWatchRequestMetrics": {
-		"category": "OS",
+		"category": "O",
 		"^description": "You have not enabled CloudWatch request metrics on {$COUNT} buckets. CloudWatch request metrics provide visibility into S3 bucket operations, including request counts, latency, and error rates. These metrics enable proactive monitoring, security incident detection, cost optimization, and compliance auditing. Enabling request metrics helps identify unusual access patterns and supports operational troubleshooting.",
 		"shortDesc": "Enable CloudWatch Request Metrics",
 		"criticality": "L",
@@ -378,7 +378,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/serv-side-encryption.html"
 	},
 	"StorageLens": {
-		"category": "CO",
+		"category": "C",
 		"^description": "S3 Storage Lens is not enabled for your AWS account. Storage Lens provides organization-wide visibility into S3 storage usage, activity trends, and cost optimization opportunities. It helps identify unused buckets, optimize storage classes, track storage growth, and improve security posture. The free tier includes basic metrics, while advanced metrics provide additional insights. Enabling Storage Lens helps reduce costs and improve operational efficiency.",
 		"shortDesc": "Enable S3 Storage Lens",
 		"criticality": "I",
@@ -535,7 +535,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/macie/latest/user/discovery-asdd-account-manage.html"
 	},
 	"s3ReplicationNoMetrics": {
-		"category": "RS",
+		"category": "R",
 		"^description": "{$COUNT} S3 buckets replicate objects without S3 Replication metrics enabled. Without metrics (and S3 Replication Time Control, which requires them) you cannot see pending bytes, replication latency or failed operations, so a broken replication path that your recovery plan depends on can go unnoticed.",
 		"shortDesc": "Enable S3 Replication metrics",
 		"criticality": "L",
@@ -552,7 +552,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/repl-metrics.html"
 	},
 	"s3VersionedNoNoncurrentExpiry": {
-		"category": "CS",
+		"category": "C",
 		"^description": "{$COUNT} versioned S3 buckets have no lifecycle rule that expires noncurrent object versions. Every overwritten or deleted object is retained indefinitely, which increases cost and keeps data (including data you intended to delete) beyond its required retention period. Add a NoncurrentVersionExpiration rule that matches your retention requirements. A bucket with no lifecycle configuration at all is also reported under BucketLifecycle; this check additionally flags versioned buckets whose lifecycle rules only handle current objects.",
 		"shortDesc": "Expire noncurrent object versions",
 		"criticality": "L",

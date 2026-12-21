@@ -290,7 +290,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_groups_manage_delete.html"
 	},
 	"unusedRole": {
-		"category": "OS",
+		"category": "O",
 		"^description": "You have {$COUNT} unused roles in your account. Review the necessities of these roles, and delete them if no longer necessary. By removing unused roles, you can simplify monitoring and improve your security posture.",
 		"shortDesc": "Review & remove inactive roles",
 		"criticality": "L",
@@ -518,7 +518,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-aws-console-sign-in-events.html"
 	},
 	"hasOrganization": {
-		"category": "SO",
+		"category": "S",
 		"^description": "This AWS account is not belong to any AWS organization. Recommend to separate workloads using accounts. Establish common guardrails and isolation between environments (such as production, development, and test) and workloads through a multi-account strategy. Account-level separation is strongly recommended, as it provides a strong isolation boundary for security, billing, and access. We need to have an account structure that isolates cloud operations, unrelated workloads, and environments into separate accounts, increasing security across the cloud infrastructure.",
 		"shortDesc": "Setup AWS Organization",
 		"criticality": "H",
@@ -1830,7 +1830,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_manage-edit.html"
 	},
 	"marketplaceSubscribeWildcard": {
-		"category": "SC",
+		"category": "S",
 		"^description": "{$COUNT} customer managed or inline policy(ies) allow <b>aws-marketplace:Subscribe</b> on all resources (Resource \"*\"). The holder can subscribe to any AWS Marketplace product, including paid third-party models used through Amazon Bedrock, which can add cost and unapproved AI use. A conditional Allow is still reported because the resource scope stays open. Allow Subscribe only for approved product IDs, or remove it.",
 		"shortDesc": "Do not allow Marketplace Subscribe on all resources",
 		"criticality": "M",

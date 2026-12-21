@@ -1,6 +1,6 @@
 {
 	"lambdaURLInUsed": {
-		"category": "SO",
+		"category": "S",
 		"^description": "Function URLs: {$COUNT} of your Lambda URL are enabled. Please make sure it's used with caution and proper security configuration.",
 		"downtime": 0,
 		"slowness": 0,

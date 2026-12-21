@@ -96,7 +96,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/redshift/latest/mgmt/db-auditing-console.html"
 	},
 	"AutomaticUpgrades": {
-		"category": "SO",
+		"category": "S",
 		"^description": "Enabling automatic major version upgrades ensures that the latest major version updates to Amazon Redshift clusters are installed during the maintenance window. These updates might include security patches and bug fixes. Keeping up to date with patch installation is an important step in securing systems.",
 		"shortDesc": "Enable automatic upgrades",
 		"criticality": "M",

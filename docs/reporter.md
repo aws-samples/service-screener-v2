@@ -9,7 +9,7 @@ This file is validated in CI by `scripts/validate_reporter.py` (`.github/workflo
 ```json
 {
 	"<CHECK_NAME>": {
-		"category": "<ENUM>",       // REQUIRED, one or more of: O, S, R, P, C, T
+		"category": "<ENUM>",       // REQUIRED, exactly one of: O, S, R, P, C, T
 		"^description": "<string>", // REQUIRED
 		"shortDesc": "<string>",    // REQUIRED in practice — see note below
 		"criticality": "<ENUM>",    // REQUIRED, single value: I, L, M, H
@@ -44,9 +44,9 @@ The object key. Must exactly match the check name a driver writes into `self.res
 
 ### category
 `Required: Yes`
-`Type: ENUM (combination)`
+`Type: ENUM (single letter)`
 
-Indicates which [AWS Well-Architected Framework pillar(s)](https://aws.amazon.com/architecture/well-architected/) this check relates to. Value is a string of one or more of these letters, with **no repeats**:
+Indicates which [AWS Well-Architected Framework pillar](https://aws.amazon.com/architecture/well-architected/) this check relates to. Each check has **exactly one** pillar, so the value is one of these letters:
 
 - `O`: Operational Excellence
 - `S`: Security
@@ -55,14 +55,14 @@ Indicates which [AWS Well-Architected Framework pillar(s)](https://aws.amazon.co
 - `C`: Cost Optimization
 - `T`: Custom/template page — excluded from pillar scoring (see below)
 
-The **first character** is the main pillar; it drives severity roll-ups and dashboard scoring in `Reporter.py`. Any characters after the first are secondary pillars the check also touches.
+The pillar drives severity roll-ups and dashboard scoring in `Reporter.py`. Values with two or more letters (such as `"RS"`) are rejected by `scripts/validate_reporter.py`; when a check touches several pillars, pick the main one.
 
 Examples:
-- `"category": "RS"` — Reliability (main) and Security (secondary).
-- `"category": "CPO"` — Cost Optimization (main), Performance Efficiency and Operational Excellence (secondary).
-- `"category": "S"` — Security only.
+- `"category": "R"` — Reliability.
+- `"category": "C"` — Cost Optimization.
+- `"category": "S"` — Security.
 
-`T` is special: `Reporter.py` skips any check whose main category is `T` when building criticality/category dashboard aggregates and Well-Architected pillar mapping (`getSummary()` checks `if mainCategory == 'T': continue`). Use `T` only for informational/custom-page content that isn't a security or operational finding — e.g. usage stats or "consider migrating to X" advisory notes — not for real findings. Because of this, `T` should never be combined with other pillar letters; keep it as a standalone `"category": "T"`.
+`T` is special: `Reporter.py` skips any check whose category is `T` when building criticality/category dashboard aggregates and Well-Architected pillar mapping (`getSummary()` checks `if mainCategory == 'T': continue`). Use `T` only for informational/custom-page content that isn't a security or operational finding — e.g. usage stats or "consider migrating to X" advisory notes — not for real findings.
 
 ### ^description
 `Required: Yes`
@@ -196,7 +196,7 @@ Example: `"remediation_doc": "https://docs.aws.amazon.com/AmazonS3/latest/usergu
 ```json
 {
 	"MultiAZ": {
-		"category": "RO",
+		"category": "R",
 		"^description": "High Availability: You have {$COUNT} production instances/clusters which are not configured to be tolerant to issues in an Availability Zone. Reconfigure production RDS instances to Multi-AZ. For Aurora clusters, have at least 2 instances (each in a different availability zone). Enabling multi-AZ for RDS cluster and adding another instance will lead to additional cost. Converting single-AZ instance to multi-AZ instance will avoid downtime but you can experience performance impact. You should perform this operation during off-peak hours. You can also create a multi-AZ read replica and then perform a failover.",
 		"downtime": -1,
 		"slowness": -1,
@@ -213,7 +213,7 @@ Example: `"remediation_doc": "https://docs.aws.amazon.com/AmazonS3/latest/usergu
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.DBInstance.Modifying.html"
 	},
 	"EngineVersionMajor": {
-		"category": "SP",
+		"category": "S",
 		"^description": "Version Currency: {$COUNT} of your instances/clusters are on an older engine version. Upgrade to the latest version to get access to new features. You should perform proper testing before upgrading the production environment. There are different options to perform a major version upgrade and your choice will depend on architecture, schema, and workload. If you choose to upgrade by setting up replication, you may incur additional cost for replication (e.g. when using DMS) and for the additional instance.",
 		"downtime": 1,
 		"slowness": 0,
@@ -251,7 +251,7 @@ A boilerplate copy lives at `utils/services-template/service.reporter.json` and 
 ```json
 {
 	"CHECKNAME": {
-		"category": "OSRPC",
+		"category": "S",
 		"^description": "Sample {$COUNT} description",
 		"downtime": -1,
 		"slowness": -1,
@@ -271,4 +271,4 @@ A boilerplate copy lives at `utils/services-template/service.reporter.json` and 
 
 ## Validating changes
 
-Run `python scripts/validate_reporter.py [file ...]` (no args validates every `*.reporter.json` under the repo) before committing. It checks that `category`, `^description`, `shortDesc`, and `criticality` are present, that `category` only contains `S/R/O/P/C/T` with no duplicate letters, that `criticality` is one of `I/L/M/H`, and that the three remediation keys follow the rules above. This same check runs in CI (`.github/workflows/validate-reporter.yml`) against any changed `*.reporter.json` file in a PR.
+Run `python scripts/validate_reporter.py [file ...]` (no args validates every `*.reporter.json` under the repo) before committing. It checks that `category`, `^description`, `shortDesc`, and `criticality` are present, that `category` is exactly one of `S/R/O/P/C/T`, that `criticality` is one of `I/L/M/H`, and that the three remediation keys follow the rules above. This same check runs in CI (`.github/workflows/validate-reporter.yml`) against any changed `*.reporter.json` file in a PR.

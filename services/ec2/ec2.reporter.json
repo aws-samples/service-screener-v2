@@ -1,6 +1,6 @@
 {
 	"EC2NewGen": {
-		"category": "CP",
+		"category": "C",
 		"^description": "Instance Type Currency: {$COUNT} of your instances are running in an older generation of instance type. Upgrade to the latest generation of instance type to gain better perfomance and lower cost.",
 		"downtime": 1,
 		"slowness": 0,
@@ -324,7 +324,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/Using_Tags.html"
 	},
 	"EC2AMD": {
-		"category": "CP",
+		"category": "C",
 		"^description": "EC2 instance family with AMD chips: {$COUNT} of your instances can change to intance type powered by AMD chips",
 		"downtime": 1,
 		"slowness": 0,
@@ -341,7 +341,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-resize.html"
 	},
 	"EC2Graviton": {
-		"category": "CP",
+		"category": "C",
 		"^description": "EC2 instance family with Graviton chips: {$COUNT} of your instances can change to instance type powered by Graviton chips.",
 		"downtime": 1,
 		"slowness": 0,
@@ -390,7 +390,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-encryption.html"
 	},
 	"EBSNewGen": {
-		"category": "CP",
+		"category": "C",
 		"^description": "Storage Type Currency: {$COUNT} of EBS volumes are on an older storage type. Upgrade to latest generation of storage type to gain better performance and lower cost",
 		"downtime": 1,
 		"slowness": 1,
@@ -422,7 +422,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-deleting-volume.html"
 	},
 	"EBSSnapshot": {
-		"category": "RO",
+		"category": "R",
 		"^description": "Storage Snapshot: {$COUNT} of EBS has no snapshot(s) available. Enable regular backups to prevent data loss.",
 		"downtime": 0,
 		"slowness": 0,
@@ -743,7 +743,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html"
 	},
 	"ComputeOptimizerEnabled": {
-		"category": "CP",
+		"category": "C",
 		"^description": "Compute Optimizer Not Enabled: Compute Optimizer of your account is not enabled. Enable Compute Optimizer to get resources recommendations.",
 		"downtime": 0,
 		"slowness": 0,
@@ -1323,7 +1323,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scaling-cooldowns.html"
 	},
 	"ComputeOptimizerEnhancedMetrics": {
-		"category": "CP",
+		"category": "C",
 		"^description": "Compute Optimizer Enhanced Metrics: Enhanced infrastructure metrics are not enabled for Compute Optimizer. Enable enhanced metrics for better optimization recommendations with 93-day analysis period.",
 		"downtime": 0,
 		"slowness": 0,
@@ -1371,7 +1371,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/InstanceStorage.html"
 	},
 	"ComputeOptimizerRightsizingPrefs": {
-		"category": "CP",
+		"category": "C",
 		"^description": "Compute Optimizer Rightsizing Preferences: Rightsizing recommendation preferences have not been customized. Customize preferences to get more accurate rightsizing recommendations for your workloads.",
 		"downtime": 0,
 		"slowness": 0,
@@ -1969,7 +1969,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-transit-gateways.html#tgw-modifying"
 	},
 	"clientVpnConnectionLoggingDisabled": {
-		"category": "SO",
+		"category": "S",
 		"^description": "Client VPN connection logging: in {$COUNT} region(s), Client VPN endpoint(s) do not log client connections. Without connection logs you cannot tell who connected, from where and when, which slows down incident response. Turn on connection logging to a CloudWatch Logs log group.",
 		"downtime": 0,
 		"slowness": 0,
@@ -2355,7 +2355,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html"
 	},
 	"elbNoListeners": {
-		"category": "OC",
+		"category": "O",
 		"^description": "Load balancer without listeners: {$COUNT} Application, Network or Gateway Load Balancer(s) have no listener, so they serve no traffic but are still billed. Add a listener or delete the load balancer.",
 		"downtime": 0,
 		"slowness": 0,

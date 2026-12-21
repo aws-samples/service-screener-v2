@@ -331,8 +331,6 @@ class Reporter:
             category = self._getConfigValue(check, 'category')
             if category:
                 self.cardSummary[check]['__categoryMain'] = category[0]
-                if len(category) > 1:
-                    self.cardSummary[check]['__categorySub'] = category[1:]
                 
                 del self.cardSummary[check]['category']
             
@@ -388,8 +386,6 @@ class Reporter:
             category = self._getConfigValue(check, 'category')
             if category:
                 self.suppressedCardSummary[check]['__categoryMain'] = category[0]
-                if len(category) > 1:
-                    self.suppressedCardSummary[check]['__categorySub'] = category[1:]
                 
                 if 'category' in self.suppressedCardSummary[check]:
                     del self.suppressedCardSummary[check]['category']
@@ -461,8 +457,6 @@ class Reporter:
             category = arr['category']
             if category:
                 arr['__categoryMain'] = category[0]
-                if len(category) > 1:
-                    arr['__categorySub'] = category[1:]
                 
                 del arr['category']
             

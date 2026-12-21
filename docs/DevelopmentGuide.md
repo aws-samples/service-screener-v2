@@ -405,7 +405,7 @@ The reporter JSON file defines how findings are presented in the HTML report.
 ```json
 {
     "CheckName": {
-        "category": "S|R|O|P|C",           // Well-Architected pillar
+        "category": "S|R|O|P|C",           // One Well-Architected pillar
         "^description": "Description with {$COUNT} placeholder",
         "shortDesc": "Brief description",
         "criticality": "H|M|L",            // High, Medium, Low
