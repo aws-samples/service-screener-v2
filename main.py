@@ -35,6 +35,46 @@ import constants as _C
 from utils.AwsRegionSelector import AwsRegionSelector
 from Screener import Screener
 from utils.CustomPage.CustomPage import CustomPage
+import botocore.exceptions as _botoErr
+
+# Sign-in problems: no, partial, expired or SSO credentials (old issue #119).
+_NO_CREDENTIAL_ERRORS = (
+    _botoErr.NoCredentialsError,
+    _botoErr.PartialCredentialsError,
+    _botoErr.CredentialRetrievalError,
+    _botoErr.SSOError,
+    _botoErr.TokenRetrievalError,
+    _botoErr.RefreshNonRecoverableWhenCredentialsExpiredError,
+)
+_REJECTED_CREDENTIAL_CODES = {
+    'ExpiredToken', 'ExpiredTokenException', 'InvalidClientTokenId',
+    'SignatureDoesNotMatch', 'UnrecognizedClientException', 'InvalidToken',
+}
+_CREDENTIAL_HINT = "Check them with 'aws sts get-caller-identity', or pass --profile <name>. Add --debug 1 for details."
+
+
+def credentialErrorLine(e):
+    """One line saying what is wrong with the AWS sign-in and how to fix it,
+    or None when e is not a sign-in problem."""
+    if isinstance(e, _botoErr.ProfileNotFound):
+        return "Error: {}. List profiles with 'aws configure list-profiles', or drop --profile to use the default.".format(e)
+    if isinstance(e, _NO_CREDENTIAL_ERRORS):
+        return "Error: no usable AWS credentials ({}). {}".format(e, _CREDENTIAL_HINT)
+    if isinstance(e, _botoErr.ClientError):
+        code = e.response.get('Error', {}).get('Code')
+        if code in _REJECTED_CREDENTIAL_CODES:
+            return "Error: AWS rejected the credentials ({}). {}".format(code, _CREDENTIAL_HINT)
+    return None
+
+
+def exitOnCredentialError(e, debug):
+    """Call from an except block: a sign-in problem prints one line and exits 1;
+    anything else, or --debug, re-raises with its traceback."""
+    line = credentialErrorLine(e)
+    if line is None or debug:
+        raise e
+    print(line, file=sys.stderr)
+    sys.exit(1)
 
 def setup_logging():
     """Setup logging to capture all output to a timestamped log file"""
@@ -265,7 +305,10 @@ def main():
         boto3args['profile_name'] = profile
         # boto3.setup_default_session(profile_name=profile)
 
-    defaultBoto3 = boto3.Session(**boto3args)
+    try:
+        defaultBoto3 = boto3.Session(**boto3args)
+    except Exception as e:
+        exitOnCredentialError(e, DEBUG)
 
     rolesCred = {}
     if crossAccounts == True:
@@ -343,7 +386,10 @@ def main():
             Config.set('PARAMS_REGION_ALL', True)
             # regions = AwsRegionSelector.get_all_enabled_regions(True)
             ## Can pass in True for RegionSelector to skip prompt
-            regions = AwsRegionSelector.get_all_enabled_regions(flagSkipPromptForRegionConfirmation)
+            try:
+                regions = AwsRegionSelector.get_all_enabled_regions(flagSkipPromptForRegionConfirmation)
+            except Exception as e:
+                exitOnCredentialError(e, DEBUG)
     
     
         if acctLoop == 1:
@@ -361,7 +407,10 @@ def main():
         tempConfig = _AWS_OPTIONS.copy();
         tempConfig['region'] = regions[0]
     
-        Config.setAccountInfo(tempConfig)
+        try:
+            Config.setAccountInfo(tempConfig)
+        except Exception as e:
+            exitOnCredentialError(e, DEBUG)
         acctInfo = Config.get('stsInfo')
         print("")
         print("=================================================")

@@ -48,9 +48,15 @@ class Ec2AutoScaling(Evaluator):
                                     ImageIds = [imageId]
                                 ))
         
+    def _lbNames(self):
+        return self.asg.get('LoadBalancerNames') or []
+
+    def _tgArns(self):
+        return self.asg.get('TargetGroupARNs') or []
+
     def  _checkELBHealthCheckWithoutAssociation(self):
         asg = self.asg
-        if asg['HealthCheckType'] == 'ELB' and len(asg['LoadBalancerNames']) == 0 and len(asg['TargetGroupARNs']) == 0:
+        if asg.get('HealthCheckType') == 'ELB' and len(self._lbNames()) == 0 and len(self._tgArns()) == 0:
             self.results['ASGELBHealthCheckValidation'] = [-1, '']
         
         return
@@ -58,7 +64,7 @@ class Ec2AutoScaling(Evaluator):
     def _checkELBHealthCheckEnabled(self):
         asg = self.asg
         
-        if (len(asg['LoadBalancerNames']) > 0 or len(asg['TargetGroupARNs']) > 0) and asg['HealthCheckType'] != 'ELB':
+        if (len(self._lbNames()) > 0 or len(self._tgArns()) > 0) and asg.get('HealthCheckType') != 'ELB':
             self.results['ASGELBHealthCheckEnabled'] = [-1, '']
         
         return
@@ -69,40 +75,60 @@ class Ec2AutoScaling(Evaluator):
             AutoScalingGroupName = asg['AutoScalingGroupName']
         )
         
-        targetGroups = results['LoadBalancerTargetGroups']
+        targetGroups = results.get('LoadBalancerTargetGroups', [])
         for group in targetGroups:
-            if group['State'] == 'Removed':
+            if group.get('State') == 'Removed':
                 self.results['ASGInstancesRemoved'] = [-1, group['State']]
                 
         return
+
+    def _describeTargetGroups(self, arns):
+        """describe_target_groups for the ASG's target groups. One deleted target
+        group fails the whole call with TargetGroupNotFound (aws-samples#212), so
+        then read each ARN alone. Returns (groups found, ARNs not found)."""
+        try:
+            return self.elbClient.describe_target_groups(TargetGroupArns = arns).get('TargetGroups', []), []
+        except botocore.exceptions.ClientError as e:
+            if e.response['Error']['Code'] != 'TargetGroupNotFound':
+                raise
+        groups, missing = [], []
+        for arn in arns:
+            try:
+                groups.extend(self.elbClient.describe_target_groups(TargetGroupArns = [arn]).get('TargetGroups', []))
+            except botocore.exceptions.ClientError as e:
+                if e.response['Error']['Code'] != 'TargetGroupNotFound':
+                    raise
+                missing.append(arn)
+        return groups, missing
     
     def _checkTargetGroupELBAssociation(self):
-        asg = self.asg
-        
-        if len(asg['TargetGroupARNs']) == 0:
+        arns = self._tgArns()
+        if len(arns) == 0:
             return
         
-        results = self.elbClient.describe_target_groups(
-            TargetGroupArns = asg['TargetGroupARNs']
-        )
+        groups, missing = self._describeTargetGroups(arns)
+        if missing:
+            # The ASG still points at a deleted target group: it has no load balancer.
+            self.results['ASGTargetGroupELBExist'] = [-1, 'Target group not found: ' + ', '.join(missing)]
+            return
         
-        for group in results['TargetGroups']:
-            if len(group['LoadBalancerArns']) == 0:
+        for group in groups:
+            if len(group.get('LoadBalancerArns') or []) == 0:
                 self.results['ASGTargetGroupELBExist'] = [-1, '']
                 return
         return
     
     def _checkClassicLBAssociation(self):
-        asg = self.asg
-        if len(asg['LoadBalancerNames']) == 0:
+        names = self._lbNames()
+        if len(names) == 0:
             return
         
         result = self._classicLoadBalancers()
-        for lb in result['LoadBalancerDescriptions']:
-            if lb['LoadBalancerName'] in asg['LoadBalancerNames']:
+        for lb in result.get('LoadBalancerDescriptions', []):
+            if lb.get('LoadBalancerName') in names:
                 return
             
-        self.results['ASGClassicLBExist'] = [-1, asg['LoadBalancerNames']]
+        self.results['ASGClassicLBExist'] = [-1, names]
         
         return
         
@@ -125,20 +151,35 @@ class Ec2AutoScaling(Evaluator):
                         self.results['ASGIMDSv2'] = [-1, 'Optional']
                 
         elif 'MixedInstancesPolicy' in asg:
-            templateInfo = asg['MixedInstancesPolicy']['LaunchTemplate']['LaunchTemplateSpecification']
-            templateId = templateInfo['LaunchTemplateId']
-            tempalteVersion = templateInfo['Version']
+            templateInfo = ((asg['MixedInstancesPolicy'].get('LaunchTemplate') or {}).get('LaunchTemplateSpecification') or {})
+            templateId = templateInfo.get('LaunchTemplateId')
+            tempalteVersion = templateInfo.get('Version', '$Default')
+            if not templateId:
+                return
             
-            templateResult = self._launchTemplateVersions(templateId, tempalteVersion)
+            try:
+                templateResult = self._launchTemplateVersions(templateId, tempalteVersion)
+            except botocore.exceptions.ClientError as e:
+                # A launch template (or version) can be deleted while an ASG still
+                # uses it, the same as a target group (aws-samples#212). The ASG
+                # then cannot launch, so report it like a deleted AMI.
+                if not e.response['Error']['Code'].startswith('InvalidLaunchTemplate'):
+                    raise
+                self.results['ASGAMIExist'] = [-1, 'Launch template not found: {} ({})'.format(templateId, tempalteVersion)]
+                return
             
-            for version in templateResult['LaunchTemplateVersions']:
-                imageId = version.get('LaunchTemplateData').get('ImageId')
-                if version.get('LaunchTemplateData').get('MetadataOptions') is None:
+            for version in templateResult.get('LaunchTemplateVersions', []):
+                data = version.get('LaunchTemplateData') or {}
+                imageId = data.get('ImageId')
+                if data.get('MetadataOptions') is None:
                     self.results['ASGIMDSv2'] = [-1, '']
                 else:
-                    if version.get('LaunchTemplateData').get('MetadataOptions').get('HttpTokens') == 'optional':
+                    if data.get('MetadataOptions').get('HttpTokens') == 'optional':
                         self.results['ASGIMDSv2'] = [-1, 'Optional']
         else:
+            return
+
+        if not imageId:
             return
         
         try:

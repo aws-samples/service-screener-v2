@@ -316,7 +316,7 @@ screener --regions ap-southeast-1 --others '{"WA": {"region": "ap-southeast-1", 
 ```
 
 ## Downloading the report
-The output is generated as a ~/service-screener-v2/output.zip file. 
+The output is generated as a /tmp/service-screener-v2/output.zip file. 
 You can [download the file](https://docs.aws.amazon.com/cloudshell/latest/userguide/working-with-cloudshell.html#files-storage) in the CloudShell console by clicking the *Download file* button under the *Actions* menu on the top right of the CloudShell console. 
 
 Once downloaded, unzip the file and open 'index.html' in your browser. The AdminLTE report is in 'index-legacy.html' in the same folder. You should see a page like the [sample report](docs/sample-report/README.md).
