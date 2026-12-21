@@ -18,9 +18,14 @@ How to cut a release: [docs/RELEASING.md](docs/RELEASING.md).
 - Cloudscape UI: breadcrumbs on service and framework pages; framework names keep their case (RMiT). The side navigation opens again when the window grows back to desktop width, the top navigation stays in view, and a new page starts at the top (the GuardDuty page could show without either navigation).
 - **Python 3.13 or newer is now required** (was 3.10). `setup.py` sets `python_requires='>=3.13'`; `scripts/install.sh` and `scripts/local-gate.sh` refuse an older Python and say which version they found. CI still tests 3.13, 3.14 and 3.15.
 - Dependencies held back for Python 3.10 are bumped: `python-dateutil` 2.9.0.post0 -> 4.0.0, `hypothesis` 6.168.5 -> 6.177.1.
+- `licenses.txt` moves to `docs/THIRD_PARTY_LICENSES.md` and is current again (it said 2.1.0 and missed feedparser, bleach and others). It lists each direct Python and Cloudscape UI dependency with its version, licence and link, and the libraries vendored in `adminlte/aws/res/` (AdminLTE, Bootstrap, jQuery, Chart.js, DataTables, Font Awesome Free, Select2 and others); `scripts/third_party_licenses.py` rebuilds it, and a test fails when a dependency is missing from it.
 - The scheduler result-processor Lambda (`openpyxl==3.1.5`) and the COH test requirements now use exact pins.
 - The scheduler's four Lambda functions (config updater, result processor, image build start and check) run on `python3.13` (was `python3.12`), the same minimum as the scanner. Redeploy the scheduler stack to move them.
 - **IAM:** `ssm:GetMaintenanceWindowTask` moves from `docs/iam/ServiceScreenerExtraRead.json` (and the cross-account template) to the optional `docs/iam/ServiceScreenerOptionalDataRead.json`, because it can return task parameter values. Without it, `ssmNoAutomatedPatching` says `Unable to evaluate` for a maintenance window task registered with invocation parameters; the scan-role check does not list it as missing. Update the stack set and redeploy the scheduler to drop it.
+
+### Removed
+
+- Unused files: `poc/` (an empty npm lock file), `.vscode/` (an empty `settings.json`), the Cloud9 temp file `frameworks/MSR/.~c9_invoke_T7uTi.py`, and the unused `BOTOCORE_DIR` constant in `constants.py`.
 
 ### Fixed
 

@@ -328,5 +328,5 @@ Please review [CONTRIBUTING](./CONTRIBUTING.md) to raise any issues.
 See [CONTRIBUTING](CONTRIBUTING.md#security-issue-notifications) for more information.
 
 ## License
-This project is licensed under the Apache-2.0 License.
+This project is licensed under the Apache-2.0 License. Third-party licences are listed in [docs/THIRD_PARTY_LICENSES.md](docs/THIRD_PARTY_LICENSES.md).
 
