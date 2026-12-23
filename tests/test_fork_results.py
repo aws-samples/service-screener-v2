@@ -82,3 +82,22 @@ def test_missing_fork_dir_reads_empty(tmp_path):
     missing = tmp_path / 'nope'
     assert ForkResults.read(missing) == []
     assert ForkResults.completedServices(missing) == []
+
+
+def test_load_reads_one_service_file(fork):
+    ForkResults.write('s3', {'r': 1}, STAT, {'c': 2})
+    assert ForkResults.load('s3', 'stat') == STAT
+    assert ForkResults.load('s3', 'results') == {'r': 1}
+    assert ForkResults.load('s3', 'charts') == {'c': 2}
+
+
+def test_load_missing_file_raises(fork):
+    with pytest.raises(FileNotFoundError):
+        ForkResults.load('s3', 'stat')
+
+
+@pytest.mark.parametrize('body', ['', '{not json'])
+def test_load_empty_or_corrupt_file_raises(fork, body):
+    (fork / 's3.stat.json').write_text(body)
+    with pytest.raises(json.JSONDecodeError):
+        ForkResults.load('s3', 'stat')

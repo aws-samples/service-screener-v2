@@ -8,6 +8,10 @@ How to cut a release: [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
 
+### Changed
+
+- Internal: `services/Reporter.py` and the MCP server's fallback cache (`usecases/mcp/mcp_server/cache.py`) read `__fork/` through `utils/ForkResults.py`. The MCP fallback cache no longer lists `api.json` or `CustomPage.*.json` as services, and lists services in sorted order. A `__fork/` that holds only those files now counts as no scan results.
+
 ## 2.7.0 - 2026-12-21
 
 Changes since 2.6.0 (19 December 2026).

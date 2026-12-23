@@ -13,6 +13,7 @@ Cache strategy:
 
 import os
 import json
+import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -22,6 +23,11 @@ BASE_DIR = Path(__file__).resolve().parents[3]
 FORK_DIR = BASE_DIR / "__fork"
 ADMINLTE_DIR = BASE_DIR / "adminlte" / "aws"
 CACHE_DIR = BASE_DIR / ".mcp_cache"
+
+# The repo root holds utils/ForkResults.py, the one reader of __fork/.
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+from utils import ForkResults  # noqa: E402
 
 
 class CacheManager:
@@ -110,17 +116,12 @@ class CacheManager:
     def _load_from_fork(self) -> dict:
         """Load intermediate results from __fork directory."""
         results = {}
-        for file in FORK_DIR.iterdir():
-            if file.suffix == ".json" and not file.name.startswith("."):
-                name = file.stem
-                # Skip non-result files
-                if name in ["sess-uuid"] or "stat" in name or "charts" in name:
-                    continue
-                try:
-                    with open(file) as f:
-                        results[name] = json.load(f)
-                except (json.JSONDecodeError, IOError):
-                    continue
+        for service in ForkResults.completedServices(FORK_DIR):
+            try:
+                results[service] = ForkResults.load(service, 'results', FORK_DIR)
+            except (json.JSONDecodeError, OSError):
+                # A file still being written, or corrupt: leave it out.
+                continue
 
         if not results:
             return None

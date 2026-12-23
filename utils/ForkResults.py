@@ -66,6 +66,13 @@ def write(service, results, stat, charts, forkDir=None):
             json.dump(data, f)
 
 
+def load(service, kind, forkDir=None):
+    """One service file, parsed. Raises OSError if it is missing and
+    json.JSONDecodeError if it is empty or not JSON; callers choose what to skip."""
+    with open(path(service, kind, forkDir)) as f:
+        return json.load(f)
+
+
 def read(forkDir=None):
     """[(service, {'results'?, 'stat'?, 'charts'?})], sorted by service.
     A kind whose file is missing is left out of that service's dict."""
@@ -74,8 +81,7 @@ def read(forkDir=None):
         entry = {}
         for kind in ('results', 'stat', 'charts'):
             if kind in kinds:
-                with open(path(service, kind, forkDir)) as f:
-                    entry[kind] = json.load(f)
+                entry[kind] = load(service, kind, forkDir)
         out.append((service, entry))
     return out
 

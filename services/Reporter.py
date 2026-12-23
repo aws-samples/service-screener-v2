@@ -4,6 +4,7 @@ import re
 
 from utils.Config import Config
 import utils.Config as cfg
+from utils import ForkResults
 from utils.RemediationResolver import resolve as resolveRemediation
 from utils.Tools import _warn, _info, htmlLink
 import constants as _C
@@ -49,10 +50,7 @@ class Reporter:
     def acquireStatInfo(self):
         checksCount = 0
         
-        statpath = _C.FORK_DIR + '/' + self.service + '.stat.json'
-        f = open(statpath, "r")
-        stats = json.loads(f.read())
-        f.close()
+        stats = ForkResults.load(self.service, 'stat')
         
         infopath = _C.ROOT_DIR + '/' + 'info.json'
         f = open(infopath, "r")
