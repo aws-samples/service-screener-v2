@@ -4,7 +4,7 @@ You do not need to build it yourself. `cdk deploy` builds it from your commit in
 
 The image:
 - copies the repository source from the build context (no `git clone` inside the image), so the image matches one commit;
-- uses `python:3.13-slim` from the ECR Public mirror of the Docker official images, pinned by digest;
+- uses `python:3.15-slim` from the ECR Public mirror of the Docker official images, pinned by digest;
 - runs as the non-root user `screener` (uid 10001).
 
 ## Build it locally (optional)
@@ -26,7 +26,7 @@ export SCREENER_IMAGE="<registry>/<repository>@sha256:<digest>"
 
 ### Refreshing the base image pin (maintainers)
 
-1. Read the new digest: `docker buildx imagetools inspect public.ecr.aws/docker/library/python:3.13-slim`.
+1. Read the new digest: `docker buildx imagetools inspect public.ecr.aws/docker/library/python:3.15-slim`.
 2. In a pull request, replace the digest in the `FROM` line of `Dockerfile`.
 3. Build once locally (above) and run `python main.py --help` in it.
 4. Run `tests/test_scheduler_image_build.py` and `tests/test_scheduler_stack_iam.py`.

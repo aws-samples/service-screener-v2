@@ -19,6 +19,7 @@ How to cut a release: [docs/RELEASING.md](docs/RELEASING.md).
 
 ### Changed
 
+- Scheduler: the scan image (`usecases/scheduler/docker/Dockerfile`) now uses the `python:3.15-slim` base, from upstream (dependabot).
 - EC2: `ec2ImdsDefaultNotRequired` also reads `HttpTokensEnforced` and `ManagedBy` from `GetInstanceMetadataDefaults`. A region whose defaults require IMDSv2 but do not enforce it is now flagged, and the message says whether tokens are not required, not enforced, or both, and who manages the setting. No new IAM action.
 - Internal: `main()` in `main.py` is split into small named steps (`parseOptions`, `initConfig`, `defaultSession`, `resolveAccounts`, `resolveScope`, `loadAccountInfo`, `createAuditMarker`, `scanAndReport`, `packageOutput` and others), run in the same order as before. CLI flags, messages, exit codes and report output do not change.
 - Internal: `run_check.py` (`utils/CheckRunner`) now builds each service with the same per-region step as the full scan, `Screener.prepareServiceRegion`, and the unused `GLOBALRESOURCES_<service>` code in `Screener.scanByService` is gone. Report output does not change.
