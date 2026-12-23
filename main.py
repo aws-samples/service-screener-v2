@@ -244,396 +244,439 @@ def run_content_enrichment(enable_enrichment, enrichment_categories, enrichment_
             Config.set('enriched_content_data', '{"contentData": {}, "metadata": {}, "userPreferences": {}}')
             Config.set('content_enrichment_enabled', False)
 
-def main():
-    scriptStartTime = time.time()
-    _cli_options = ArguParser.Load()
+DEFAULT_SESSION_REGION = 'us-east-1'
+ENRICHMENT_CATEGORIES = "security-reliability,ai-ml-genai,best-practices"
+ENRICHMENT_TIMEOUT = 30
 
-    # Setup logging to capture all output to timestamped log file
-    log_filepath = setup_logging()
 
-    debugFlag = _cli_options['debug']
-    # feedbackFlag = _cli_options['feedback']
-    # testmode = _cli_options['dev']
-    testmode = _cli_options['ztestmode']
-    filters = _cli_options['tags']
-    crossAccounts = _cli_options['crossAccounts']
-    workerCounts = _cli_options['workerCounts']
-    suppress_file = _cli_options['suppress_file']
-    sequential = _cli_options['sequential']
-    disable_custom_pages = _cli_options['disable_custom_pages']
-    disable_enrichment = isTrue(_cli_options['disable_content_enrichment'])
-    resume = _cli_options['resume']
-    skip_role_check = isTrue(_cli_options.get('skip_role_check'))
-
-    # print(crossAccounts)
-    DEBUG = isTrue(debugFlag)
-    testmode = isTrue(testmode)
-    crossAccounts = isTrue(crossAccounts)
-    disable_custom_pages = isTrue(disable_custom_pages)
+def parseOptions(cliOptions):
+    """The CLI flags main() acts on, normalised to booleans. Writes the
+    normalised crossAccounts back into cliOptions, which becomes _SS_PARAMS."""
+    resume = cliOptions['resume']
     ## Tri-state: None means --resume wasn't specified, so Checkpoint auto-detects and may prompt.
     if resume is not None:
         resume = isTrue(resume)
-    _cli_options['crossAccounts'] = crossAccounts
+    opts = {
+        'debug': isTrue(cliOptions['debug']),
+        'testmode': isTrue(cliOptions['ztestmode']),
+        'filters': cliOptions['tags'],
+        'crossAccounts': isTrue(cliOptions['crossAccounts']),
+        'workerCounts': cliOptions['workerCounts'],
+        'suppress_file': cliOptions['suppress_file'],
+        'sequential': cliOptions['sequential'],
+        'disable_custom_pages': isTrue(cliOptions['disable_custom_pages']),
+        'disable_enrichment': isTrue(cliOptions['disable_content_enrichment']),
+        'resume': resume,
+        'skip_role_check': isTrue(cliOptions.get('skip_role_check')),
+    }
+    cliOptions['crossAccounts'] = opts['crossAccounts']
+    return opts
 
-    # Content enrichment feeds the Cloudscape UI, so it runs when that UI is built.
+
+def enrichmentEnabled(opts):
+    """Content enrichment feeds the Cloudscape UI, so it runs when that UI is built."""
     from utils.OutputGenerator import OutputGenerator
-    enable_enrichment = OutputGenerator.hasCloudscapeBuild() and not disable_enrichment
-    enrichment_categories = "security-reliability,ai-ml-genai,best-practices"
-    enrichment_timeout = 30
+    return OutputGenerator.hasCloudscapeBuild() and not opts['disable_enrichment']
 
+
+def initConfig(opts, cliOptions):
+    """Reset Config and store the run-wide keys. Returns the shared AWS options."""
     # <TODO> analyse the impact profile switching
-    _AWS_OPTIONS = {
+    awsOptions = {
         'signature_version': Config.AWS_SDK['signature_version']
     }
 
     Config.init()
-    Config.set('_AWS_OPTIONS', _AWS_OPTIONS)
-    Config.set('DEBUG', DEBUG)
+    Config.set('_AWS_OPTIONS', awsOptions)
+    Config.set('DEBUG', opts['debug'])
 
     # Load suppressions if a file is provided (AFTER Config.init())
-    if suppress_file:
+    if opts['suppress_file']:
         suppressions_manager = SuppressionsManager()
-        if suppressions_manager.load_suppressions(suppress_file):
+        if suppressions_manager.load_suppressions(opts['suppress_file']):
             Config.set('suppressions_manager', suppressions_manager)
-    Config.set('disable_custom_pages', disable_custom_pages)
-    Config.set("_SS_PARAMS", _cli_options)
+    Config.set('disable_custom_pages', opts['disable_custom_pages'])
+    Config.set("_SS_PARAMS", cliOptions)
+    return awsOptions
 
-    defaultSessionRegion = 'us-east-1'
 
-    boto3args = {'region_name': defaultSessionRegion}
-    profile = _cli_options['profile']
+def defaultSession(cliOptions, debug):
+    """The boto3 session for the current credentials (--profile if given).
+    Returns (session, its kwargs); exits 1 on a sign-in problem."""
+    boto3args = {'region_name': DEFAULT_SESSION_REGION}
+    profile = cliOptions['profile']
     if not profile == False:
         boto3args['profile_name'] = profile
-        # boto3.setup_default_session(profile_name=profile)
 
     try:
         defaultBoto3 = boto3.Session(**boto3args)
     except Exception as e:
-        exitOnCredentialError(e, DEBUG)
+        exitOnCredentialError(e, debug)
+    return defaultBoto3, boto3args
 
+
+def resolveAccounts(cliOptions, crossAccounts):
+    """{accountId or 'default': boto3 kwargs} for each account to scan.
+    Exits (status 0) when --crossAccounts validation fails."""
     rolesCred = {}
     if crossAccounts == True:
         _info('Cross Accounts requested, validating necessary configurations...')
         cav = CrossAccountsValidator()
-        cav.checkIfNonDefaultRegionsInParams(_cli_options['regions'])
+        cav.checkIfNonDefaultRegionsInParams(cliOptions['regions'])
         cav.setIamGlobalEndpointTokenVersion()
         cav.runValidation()
         cav.resetIamGlobalEndpointTokenVersion()
         if cav.isValidated() == False:
             print('CrossAccountsFlag=True but failed to validate, exit...')
             exit()
-    
+
         if cav.checkIfIncludeThisAccount() == True:
             rolesCred['default'] = {}
-    
+
         tmp = cav.getCred()
         rolesCred.update(tmp)
     else:
         rolesCred = {'default': {}}
+    return rolesCred
 
-    ## Cleanup existing static resources if any
+
+def clearOldAccountFolders():
+    """Cleanup existing static resources if any: adminlte/aws/<numeric>/."""
     for file in os.listdir(_C.ADMINLTE_DIR):
         if file.isnumeric() == True:
             shutil.rmtree(_C.ADMINLTE_DIR + '/' + file)
 
-    acctLoop = 0
-    CfnTrailObj = CfnTrail()
 
-    for acctId, cred in rolesCred.items():
-        acctLoop = acctLoop + 1
-        flagSkipPromptForRegionConfirmation = True
-        if acctLoop == 1:
-            flagSkipPromptForRegionConfirmation = False
-    
+def useAccountSession(acctId, cred, defaultBoto3, boto3args):
+    """Point Config's ssBoto / ssBotoKwargs at this account's session."""
+    if acctId != 'default':
         tcred = cred.copy()
-        tcred['region_name'] = defaultSessionRegion
-        aid = acctId
-        if acctId == 'default':
-            aid = 'Current Account'
-    
-    
-        if acctId != 'default':
-            newSess = boto3.session.Session(**tcred)
-            Config.set('ssBoto', newSess)
-            Config.set('ssBotoKwargs', tcred)
-        else:
-            Config.set('ssBoto', defaultBoto3)
-            Config.set('ssBotoKwargs', boto3args)
-
-    
-        Config.set('scanned', {'resources': 0, 'rules': 0, 'exceptions': 0})
-        if _cli_options['regions'] == None:
-            print("--regions option is not present. Generating region list...")
-        
-            regions = AwsRegionSelector.prompt_for_region()
-            if not regions or len(regions.split(',')) == 0:
-                print("No valid region(s) selected. Exiting.")
-                exit()
-        
-            # Set back to cli options
-            _cli_options['regions'] = regions
-    
-        # Support --services ALL as a synonym for the full default services list
-        # (mirrors the --regions ALL behavior below).
-        if isinstance(_cli_options['services'], str) and _cli_options['services'].strip().upper() == 'ALL':
-            _cli_options['services'] = ArguParser.CLI_ARGUMENT_RULES['services']['default']
-            print("--services ALL detected. Using full default services list.")
-
-        services = _cli_options['services'].split(',')
-        regions = _cli_options['regions'].split(',')
-    
-        Config.set('PARAMS_REGION_ALL', False)
-        if regions[0] == 'ALL':
-            Config.set('PARAMS_REGION_ALL', True)
-            # regions = AwsRegionSelector.get_all_enabled_regions(True)
-            ## Can pass in True for RegionSelector to skip prompt
-            try:
-                regions = AwsRegionSelector.get_all_enabled_regions(flagSkipPromptForRegionConfirmation)
-            except Exception as e:
-                exitOnCredentialError(e, DEBUG)
-    
-    
-        if acctLoop == 1:
-            Config.set('REGIONS_SELECTED', regions)
-
-            manifestFilters = filters if isinstance(filters, list) else ([] if filters in (False, None) else [filters])
-            manifest = Checkpoint.buildManifest(services, regions, manifestFilters, crossAccounts, list(rolesCred.keys()))
-            Checkpoint.prepareForRun(resume, manifest)
+        tcred['region_name'] = DEFAULT_SESSION_REGION
+        newSess = boto3.session.Session(**tcred)
+        Config.set('ssBoto', newSess)
+        Config.set('ssBotoKwargs', tcred)
+    else:
+        Config.set('ssBoto', defaultBoto3)
+        Config.set('ssBotoKwargs', boto3args)
 
 
-        frameworks = []
-        if len(_cli_options['frameworks']) > 0:
-            frameworks = _cli_options['frameworks'].split(',')
-    
-        tempConfig = _AWS_OPTIONS.copy();
-        tempConfig['region'] = regions[0]
-    
+def resolveScope(cliOptions, skipRegionConfirm, debug):
+    """(services, regions) to scan. Asks for regions when --regions is missing
+    (saved back to cliOptions, so only the first account asks), expands
+    --services ALL and --regions ALL."""
+    if cliOptions['regions'] == None:
+        print("--regions option is not present. Generating region list...")
+
+        regions = AwsRegionSelector.prompt_for_region()
+        if not regions or len(regions.split(',')) == 0:
+            print("No valid region(s) selected. Exiting.")
+            exit()
+
+        # Set back to cli options
+        cliOptions['regions'] = regions
+
+    # Support --services ALL as a synonym for the full default services list
+    # (mirrors the --regions ALL behavior below).
+    if isinstance(cliOptions['services'], str) and cliOptions['services'].strip().upper() == 'ALL':
+        cliOptions['services'] = ArguParser.CLI_ARGUMENT_RULES['services']['default']
+        print("--services ALL detected. Using full default services list.")
+
+    services = cliOptions['services'].split(',')
+    regions = cliOptions['regions'].split(',')
+
+    Config.set('PARAMS_REGION_ALL', False)
+    if regions[0] == 'ALL':
+        Config.set('PARAMS_REGION_ALL', True)
+        ## Can pass in True for RegionSelector to skip prompt
         try:
-            Config.setAccountInfo(tempConfig)
+            regions = AwsRegionSelector.get_all_enabled_regions(skipRegionConfirm)
         except Exception as e:
-            exitOnCredentialError(e, DEBUG)
-        acctInfo = Config.get('stsInfo')
+            exitOnCredentialError(e, debug)
+    return services, regions
+
+
+def startCheckpoint(services, regions, rolesCred, opts):
+    """First account only: record the regions and set up --resume."""
+    Config.set('REGIONS_SELECTED', regions)
+
+    filters = opts['filters']
+    manifestFilters = filters if isinstance(filters, list) else ([] if filters in (False, None) else [filters])
+    manifest = Checkpoint.buildManifest(services, regions, manifestFilters, opts['crossAccounts'], list(rolesCred.keys()))
+    Checkpoint.prepareForRun(opts['resume'], manifest)
+
+
+def parseFrameworks(cliOptions):
+    if len(cliOptions['frameworks']) > 0:
+        return cliOptions['frameworks'].split(',')
+    return []
+
+
+def loadAccountInfo(awsOptions, regions, debug):
+    """STS identity of the current session into Config; prints the account
+    banner. Exits 1 on a sign-in problem."""
+    tempConfig = awsOptions.copy()
+    tempConfig['region'] = regions[0]
+
+    try:
+        Config.setAccountInfo(tempConfig)
+    except Exception as e:
+        exitOnCredentialError(e, debug)
+    acctInfo = Config.get('stsInfo')
+    print("")
+    print("=================================================")
+    print("Processing the following account id: " + acctInfo['Account'])
+    print("=================================================")
+    print("")
+    return acctInfo
+
+
+def printCostExplorerLine(services, disable_custom_pages):
+    ceLine = CostExplorer.startLine(services, not disable_custom_pages)
+    if ceLine:
+        _info(ceLine, alwaysPrint=True)
         print("")
-        print("=================================================")
-        print("Processing the following account id: " + acctInfo['Account'])
-        print("=================================================")
-        print("")
 
-        ceLine = CostExplorer.startLine(services, not disable_custom_pages)
-        if ceLine:
-            _info(ceLine, alwaysPrint=True)
-            print("")
 
-        # Warn when the scanning identity is over-permissive or may miss reads.
-        # Per account (cross-account: the assumed role there). Never blocks the scan;
-        # IamAccount reports it as scannerRoleOverPermissive / scannerRoleMissingPermissions.
-        Config.set('scanRoleCheck', None)
-        if not skip_role_check:
-            try:
-                from utils.ScanRoleCheck import runCheck
-                Config.set('scanRoleCheck', runCheck(Config.get('ssBoto'), acctInfo))
-            except Exception as _e:
-                print("[info] Scan role check skipped ({})".format(type(_e).__name__))
-            print("")
-
-        # Initialize per-run slow-checks log. Overwritten on each scan start;
-        # Evaluator.runSingleCheck / Evaluator.run() append rows when a check
-        # takes >= 3s. Path is stored in Config so drivers can find it.
+def runScanRoleCheck(acctInfo, skip_role_check):
+    """Warn when the scanning identity is over-permissive or may miss reads.
+    Per account (cross-account: the assumed role there). Never blocks the scan;
+    IamAccount reports it as scannerRoleOverPermissive / scannerRoleMissingPermissions."""
+    Config.set('scanRoleCheck', None)
+    if not skip_role_check:
         try:
-            slow_log_dir = Config.get('HTML_ACCOUNT_FOLDER_FULLPATH')
-            if slow_log_dir:
-                os.makedirs(slow_log_dir, exist_ok=True)
-                slow_log_path = os.path.join(slow_log_dir, 'slow_checks.log')
-                with open(slow_log_path, 'w', encoding='utf-8', newline='') as _slf:
-                    csv.writer(_slf).writerow(['service', 'resource', 'check', 'duration_s'])
-                Config.set('slow_log_path', slow_log_path)
+            from utils.ScanRoleCheck import runCheck
+            Config.set('scanRoleCheck', runCheck(Config.get('ssBoto'), acctInfo))
         except Exception as _e:
-            _warn(f"Could not initialize slow_checks.log: {_e}")
-    
-        ## Build List of Accounts for dropdown...
-        if acctLoop == 1:
-            listOfAccts = []
-            if acctId == 'default':
-                listOfAccts.append(acctInfo['Account'])
-        
-            for tacctId, tcred in rolesCred.items():
-                if tacctId != 'default':
-                    listOfAccts.append(tacctId)
-            
-            Config.set('ListOfAccounts', listOfAccts)
-    
-        contexts = {}
-        charts = {}
-        serviceStat = {}
-    
-        oo = Config.get('_AWS_OPTIONS')
-    
-        ## Added mpeid to CFStack
-        mpeid = None
-        otherParams = _cli_options.get('others', None)
-        if otherParams is not None:
-            try:
-                oparams = json.loads(otherParams)
-                mpeInfo = oparams.get('mpe', None)
-                if mpeInfo is not None:
-                    mpeid = mpeInfo.get('id', None)
-            except json.JSONDecodeError as e:
-                print("Unable to read --others parameters, invalid JSON format provided")
-                print(f"Error decoding JSON: {e}")
-                exit()
+            print("[info] Scan role check skipped ({})".format(type(_e).__name__))
+        print("")
 
-        if testmode == False:
-            cfnAdditionalStr = None
-            if mpeid is not None: 
-                cfnAdditionalStr = " --mpeid:{}".format(mpeid)
-            CfnTrailObj.boto3init(cfnAdditionalStr)
-            CfnTrailObj.createStack()
-    
-        overallTimeStart = time.time()
-        # os.chdir('__fork')
-        directory = '__fork'
-        if not os.path.exists(directory):
-            os.mkdir(directory)
-    
-        files_in_directory = os.listdir(directory)
-        filtered_files = [file for file in files_in_directory if (file.endswith(".json") or file=='all.csv')]
-        for file in filtered_files:
-            path_to_file = os.path.join(directory, file)
-            os.remove(path_to_file)
-    
-        with open(directory + '/tail.txt', 'w') as fp:
-            pass
-    
-        special_services = {'iam', 's3'}
-        input_ranges = {}
 
-        ## Make IAM and S3 to be separate pool
-        if 'iam' in services:
-            input_ranges['iam'] = ('iam', regions, filters)
+def initSlowChecksLog():
+    """Initialize per-run slow-checks log. Overwritten on each scan start;
+    Evaluator.runSingleCheck / Evaluator.run() append rows when a check
+    takes >= 3s. Path is stored in Config so drivers can find it."""
+    try:
+        slow_log_dir = Config.get('HTML_ACCOUNT_FOLDER_FULLPATH')
+        if slow_log_dir:
+            os.makedirs(slow_log_dir, exist_ok=True)
+            slow_log_path = os.path.join(slow_log_dir, 'slow_checks.log')
+            with open(slow_log_path, 'w', encoding='utf-8', newline='') as _slf:
+                csv.writer(_slf).writerow(['service', 'resource', 'check', 'duration_s'])
+            Config.set('slow_log_path', slow_log_path)
+    except Exception as _e:
+        _warn(f"Could not initialize slow_checks.log: {_e}")
 
-        input_ranges.update({service: (service, regions, filters) for service in services if service not in special_services})
 
-        if 's3' in services:
-            input_ranges['s3'] = ('s3', regions, filters)
+def setAccountList(acctId, acctInfo, rolesCred):
+    """First account only: the account dropdown list."""
+    listOfAccts = []
+    if acctId == 'default':
+        listOfAccts.append(acctInfo['Account'])
 
-        input_ranges = list(input_ranges.values())
+    for tacctId, tcred in rolesCred.items():
+        if tacctId != 'default':
+            listOfAccts.append(tacctId)
 
-        if sequential:
-            # Run sequentially to avoid macOS hanging issues
-            for input_range in input_ranges:
-                Screener.scanByService(*input_range)
-        else:
-            # Run in parallel (default behavior)
-            pool = Pool(processes=int(workerCounts))
-            pool.starmap(Screener.scanByService, input_ranges)
-            pool.close()
+    Config.set('ListOfAccounts', listOfAccts)
 
-        # if testmode == False:
-            # CfnTrailObj.deleteStack()
-    
-        # Initialize CustomPage for cost optimization and other custom features
-        customPage = CustomPage()
-        _info(f"CustomPage initialized with pages: {customPage.getRegistrar()}")
-    
-        # Reset CustomPage output for clean start
-        for service in services:
-            customPage.resetOutput(service)
-    
-        ## <TODO>
-        ## parallel logic to be implement in Python
-        scanned = {
-            'resources': 0,
-            'rules': 0,
-            'exceptions': 0,
-            'timespent': 0
-        }
-    
-        inventory = {}
-    
-        hasGlobal = False
-        hasGlobal = collect_fork_results(contexts, serviceStat, scanned)
-    
-        timespent = round(time.time() - overallTimeStart, 3)
-        scanned['timespent'] = timespent
-        Config.set('SCREENER-SUMMARY', scanned)
-    
-        print("Total Resources scanned: " + str(number_format(scanned['resources'])) + " | No. Rules executed: " + str(number_format(scanned['rules'])))
-        print("Time consumed (seconds): " + str(timespent))
-    
-        process_custom_pages(customPage, services, disable_custom_pages)
-    
-        # Cleanup
-        # os.chdir(_C.HTML_DIR)
-        ACCTDIR = Config.get('HTML_ACCOUNT_FOLDER_FULLPATH')
-    
-        filetodel = ACCTDIR + '/error.txt'
-        if os.path.exists(filetodel):
-            os.remove(filetodel)
-        
-        filetodel = ACCTDIR + '/all.csv'
-        if os.path.exists(filetodel):
-            os.remove(filetodel)
-    
-        directory = _C.ADMINLTE_DIR
-        files_in_directory = os.listdir(directory)
-        filtered_folders = [folder for folder in files_in_directory if folder.endswith("XX")]
-        for folder in filtered_folders:
-            path_to_folder = os.path.join(directory, folder)
-            shutil.rmtree(path_to_folder)
 
-        os.chdir(_C.ROOT_DIR)
-        filetodel = _C.ROOT_DIR + '/output.zip'
-        if os.path.exists(filetodel):
-            os.remove(filetodel)
-    
-    
-        ## Generate output
-        uploadToS3 = False
-    
-        ## <TODO>
-        ## Might be able breakdown the function further to leverage on multi-processing
-    
-        Config.set('cli_services', serviceStat)
-        Config.set('cli_regions', regions)
-        Config.set('cli_frameworks', frameworks)
-    
-        run_content_enrichment(enable_enrichment, enrichment_categories, enrichment_timeout, serviceStat, contexts)
-
-        # Generate output: Cloudscape index.html when built, AdminLTE otherwise
-        generator = OutputGenerator()
-
+def readMpeId(cliOptions):
+    """--others '{"mpe": {"id": ...}}' -> the id, or None. Exits (status 0)
+    on invalid JSON."""
+    mpeid = None
+    otherParams = cliOptions.get('others', None)
+    if otherParams is not None:
         try:
-            generator.generate(contexts, regions, frameworks)
-        except Exception as e:
-            _warn(f"Output generation failed: {e}")
-            # Fallback to old method if OutputGenerator fails
-            _warn("Falling back to legacy output generation...")
-            Screener.generateScreenerOutput(contexts, hasGlobal, regions, uploadToS3)
-    
-        # os.chdir(_C.FORK_DIR)
-        filetodel = _C.FORK_DIR + '/tail.txt'
-        if os.path.exists(filetodel):
-            os.remove(filetodel)
-        # os.system('rm -f tail.txt')
-    
-        src = _C.FORK_DIR + '/error.txt'
-        if os.path.exists(src):
-            dest = ACCTDIR + '/error.txt'
-            os.rename(src, dest)
-        
-        src = _C.FORK_DIR + '/all.csv'
-        if os.path.exists(src):
-            dest = ACCTDIR + '/all.csv'
-            os.rename(src, dest)
-    
+            oparams = json.loads(otherParams)
+            mpeInfo = oparams.get('mpe', None)
+            if mpeInfo is not None:
+                mpeid = mpeInfo.get('id', None)
+        except json.JSONDecodeError as e:
+            print("Unable to read --others parameters, invalid JSON format provided")
+            print(f"Error decoding JSON: {e}")
+            exit()
+    return mpeid
 
+
+def createAuditMarker(cfnTrailObj, mpeid):
+    """The empty CloudFormation stack that marks a scan in this account."""
+    cfnAdditionalStr = None
+    if mpeid is not None:
+        cfnAdditionalStr = " --mpeid:{}".format(mpeid)
+    cfnTrailObj.boto3init(cfnAdditionalStr)
+    cfnTrailObj.createStack()
+
+
+def prepareForkDir():
+    """Create __fork/, remove old *.json and all.csv, start an empty tail.txt."""
+    directory = '__fork'
+    if not os.path.exists(directory):
+        os.mkdir(directory)
+
+    files_in_directory = os.listdir(directory)
+    filtered_files = [file for file in files_in_directory if (file.endswith(".json") or file=='all.csv')]
+    for file in filtered_files:
+        path_to_file = os.path.join(directory, file)
+        os.remove(path_to_file)
+
+    with open(directory + '/tail.txt', 'w') as fp:
+        pass
+
+
+def buildScanInputs(services, regions, filters):
+    """scanByService arguments, one per service: iam first, s3 last."""
+    special_services = {'iam', 's3'}
+    input_ranges = {}
+
+    ## Make IAM and S3 to be separate pool
+    if 'iam' in services:
+        input_ranges['iam'] = ('iam', regions, filters)
+
+    input_ranges.update({service: (service, regions, filters) for service in services if service not in special_services})
+
+    if 's3' in services:
+        input_ranges['s3'] = ('s3', regions, filters)
+
+    return list(input_ranges.values())
+
+
+def runScans(input_ranges, sequential, workerCounts):
+    if sequential:
+        # Run sequentially to avoid macOS hanging issues
+        for input_range in input_ranges:
+            Screener.scanByService(*input_range)
+    else:
+        # Run in parallel (default behavior)
+        pool = Pool(processes=int(workerCounts))
+        pool.starmap(Screener.scanByService, input_ranges)
+        pool.close()
+
+
+def newCustomPage(services):
+    """Initialize CustomPage for cost optimization and other custom features."""
+    customPage = CustomPage()
+    _info(f"CustomPage initialized with pages: {customPage.getRegistrar()}")
+
+    # Reset CustomPage output for clean start
+    for service in services:
+        customPage.resetOutput(service)
+    return customPage
+
+
+def summarizeScan(overallTimeStart):
+    """Read __fork/ results; store and print the totals.
+    Returns (contexts, serviceStat, hasGlobal)."""
+    contexts = {}
+    serviceStat = {}
+    scanned = {
+        'resources': 0,
+        'rules': 0,
+        'exceptions': 0,
+        'timespent': 0
+    }
+
+    hasGlobal = collect_fork_results(contexts, serviceStat, scanned)
+
+    timespent = round(time.time() - overallTimeStart, 3)
+    scanned['timespent'] = timespent
+    Config.set('SCREENER-SUMMARY', scanned)
+
+    print("Total Resources scanned: " + str(number_format(scanned['resources'])) + " | No. Rules executed: " + str(number_format(scanned['rules'])))
+    print("Time consumed (seconds): " + str(timespent))
+    return contexts, serviceStat, hasGlobal
+
+
+def clearOldOutputs(acctDir):
+    """Remove the account's old error.txt / all.csv, adminlte/aws/*XX/ folders
+    and output.zip; leaves the current folder at ROOT_DIR."""
+    filetodel = acctDir + '/error.txt'
+    if os.path.exists(filetodel):
+        os.remove(filetodel)
+
+    filetodel = acctDir + '/all.csv'
+    if os.path.exists(filetodel):
+        os.remove(filetodel)
+
+    directory = _C.ADMINLTE_DIR
+    files_in_directory = os.listdir(directory)
+    filtered_folders = [folder for folder in files_in_directory if folder.endswith("XX")]
+    for folder in filtered_folders:
+        path_to_folder = os.path.join(directory, folder)
+        shutil.rmtree(path_to_folder)
+
+    os.chdir(_C.ROOT_DIR)
+    filetodel = _C.ROOT_DIR + '/output.zip'
+    if os.path.exists(filetodel):
+        os.remove(filetodel)
+
+
+def generateOutput(contexts, serviceStat, hasGlobal, regions, frameworks, enableEnrichment):
+    """Cloudscape index.html when built, AdminLTE otherwise; the legacy
+    generator if that fails."""
+    from utils.OutputGenerator import OutputGenerator
+
+    Config.set('cli_services', serviceStat)
+    Config.set('cli_regions', regions)
+    Config.set('cli_frameworks', frameworks)
+
+    run_content_enrichment(enableEnrichment, ENRICHMENT_CATEGORIES, ENRICHMENT_TIMEOUT, serviceStat, contexts)
+
+    generator = OutputGenerator()
+
+    try:
+        generator.generate(contexts, regions, frameworks)
+    except Exception as e:
+        _warn(f"Output generation failed: {e}")
+        # Fallback to old method if OutputGenerator fails
+        _warn("Falling back to legacy output generation...")
+        uploadToS3 = False
+        Screener.generateScreenerOutput(contexts, hasGlobal, regions, uploadToS3)
+
+
+def moveForkLogs(acctDir):
+    """Remove __fork/tail.txt; move __fork/error.txt and all.csv into the account folder."""
+    filetodel = _C.FORK_DIR + '/tail.txt'
+    if os.path.exists(filetodel):
+        os.remove(filetodel)
+
+    src = _C.FORK_DIR + '/error.txt'
+    if os.path.exists(src):
+        dest = acctDir + '/error.txt'
+        os.rename(src, dest)
+
+    src = _C.FORK_DIR + '/all.csv'
+    if os.path.exists(src):
+        dest = acctDir + '/all.csv'
+        os.rename(src, dest)
+
+
+def scanAndReport(services, regions, frameworks, opts, enableEnrichment):
+    """Scan every service for the current account and write its report."""
+    overallTimeStart = time.time()
+    prepareForkDir()
+    runScans(buildScanInputs(services, regions, opts['filters']), opts['sequential'], opts['workerCounts'])
+
+    customPage = newCustomPage(services)
+    contexts, serviceStat, hasGlobal = summarizeScan(overallTimeStart)
+    process_custom_pages(customPage, services, opts['disable_custom_pages'])
+
+    acctDir = Config.get('HTML_ACCOUNT_FOLDER_FULLPATH')
+    clearOldOutputs(acctDir)
+    generateOutput(contexts, serviceStat, hasGlobal, regions, frameworks, enableEnrichment)
+    moveForkLogs(acctDir)
+
+
+def packageOutput():
+    """Zip adminlte/ into output.zip and say where it is."""
     adminlteDir = _C.ADMINLTE_ROOT_DIR
     shutil.make_archive('output', 'zip', adminlteDir)
 
     print("Pages generated, download \033[1;42moutput.zip\033[0m to view")
     print("CloudShell user, you may use this path: \033[1;42m =====> \033[0m " + os.path.join(_C.ROOT_DIR, 'output.zip') + " \033[1;42m <===== \033[0m")
 
-    # Summarize slow-checks log if any entries beyond the header were written.
+
+def printSlowChecksSummary():
+    """Summarize slow-checks log if any entries beyond the header were written."""
     _slow_log_path = Config.get('slow_log_path')
     if _slow_log_path and os.path.exists(_slow_log_path):
         try:
@@ -644,6 +687,8 @@ def main():
         except Exception:
             pass  # nosec B110 — slow-check log init is best-effort
 
+
+def printCompletion(scriptStartTime, log_filepath):
     scriptTimeSpent = round(time.time() - scriptStartTime, 3)
     print("@ Thank you for using {}, script spent {}s to complete @".format(Config.ADVISOR['TITLE'], scriptTimeSpent))
 
@@ -654,6 +699,53 @@ def main():
     print(f"Log saved to: {log_filepath}")
     print(f"Completed at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     print("=" * 50)
+
+
+def main():
+    scriptStartTime = time.time()
+    cliOptions = ArguParser.Load()
+
+    # Setup logging to capture all output to timestamped log file
+    log_filepath = setup_logging()
+
+    opts = parseOptions(cliOptions)
+    enableEnrichment = enrichmentEnabled(opts)
+    awsOptions = initConfig(opts, cliOptions)
+    defaultBoto3, boto3args = defaultSession(cliOptions, opts['debug'])
+    rolesCred = resolveAccounts(cliOptions, opts['crossAccounts'])
+    clearOldAccountFolders()
+
+    acctLoop = 0
+    cfnTrailObj = CfnTrail()
+
+    for acctId, cred in rolesCred.items():
+        acctLoop = acctLoop + 1
+        isFirst = acctLoop == 1
+
+        useAccountSession(acctId, cred, defaultBoto3, boto3args)
+        Config.set('scanned', {'resources': 0, 'rules': 0, 'exceptions': 0})
+        # The region confirmation prompt is for the first account only.
+        services, regions = resolveScope(cliOptions, not isFirst, opts['debug'])
+        if isFirst:
+            startCheckpoint(services, regions, rolesCred, opts)
+
+        frameworks = parseFrameworks(cliOptions)
+        acctInfo = loadAccountInfo(awsOptions, regions, opts['debug'])
+        printCostExplorerLine(services, opts['disable_custom_pages'])
+        runScanRoleCheck(acctInfo, opts['skip_role_check'])
+        initSlowChecksLog()
+        if isFirst:
+            setAccountList(acctId, acctInfo, rolesCred)
+
+        mpeid = readMpeId(cliOptions)
+        if opts['testmode'] == False:
+            createAuditMarker(cfnTrailObj, mpeid)
+
+        scanAndReport(services, regions, frameworks, opts, enableEnrichment)
+
+    packageOutput()
+    printSlowChecksSummary()
+    printCompletion(scriptStartTime, log_filepath)
 
 
 if __name__ == '__main__':
