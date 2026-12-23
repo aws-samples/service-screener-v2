@@ -2263,6 +2263,94 @@ class IamAccount(IamCommon):
             summary[k] = summary.get(k, 0) + 1
         self.results['healthLifecycleEventsOpen'] = [-1, '<br>'.join('{} x{}'.format(k, v) for k, v in sorted(summary.items()))]
 
+    # Event type codes of AWS Health's ABUSE and RISK services: abuse reports
+    # against the account's resources (AWS_ABUSE_*, e.g. AWS_ABUSE_PII_CONTENT_REMOVAL_REPORT
+    # in the AWS Health user guide, AWS_ABUSE_DOS_REPORT) and exposed / compromised
+    # credentials (AWS_RISK_*, e.g. AWS_RISK_CREDENTIALS_EXPOSED,
+    # AWS_RISK_CREDENTIALS_COMPROMISED, AWS_RISK_IAM_QUARANTINE, as used in
+    # github.com/aws/aws-health-tools).
+    HEALTH_ABUSE_EVENT_RE = re.compile(r'^AWS_(ABUSE|RISK)_')
+    HEALTH_ABUSE_FILTER = {'eventTypeCategories': ['issue', 'accountNotification'], 'eventStatusCodes': ['open']}
+    HEALTH_ABUSE_MAX_ACCOUNTS = 10  # account IDs listed per event line; the rest are counted
+
+    def _healthAffectedAccounts(self, client, arn):
+        """Account IDs of an organization event; None when they cannot be read."""
+        try:
+            return [a for page in client.get_paginator('describe_affected_accounts_for_organization').paginate(eventArn=arn)
+                    for a in page.get('affectedAccounts', [])]
+        except botocore.exceptions.ClientError:
+            return None
+
+    def _checkHealthOpenAbuseEvents(self):
+        """Open AWS Health abuse / credential-risk events for this account and,
+        when the AWS Health organizational view is on, for the organization."""
+        client = self._healthClientForPartition()
+        ownAccount = (Config.get('stsInfo', {}) or {}).get('Account')
+        events = {}
+        accounts = {}  # event ARN -> set of account IDs; None = unknown
+        try:
+            for page in client.get_paginator('describe_events').paginate(filter=self.HEALTH_ABUSE_FILTER):
+                for ev in page.get('events', []):
+                    events[ev.get('arn')] = ev
+                    accounts[ev.get('arn')] = {ownAccount} if ownAccount else None
+        except botocore.exceptions.ClientError as e:
+            code = e.response['Error']['Code']
+            if code == 'SubscriptionRequiredException':
+                self.results['healthOpenAbuseEvents'] = [0, 'Not evaluable: the AWS Health API needs a Business, Enterprise On-Ramp or Enterprise Support plan']
+            else:
+                self.results['healthOpenAbuseEvents'] = [0, 'Unable to evaluate ({})'.format(code)]
+            return
+
+        orgNote = ''
+        try:
+            orgView = client.describe_health_service_status_for_organization().get(
+                'healthServiceAccessStatusForOrganization') == 'ENABLED'
+        except botocore.exceptions.ClientError:
+            orgView = False  # member account or no organization: account events only
+        if orgView:
+            try:
+                orgEvents = [ev for page in client.get_paginator('describe_events_for_organization').paginate(
+                    filter=self.HEALTH_ABUSE_FILTER) for ev in page.get('events', [])]
+            except botocore.exceptions.ClientError as e:
+                orgNote = 'organization events: unable to evaluate ({})'.format(e.response['Error']['Code'])
+                orgEvents = []
+            for ev in orgEvents:
+                arn = ev.get('arn')
+                events.setdefault(arn, ev)
+                if not self.HEALTH_ABUSE_EVENT_RE.match(ev.get('eventTypeCode') or ''):
+                    continue
+                # Organization events carry no account ID: read which accounts the event is for.
+                affected = self._healthAffectedAccounts(client, arn)
+                if affected is None or accounts.get(arn, set()) is None:
+                    accounts[arn] = None
+                else:
+                    accounts[arn] = accounts.get(arn, set()) | set(affected)
+
+        abuse = [ev for ev in events.values() if self.HEALTH_ABUSE_EVENT_RE.match(ev.get('eventTypeCode') or '')]
+        if abuse:
+            summary = {}
+            for ev in abuse:
+                k = '{} ({})'.format(ev.get('eventTypeCode', '?'), ev.get('region', 'global'))
+                n, accts = summary.get(k, (0, set()))
+                evAccts = accounts.get(ev.get('arn'))
+                summary[k] = (n + 1, None if accts is None or evAccts is None else accts | evAccts)
+            lines = []
+            for k, (n, accts) in sorted(summary.items()):
+                if not accts:
+                    where = 'account(s): unknown'
+                else:
+                    ids = sorted(accts)
+                    more = len(ids) - self.HEALTH_ABUSE_MAX_ACCOUNTS
+                    where = 'account(s): ' + ', '.join(ids[:self.HEALTH_ABUSE_MAX_ACCOUNTS]) + (
+                        ' and {} more'.format(more) if more > 0 else '')
+                lines.append('{} x{}, {}'.format(k, n, where))
+            self.results['healthOpenAbuseEvents'] = [-1, '<br>'.join(lines + ([orgNote] if orgNote else []))]
+        elif orgNote:
+            self.results['healthOpenAbuseEvents'] = [0, 'No open abuse events in this account; ' + orgNote]
+        else:
+            self.results['healthOpenAbuseEvents'] = [1, 'No open AWS Health abuse or credential-risk events{}'.format(
+                ' (organization view)' if orgView else '')]
+
     # ------------------------------------------------------------------ #
     # WAFS2027 identity checks (chunk 2)
     # ------------------------------------------------------------------ #

@@ -966,6 +966,44 @@
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/health/latest/ug/enable-organizational-view.html"
 	},
+	"healthOpenAbuseEvents": {
+		"category": "S",
+		"^description": "{$COUNT} account(s) have open AWS Health abuse or credential-risk events (event type codes AWS_ABUSE_* or AWS_RISK_*, for example AWS_ABUSE_DOS_REPORT, AWS_RISK_CREDENTIALS_EXPOSED or AWS_RISK_IAM_QUARANTINE). AWS sends these when it receives an abuse report about your resources (for example spam, port scanning, phishing or malware hosting) or finds exposed or compromised credentials. They often mean a resource or key is already compromised, and AWS may restrict the account if you do not act. Open each event in AWS Health, follow its instructions, investigate the affected resources and keys, and reply to the AWS Trust & Safety case. With the AWS Health organizational view on, events of member accounts are included, and each line lists the affected account IDs. Requires a Business, Enterprise On-Ramp or Enterprise Support plan; otherwise reported as not evaluable.",
+		"shortDesc": "Act on open AWS Health abuse events",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"ref": [
+			"[AWS Health event type categories]<https://docs.aws.amazon.com/health/latest/ug/aws-health-concepts-and-terms.html#event-type-categories>",
+			"[DescribeEvents]<https://docs.aws.amazon.com/health/latest/APIReference/API_DescribeEvents.html>",
+			"[DescribeEventsForOrganization]<https://docs.aws.amazon.com/health/latest/APIReference/API_DescribeEventsForOrganization.html>",
+			"[What to do if you receive an abuse notice from AWS]<https://repost.aws/knowledge-center/aws-abuse-report>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/health/latest/ug/aws-health-concepts-and-terms.html"
+	},
+	"iamCompromisedKeyQuarantined": {
+		"category": "S",
+		"^description": "{$COUNT} IAM user(s), role(s) or group(s) have an AWS managed quarantine policy attached (AWSCompromisedKeyQuarantine, V2, V3 or V4). AWS attaches it when it finds that an access key of the identity was leaked or compromised, for example in a public code repository. The policy only blocks some actions; the key may still be in use by an attacker. Rotate or delete the exposed key, review CloudTrail for activity by the key, remove any resources the attacker created, and follow the AWS Support case. Do not detach the policy until the investigation is done.",
+		"shortDesc": "Respond to AWS compromised-key quarantine",
+		"criticality": "H",
+		"downtime": -1,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[AWSCompromisedKeyQuarantineV3]<https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AWSCompromisedKeyQuarantineV3.html>",
+			"[What to do if you notice unauthorized activity in your AWS account]<https://repost.aws/knowledge-center/potential-account-compromise>",
+			"[Manage access keys for IAM users]<https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html>",
+			"[ListEntitiesForPolicy]<https://docs.aws.amazon.com/IAM/latest/APIReference/API_ListEntitiesForPolicy.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html"
+	},
 	"iamUserTwoActiveKeys": {
 		"category": "S",
 		"^description": "{$COUNT} IAM user(s) have two active access keys. Two active keys are only expected during a short rotation window; leaving both active doubles the number of long-term credentials that can leak and usually means the old key was never deactivated. Deactivate and delete the key that is no longer in use (CIS AWS Foundations 1.13).",

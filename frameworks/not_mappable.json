@@ -117,6 +117,8 @@
     "guardduty.FreeTrial": "Informational custom-page entry, not a pass/fail control.",
     "guardduty.Settings": "Informational custom-page entry, not a pass/fail control.",
     "iam.enableCURReport": "Cost optimization check; no framework here has a general cost control (AAIL cost items cover agentic AI only).",
+    "iam.healthOpenAbuseEvents": "Live incident notice from AWS (abuse report or exposed credentials), not a configuration control; framework controls cover incident response readiness, not an open incident.",
+    "iam.iamCompromisedKeyQuarantined": "Live incident notice from AWS (a key AWS found leaked), not a configuration control; framework controls cover incident response readiness, not an open incident.",
     "iam.scannerRoleMissingPermissions": "Scan coverage notice for Service Screener's own role, not a workload control.",
     "iam.scannerRoleOverPermissive": "About the identity that runs Service Screener, not the scanned workload; no framework control covers the scanner's own role.",
     "kinesis.kinesisConsumerStuck": "Reliability tuning check; framework controls cover backup, DR, multi-AZ, deletion protection and autoscaling, not this.",

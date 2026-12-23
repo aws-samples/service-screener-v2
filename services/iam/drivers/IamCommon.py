@@ -76,6 +76,51 @@ class IamCommon(Evaluator):
         return self._memo(('iam.' + op, entity, policyName),
                           lambda: getattr(self.iamClient, op)(**{arg: entity, 'PolicyName': policyName}))
 
+    # AWS managed policies AWS attaches to a user, role or group when it finds
+    # one of its access keys leaked or compromised (AWS managed policy reference).
+    QUARANTINE_POLICY_NAMES = ('AWSCompromisedKeyQuarantine', 'AWSCompromisedKeyQuarantineV2',
+                               'AWSCompromisedKeyQuarantineV3', 'AWSCompromisedKeyQuarantineV4')
+
+    def _quarantinedEntities(self):
+        """{'User'|'Role'|'Group': {name: [policy names]}} for every entity with
+        a quarantine policy attached: one iam.list_entities_for_policy per
+        policy, read once per scan. A policy that does not exist in this
+        partition (NoSuchEntity) is skipped; other errors are raised."""
+        partition = ((Config.get('stsInfo', {}) or {}).get('Arn') or '').split(':')
+        partition = partition[1] if len(partition) > 2 and partition[1] else self.iamClient.meta.partition
+
+        def fetch():
+            found = {'User': {}, 'Role': {}, 'Group': {}}
+            for name in self.QUARANTINE_POLICY_NAMES:
+                arn = 'arn:{}:iam::aws:policy/{}'.format(partition, name)
+                try:
+                    for page in self.iamClient.get_paginator('list_entities_for_policy').paginate(PolicyArn=arn):
+                        for kind in ('User', 'Role', 'Group'):
+                            for ent in page.get('Policy' + kind + 's', []):
+                                found[kind].setdefault(ent[kind + 'Name'], []).append(name)
+                except botocore.exceptions.ClientError as e:
+                    if e.response.get('Error', {}).get('Code') == 'NoSuchEntity':
+                        continue
+                    raise
+            return found
+        return self._sharedMemo(('iam.list_entities_for_policy', 'quarantine', partition), fetch)
+
+    def _evaluateQuarantine(self, kind, name):
+        """iamCompromisedKeyQuarantined for one user, role or group."""
+        try:
+            policies = self._quarantinedEntities()[kind].get(name)
+        except botocore.exceptions.ClientError as e:
+            self.results['iamCompromisedKeyQuarantined'] = [0, 'Unable to evaluate ({})'.format(
+                e.response.get('Error', {}).get('Code', 'ClientError'))]
+            return
+        if policies:
+            self.results['iamCompromisedKeyQuarantined'] = [-1, (
+                'AWS attached {} to this {}: AWS has flagged a leaked or compromised access key. '
+                'Rotate the key, investigate its CloudTrail activity and follow the AWS Support case.'
+            ).format(', '.join(sorted(policies)), kind.lower())]
+        else:
+            self.results['iamCompromisedKeyQuarantined'] = [1, 'No AWS compromised-key quarantine policy attached']
+
     def getAgeInDay(self, dateTime):
         return self.getAge(dateTime, 60*60*24)
     

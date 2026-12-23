@@ -55,6 +55,9 @@ class IamRole(IamCommon):
         if self._roleLastUsedCache is not None:
             self._roleLastUsedCache[roleName] = roleLastUsed
         
+    def _checkCompromisedKeyQuarantined(self):
+        self._evaluateQuarantine('Role', self.role['RoleName'])
+
     def _checkRoleOldAge(self):
         now = datetime.datetime.today().date()
         

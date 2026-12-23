@@ -40,6 +40,11 @@ class IamUser(IamCommon):
         
         self.init()
 
+    def _checkCompromisedKeyQuarantined(self):
+        if self.user['user'] == '<root_account>':
+            return
+        self._evaluateQuarantine('User', self.user['user'])
+
     def _checkHasMFA(self):
         xkey = "rootMfaActive" if self.user['user'] == "<root_account>" else "mfaActive"
         if self.user['mfa_active'] == 'false' and (self.user['user'] == "<root_account>" or self.user['password_enabled'] == 'true'):

@@ -1,6 +1,6 @@
 # Service Screener
 
-**A free, read-only health check for your AWS account: 1,388 best-practice checks across 58 services, run from AWS CloudShell in minutes.**
+**A free, read-only health check for your AWS account: 1,390 best-practice checks across 58 services, run from AWS CloudShell in minutes.**
 
 Service Screener scans your AWS account and tells you what to fix first. It calls read-only `describe`, `get` and `list` APIs and writes one offline HTML report. Findings are sorted by the 5 Well-Architected pillars: Security, Reliability, Operational Excellence, Performance Efficiency and Cost Optimization. They are also mapped to 13 frameworks: CIS AWS Foundations, NIST SP 800-53, SOC 2, AWS FTR, AWS Startup Security Baseline (SSB), Well-Architected Security Pillar (WAFS, WAFS2027 preview), Agentic AI Lens (AAIL), AWS SPIP, MSR, BNM RMiT, RBI and IRDAI. The report stays on your computer. [Sample report](docs/sample-report/README.md) · [Trust and safety](#trust-and-safety) · [IAM](docs/iam/README.md)
 
@@ -63,7 +63,7 @@ The best practices and security insights come from AWS blog RSS feeds, fetched d
 ### Standard Features (Always Enabled):
 - **⚡ Concurrent Mode**: Parallel check execution for better performance (use `--sequential` to disable)
 - **📊 Enhanced TA Data**: Advanced Trusted Advisor data generation
-- **🔍 Comprehensive Scanning**: All AWS services with Well-Architected best practices (1,388 checks across 58 services, including 125 checks that cover Prowler security checks missing before)
+- **🔍 Comprehensive Scanning**: All AWS services with Well-Architected best practices (1,390 checks across 58 services, including 125 checks that cover Prowler security checks missing before)
 
 ## Overview
 Service Screener is a tool that runs automated checks on AWS environments and provides recommendations based on AWS and community best practices. 

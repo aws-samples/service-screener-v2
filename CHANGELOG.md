@@ -10,6 +10,8 @@ How to cut a release: [docs/RELEASING.md](docs/RELEASING.md).
 
 ### Added
 
+- IAM: `iamCompromisedKeyQuarantined` (Security, High) flags each IAM user, role or group with an AWS managed compromised-key quarantine policy attached (`AWSCompromisedKeyQuarantine`, `V2`, `V3`, `V4`). One `iam:ListEntitiesForPolicy` call per policy per scan; a policy that does not exist in the partition is skipped.
+- IAM: `healthOpenAbuseEvents` (Security, High) flags open AWS Health abuse and credential-risk events (`AWS_ABUSE_*`, `AWS_RISK_*`) for the account, and for the organization when the AWS Health organizational view is on, with the affected account IDs. Without a Business, Enterprise On-Ramp or Enterprise Support plan it reports not evaluable. Both calls are in `SecurityAudit`, so the IAM policy does not change.
 - Security Hub: `shubOpenCriticalExposures` (S, H) counts open (New or In Progress) critical and high exposure findings in the new AWS Security Hub with `GetFindingStatisticsV2`. It reads counts per severity only. Regions without the new Security Hub or its Essentials plan report INFO.
 - Security Hub: `shubNotCentrallyConfigured` (S, M) flags a Security Hub CSPM delegated administrator whose organization uses local configuration, or central configuration with no configuration policy applied. Declarative policies (central configuration DISABLED), linked Regions and non-administrator accounts report INFO.
 
