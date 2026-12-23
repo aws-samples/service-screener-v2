@@ -465,7 +465,6 @@ def main():
         contexts = {}
         charts = {}
         serviceStat = {}
-        # GLOBALRESOURCES = []
     
         oo = Config.get('_AWS_OPTIONS')
     

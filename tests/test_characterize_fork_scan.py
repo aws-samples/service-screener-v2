@@ -258,3 +258,10 @@ def test_scanByService_other_exception_propagates_and_writes_nothing(fork, scanE
     with pytest.raises(ValueError, match='boom'):
         Screener.scanByService('s3', ['us-east-1', 'ap-southeast-1'], [])
     assert os.listdir(fork) == []
+
+
+def test_scanByService_empty_rules_part_still_calls_setRules(fork, scanEnv):
+    # 's3::' splits to ['s3', '']; '' != [] so setRules('') runs today.
+    calls = scanEnv({'us-east-1': {}})
+    Screener.scanByService('s3::', ['us-east-1'], [])
+    assert ('setRules', '') in calls

@@ -10,6 +10,7 @@ How to cut a release: [docs/RELEASING.md](docs/RELEASING.md).
 
 ### Changed
 
+- Internal: `run_check.py` (`utils/CheckRunner`) now builds each service with the same per-region step as the full scan, `Screener.prepareServiceRegion`, and the unused `GLOBALRESOURCES_<service>` code in `Screener.scanByService` is gone. Report output does not change.
 - Internal: `services/Reporter.py` and the MCP server's fallback cache (`usecases/mcp/mcp_server/cache.py`) read `__fork/` through `utils/ForkResults.py`. The MCP fallback cache no longer lists `api.json` or `CustomPage.*.json` as services, and lists services in sorted order. A `__fork/` that holds only those files now counts as no scan results.
 
 ## 2.7.0 - 2026-12-21
