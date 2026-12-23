@@ -1,4 +1,4 @@
-aws-cdk-lib==2.278.0
+aws-cdk-lib==2.279.0
 constructs==10.8.1
 aws_solutions_constructs.aws_eventbridge_lambda==2.107.1
-aws_cdk.aws_lambda_python_alpha==2.278.0a0
+aws_cdk.aws_lambda_python_alpha==2.279.0a0
