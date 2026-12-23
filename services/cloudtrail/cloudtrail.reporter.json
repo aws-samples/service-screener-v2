@@ -412,6 +412,24 @@
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-management-events-with-cloudtrail.html"
 	},
+	"trailBucketObjectLockWeak": {
+		"category": "S",
+		"^description": "{$COUNT} CloudTrail trail(s) deliver log files to an S3 bucket in this account that does not lock them for at least 3 years in COMPLIANCE mode: Object Lock is off, has no default retention, uses GOVERNANCE mode (users with s3:BypassGovernanceRetention can still delete), or keeps objects for less than 3 years. Audit logs kept as security evidence (for example under a 3-year evidence retention rule) should not be deletable by anyone in the account, root included. Use a trail bucket with Object Lock in COMPLIANCE mode and a default retention of 3 years or more. Object Lock can be turned on for an existing bucket, but COMPLIANCE retention cannot be shortened later, so plan storage cost first. Buckets in another account are not checked here.",
+		"shortDesc": "Lock CloudTrail log files for 3 years (Object Lock COMPLIANCE)",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 0,
+		"ref": [
+			"[Locking objects with Object Lock]<https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html>",
+			"[Configuring S3 Object Lock]<https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock-configure.html>",
+			"[Security best practices in CloudTrail]<https://docs.aws.amazon.com/awscloudtrail/latest/userguide/best-practices-security.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock-configure.html"
+	},
 	"trailBucketSameAccount": {
 		"category": "S",
 		"^description": "In {$COUNT} Region(s), CloudTrail trails or AWS Config delivery channels of this AWS Organizations account deliver logs to an S3 bucket in the same account. Anyone with administrative access to this account could alter or delete its own audit logs. Deliver logs to a bucket in a dedicated log archive account (for example with an organization trail and an organization-wide Config aggregator), and restrict access to that account.",
@@ -449,7 +467,7 @@
 	},
 	"cloudtrailThreatPrivilegeEscalation": {
 		"category": "S",
-		"^description": "In {$COUNT} region(s) the CloudTrail event sample of the last 24 hours shows an identity calling more than 20% of a list of privilege-escalation actions (Attach*Policy, PassRole, CreateAccessKey, UpdateAssumeRolePolicy and others). This pattern matches known AWS privilege-escalation techniques. Investigate the identity; if it is not expected, disable its credentials. The check reads a capped sample of recent events (event name and identity only); the scanning identity is skipped.",
+		"^description": "In {$COUNT} region(s) the CloudTrail event sample of the last 24 hours shows an identity calling 11 or more different actions from a list of 56 privilege-escalation and persistence actions (Attach*Policy, PassRole, CreateAccessKey, UpdateAssumeRolePolicy, plus backdoor steps such as CreateUser, CreateFunctionUrlConfig, EventBridge PutRule/PutTargets and ModifyInstanceMetadataOptions, and others). This pattern matches known AWS privilege-escalation and persistence techniques, but admins, deployment pipelines and hardening work (for example ModifyInstanceMetadataOptions to require IMDSv2) also call these actions. Review what the identity changed; if it is not expected, disable its credentials. The check reads a capped sample of recent events (event name and identity only); the scanning identity is skipped.",
 		"shortDesc": "Investigate possible privilege escalation",
 		"criticality": "H",
 		"downtime": 0,

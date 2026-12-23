@@ -5,7 +5,7 @@ import datetime
 import json
 import os
 import sys
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import boto3
 import botocore
@@ -77,14 +77,60 @@ LLM = threat.LLM_JACKING_ACTIONS
 
 
 def test_privilege_escalation_flagged_from_write_scan():
-    events = [ev(i, n) for i, n in enumerate(PRIVESC[:11])]   # 11/51 = 0.22 > 0.2
+    events = [ev(i, n) for i, n in enumerate(PRIVESC[:11])]   # 11 > 0.2 x 51 = 10.2
     r = evaluate({'write': [events]}, 'privesc')
     assert r[0] == -1 and 'mallory' in r[1]
 
 
 def test_privilege_escalation_below_threshold_passes():
-    events = [ev(i, n) for i, n in enumerate(PRIVESC[:10])]   # 10/51 = 0.196
+    events = [ev(i, n) for i, n in enumerate(PRIVESC[:10])]   # 10 <= 10.2
     assert evaluate({'write': [events]}, 'privesc')[0] == 1
+
+
+def test_threat_trigger_counts_are_pinned():
+    # Absolute triggers as on main / Prowler (share x Prowler's own list size).
+    # Adding names to a list must not raise them: a higher trigger means a
+    # less sensitive detector. Change these only on purpose.
+    assert len(threat.PROWLER_PRIVILEGE_ESCALATION_ACTIONS) == 51
+    assert threat.triggerCount('privesc') == 11
+    assert threat.triggerCount('enumeration') == 28
+    assert threat.triggerCount('llm') == 6
+    grown = list(threat.THREATS['privesc'])
+    grown[0] = grown[0] + ['Extra%d' % i for i in range(20)]
+    with patch.dict(threat.THREATS, {'privesc': tuple(grown)}):
+        assert threat.triggerCount('privesc') == 11
+
+
+def test_lambda_versioned_event_names_match():
+    # Lambda logs CreateFunction20150331, UpdateFunctionCode20150331v2, ...
+    assert threat.actionName('CreateFunction20150331') == 'CreateFunction'
+    assert threat.actionName('UpdateFunctionCode20150331v2') == 'UpdateFunctionCode'
+    assert threat.actionName('AddPermission20150331v2') == 'AddPermission'
+    assert threat.actionName('CreateFunctionUrlConfig') == 'CreateFunctionUrlConfig'
+    names = ['AddPermission20150331v2', 'CreateFunction20150331', 'CreateEventSourceMapping20150331',
+             'UpdateFunctionCode20150331v2', 'UpdateEventSourceMapping20150331',
+             'PassRole', 'RunInstances', 'CreateRole', 'AttachRolePolicy', 'AttachUserPolicy',
+             'CreateAccessKey']
+    r = evaluate({'write': [[ev(i, n) for i, n in enumerate(names)]]}, 'privesc')
+    assert r[0] == -1 and '11 of 56' in r[1]
+
+
+def test_persistence_events_count_toward_privilege_escalation():
+    assert len(PRIVESC) == 56
+    for name in ('CreateUser', 'CreateFunctionUrlConfig', 'PutRule', 'PutTargets',
+                 'ModifyInstanceMetadataOptions'):
+        assert name in PRIVESC and name not in threat.ENUMERATION_ACTIONS
+    # 6 Prowler actions + the 5 persistence events = 11: flagged once.
+    names = PRIVESC[:6] + threat.PERSISTENCE_ACTIONS
+    events = [ev(i, n) for i, n in enumerate(names)]
+    r = evaluate({'write': [events]}, 'privesc')
+    assert r[0] == -1 and r[1].startswith('1 identity(ies) flagged') and '11 of 56' in r[1]
+    assert 'flagged at 11 or more' in r[1]
+    # The 5 persistence events alone (a normal admin day) are not flagged.
+    alone = [ev(i, n) for i, n in enumerate(threat.PERSISTENCE_ACTIONS)]
+    assert evaluate({'write': [alone]}, 'privesc')[0] == 1
+    # The persistence events alone are not an enumeration finding.
+    assert evaluate({'all': [events]}, 'enumeration')[0] == 1
 
 
 def test_enumeration_flagged_and_clean():

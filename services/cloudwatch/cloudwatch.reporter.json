@@ -703,6 +703,24 @@
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/telemetry-config-cloudwatch.html"
 	},
+	"trailWOMAKeyPolicy": {
+		"category": "S",
+		"^description": "In {$COUNT} CloudTrail log group(s) no metric filter with a CloudWatch alarm catches AWS KMS key policy changes (PutKeyPolicy). An attacker can change a key policy to give another account access to encrypted data or to lock the owner out. Keep the CIS 4.7 filter for DisableKey and ScheduleKeyDeletion exactly as it is (Security Hub CloudWatch.7 fails if terms are added to it) and add a second metric filter, for example {($.eventSource=kms.amazonaws.com) && ($.eventName=PutKeyPolicy)}, with its own alarm. A filter that already selects all KMS events or names PutKeyPolicy counts.",
+		"shortDesc": "Create alarm: KMS key policy changes",
+		"criticality": "L",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 0,
+		"ref": [
+			"[Creating CloudWatch alarms for CloudTrail events]<https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudwatch-alarms-for-cloudtrail.html>",
+			"[Logging AWS KMS API calls with CloudTrail]<https://docs.aws.amazon.com/kms/latest/developerguide/logging-using-cloudtrail.html>",
+			"[PutKeyPolicy]<https://docs.aws.amazon.com/kms/latest/APIReference/API_PutKeyPolicy.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CreateMetricFilterProcedure.html"
+	},
 	"trailWOMAOrg15": {
 		"category": "O",
 		"^description": "CIS recommends that you create a metric filter and alarm for AWS Organizations changes. Monitoring these changes helps detect unwanted account moves, policy changes or accounts leaving the organization.",

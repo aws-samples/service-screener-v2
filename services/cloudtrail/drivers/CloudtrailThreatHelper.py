@@ -18,6 +18,8 @@ Only eventName and userIdentity.arn / userIdentity.type are read from each event
 """
 import datetime
 import json
+import math
+import re
 import time
 
 import botocore
@@ -48,9 +50,23 @@ SCANS = (
 THROTTLE_CODES = ('ThrottlingException', 'Throttling', 'TooManyRequestsException',
                   'RequestLimitExceeded')
 
+# Persistence / backdoor write events added to the privilege-escalation list
+# (not in Prowler's list): a new IAM user, a public Lambda function URL, an
+# EventBridge rule and target that run attacker code, and IMDS options changed
+# back to allow IMDSv1. They are write events, so the 'write' scan sees them.
+# They join the privilege-escalation list instead of a second detector, so one
+# identity is reported once. The threshold stays a share of Prowler's own 51
+# names (THREATS base), so an identity is still flagged at 11 distinct listed
+# actions, as before: adding names must not make the detector less sensitive.
+PERSISTENCE_ACTIONS = [
+    "CreateUser", "CreateFunctionUrlConfig", "PutRule", "PutTargets",
+    "ModifyInstanceMetadataOptions",
+]
+
 # Prowler default action lists, kept verbatim (including its duplicates) so the
-# threshold denominator matches Prowler.
-PRIVILEGE_ESCALATION_ACTIONS = [
+# threshold denominator matches Prowler (privilege escalation adds
+# PERSISTENCE_ACTIONS above, outside the denominator).
+PROWLER_PRIVILEGE_ESCALATION_ACTIONS = [
     "AddPermission", "AddRoleToInstanceProfile", "AddUserToGroup", "AssociateAccessPolicy",
     "AssumeRole", "AttachGroupPolicy", "AttachRolePolicy", "AttachUserPolicy",
     "ChangePassword", "CreateAccessEntry", "CreateAccessKey", "CreateDevEndpoint",
@@ -66,6 +82,7 @@ PRIVILEGE_ESCALATION_ACTIONS = [
     "UpdateDevEndpoint", "UpdateEventSourceMapping", "UpdateFunctionCode", "UpdateJob",
     "UpdateLoginProfile",
 ]
+PRIVILEGE_ESCALATION_ACTIONS = PROWLER_PRIVILEGE_ESCALATION_ACTIONS + PERSISTENCE_ACTIONS
 
 ENUMERATION_ACTIONS = [
     "CreateIndex", "DescribeAccessEntry", "DescribeAccountAttributes",
@@ -106,12 +123,32 @@ LLM_JACKING_ACTIONS = [
     "ListProvisionedModelThroughputs", "SearchAgreements", "AcceptAgreementRequest",
 ]
 
-# check -> (actions, Prowler default threshold, scans the check reads)
+# check -> (actions, Prowler default threshold, scans the check reads, threshold
+# base). An identity is flagged when its distinct listed actions are more than
+# threshold x base. The base is the size of Prowler's own list, so names added
+# here do not raise the trigger (privesc: more than 0.2 x 51 = 10.2, so 11).
 THREATS = {
-    'privesc': (PRIVILEGE_ESCALATION_ACTIONS, 0.2, ('all', 'write')),
-    'enumeration': (ENUMERATION_ACTIONS, 0.3, ('all',)),
-    'llm': (LLM_JACKING_ACTIONS, 0.4, ('all', 'bedrock')),
+    'privesc': (PRIVILEGE_ESCALATION_ACTIONS, 0.2, ('all', 'write'),
+                len(PROWLER_PRIVILEGE_ESCALATION_ACTIONS)),
+    'enumeration': (ENUMERATION_ACTIONS, 0.3, ('all',), len(ENUMERATION_ACTIONS)),
+    'llm': (LLM_JACKING_ACTIONS, 0.4, ('all', 'bedrock'), len(LLM_JACKING_ACTIONS)),
 }
+
+# Lambda records many event names with its API version appended
+# (CreateFunction20150331, UpdateFunctionCode20150331v2, AddPermission20150331v2);
+# the lists hold the plain API action names, so the suffix is dropped first.
+_API_VERSION_SUFFIX = re.compile(r'\d{8}(v\d+)?$')
+
+
+def triggerCount(threat):
+    """Fewest distinct listed actions that flag an identity for this threat."""
+    _, threshold, _, base = THREATS[threat]
+    return math.floor(threshold * base + 1e-9) + 1
+
+
+def actionName(eventName):
+    """CloudTrail eventName -> API action name (Lambda version suffix dropped)."""
+    return _API_VERSION_SUFFIX.sub('', eventName or '')
 
 
 def principalKey(arn):
@@ -199,13 +236,16 @@ def sampleEvents(client, now, sleep=time.sleep, clock=time.monotonic, budget=Non
 
 def evaluateThreat(sample, threat, scannerArn=None):
     """Return [status, message] for one threat over the sample, Prowler logic:
-    an identity FAILS when the share of distinct listed actions it called is
-    above the threshold. The scanning principal itself is never judged."""
-    actions, threshold, scans = THREATS[threat]
+    an identity FAILS when it called at least triggerCount(threat) distinct
+    listed actions (more than threshold x Prowler's list size). The scanning
+    principal itself is never judged."""
+    actions, threshold, scans, base = THREATS[threat]
     wanted = set(actions)
+    trigger = triggerCount(threat)
     scanner = principalKey(scannerArn)
     seen = {}
     for name, arn, typ in sample['events'].values():
+        name = actionName(name)
         if name not in wanted:
             continue
         if scanner and principalKey(arn) == scanner:
@@ -214,14 +254,13 @@ def evaluateThreat(sample, threat, scannerArn=None):
 
     flagged = []
     for (arn, typ), names in seen.items():
-        ratio = len(names) / len(actions)
-        if ratio > threshold:
-            flagged.append((ratio, arn, typ, names))
+        if len(names) >= trigger:
+            flagged.append((len(names), arn, typ, names))
     if flagged:
         flagged.sort(key=lambda f: (-f[0], f[1]))
-        parts = ['{} {} ({} of {} listed actions, {:.2f} > {}: {})'.format(
-            typ, arn, len(names), len(actions), ratio, threshold, ', '.join(sorted(names)[:5]))
-            for ratio, arn, typ, names in flagged[:5]]
+        parts = ['{} {} ({} of {} listed actions, flagged at {} or more: {})'.format(
+            typ, arn, n, len(wanted), trigger, ', '.join(sorted(names)[:5]))
+            for n, arn, typ, names in flagged[:5]]
         return [-1, '{} identity(ies) flagged: {}'.format(len(flagged), '; '.join(parts))]
 
     seenCount = sum(sample['seen'].get(s, 0) for s in scans)

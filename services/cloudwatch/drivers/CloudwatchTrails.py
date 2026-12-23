@@ -4,6 +4,7 @@ import constants as _C
 
 from services.Evaluator import Evaluator
 from utils.Config import Config
+import fnmatch
 import re
 
 ###### TO DO #####
@@ -282,5 +283,35 @@ class CloudwatchTrails(Evaluator):
         
         self.getAllMetrics()
         self.regexFindCISPatterns()
+        self.findKeyPolicyFilter()
 
         return
+
+    ## KMS key policy changes (PutKeyPolicy) are not in the CIS 4.7 filter
+    ## (trailWOMACMK7), and Security Hub CloudWatch.7 fails when terms are added
+    ## to it, so this needs a second filter. A filter covers PutKeyPolicy when it
+    ## names it (or a wildcard that matches it) with "=", or selects every KMS
+    ## event ($.eventSource = kms.amazonaws.com with no $.eventName clause).
+    _EVENT_NAME_EQ = re.compile(r"(?<![!\w])\$\.eventName\s*=\s*[\'\"]*([\w*]+)")
+    _KMS_SOURCE_EQ = re.compile(r"(?<![!\w])\$\.eventSource\s*=\s*[\'\"]*kms\.amazonaws\.com[\'\"]*(?![\w])")
+
+    @classmethod
+    def coversKeyPolicy(cls, pattern):
+        pattern = pattern or ''
+        names = cls._EVENT_NAME_EQ.findall(pattern)
+        if any(fnmatch.fnmatchcase('PutKeyPolicy', n) for n in names):
+            return True
+        return bool(cls._KMS_SOURCE_EQ.search(pattern)) and '$.eventName' not in pattern
+
+    def findKeyPolicyFilter(self):
+        key = 'trailWOMAKeyPolicy'
+        matched = [f for f in self.logMetricFilters if self.coversKeyPolicy(f.get('filterPattern'))]
+        if not matched:
+            self.results[key] = [-1, None]
+            return
+        metrics = [(t.get('metricNamespace'), t.get('metricName'))
+                   for f in matched for t in (f.get('metricTransformations') or [])]
+        if not any(m in self.alarmedMetrics for m in metrics):
+            self.results[key] = [-1, 'Metric filter {} catches PutKeyPolicy, but no CloudWatch alarm watches its metric {}'.format(
+                ', '.join(f.get('filterName', '?') for f in matched),
+                ', '.join('{}/{}'.format(ns, n) for ns, n in metrics) or '(none)')]

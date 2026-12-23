@@ -40,7 +40,8 @@
             ],
             "2c Security Hub managed centrally": [
                 "securityhub.shubFindingAggregatorMissing",
-                "iam.securityServicesNoDelegatedAdmin"
+                "iam.securityServicesNoDelegatedAdmin",
+                "securityhub.shubNotCentrallyConfigured"
             ],
             "2d Global controls checked from a second Region": [],
             "3 Security findings routed to responders": [
@@ -62,7 +63,8 @@
             "6b Log bucket locked, long retention": [
                 "s3.ObjectLock",
                 "cloudtrail.EnableTrailS3BucketLifecycle",
-                "cloudwatch.CISRetentionAtLeast1Yr"
+                "cloudwatch.CISRetentionAtLeast1Yr",
+                "cloudtrail.trailBucketObjectLockWeak"
             ],
             "7 Incident response service membership": [
                 "iam.sirMembershipMissing"
@@ -253,7 +255,8 @@
                 "backup.backupVaultDefaultEncryption"
             ],
             "2c Alert on KMS key changes": [
-                "cloudwatch.trailWOMACMK7"
+                "cloudwatch.trailWOMACMK7",
+                "cloudwatch.trailWOMAKeyPolicy"
             ],
             "3a Bedrock guardrails filter attacks and PII": [
                 "bedrock.bedrockNoGuardrailsExist",
