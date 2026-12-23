@@ -1997,6 +1997,9 @@
       "describe_hub": [
         "securityhub:DescribeHub"
       ],
+      "describe_organization_configuration": [
+        "securityhub:DescribeOrganizationConfiguration"
+      ],
       "describe_security_hub_v2": [
         "securityhub:DescribeSecurityHubV2"
       ],
@@ -2012,11 +2015,17 @@
       "get_finding_aggregator": [
         "securityhub:GetFindingAggregator"
       ],
+      "get_finding_statistics_v2": [
+        "securityhub:GetAdhocInsightResults"
+      ],
       "get_findings": [
         "securityhub:GetFindings"
       ],
       "list_automation_rules": [
         "securityhub:ListAutomationRules"
+      ],
+      "list_configuration_policy_associations": [
+        "securityhub:ListConfigurationPolicyAssociations"
       ],
       "list_enabled_products_for_import": [
         "securityhub:ListEnabledProductsForImport"
@@ -2353,6 +2362,6 @@
       ]
     }
   },
-  "retrieved": "2026-12-18",
+  "retrieved": "2026-12-23",
   "source": "https://servicereference.us-east-1.amazonaws.com/"
 }

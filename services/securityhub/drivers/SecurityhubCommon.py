@@ -254,11 +254,17 @@ class SecurityhubCommon(Evaluator):
                 "evaluated in this region"
             ]
 
+    def _describeHubV2(self):
+        """describe_security_hub_v2, once per driver: securityHubV2NotEnabled
+        and shubOpenCriticalExposures both read it."""
+        return self._memo('describeSecurityHubV2',
+                          lambda: self.shClient.describe_security_hub_v2())
+
     # 10. New Security Hub (v2) not enabled
     def _checkSecurityHubV2NotEnabled(self):
         key = 'securityHubV2NotEnabled'
         try:
-            resp = self.shClient.describe_security_hub_v2()
+            resp = self._describeHubV2()
         except botocore.exceptions.ClientError as e:
             code = self._errCode(e)
             if code == 'ResourceNotFoundException':
@@ -495,3 +501,185 @@ class SecurityhubCommon(Evaluator):
             "target matching Security Hub finding events on the default bus — findings appear "
             "to be handled entirely by hand"
         ]
+
+    # 13. Open critical / high exposure findings (new Security Hub)
+    ## Exposure findings carry finding_info.types "Exposure/<category>/<type>"
+    ## (AWS sample exposure finding and "Reviewing exposure findings" page).
+    ## The user guide's CLI example selects metadata.product.feature.uid, but
+    ## that field is not in OcsfStringField in the API reference or in any
+    ## botocore model up to 1.45.7, so the type prefix is used.
+    ## shortcut: filter built from the API model, not validated on a live
+    ## account; check it against GetFindingsV2 results when one is available.
+    EXPOSURE_TYPE_PREFIX = 'Exposure/'
+    ## OCSF status_id: 1 New, 2 In Progress (open); 3 Suppressed, 4 Resolved.
+    ## OCSF severity_id: 4 High, 5 Critical, 6 Fatal (99 Other is excluded).
+    OPEN_EXPOSURE_FILTERS = {
+        'CompositeFilters': [{
+            'Operator': 'AND',
+            'StringFilters': [{
+                'FieldName': 'finding_info.types',
+                'Filter': {'Value': EXPOSURE_TYPE_PREFIX, 'Comparison': 'PREFIX'},
+            }],
+            'NumberFilters': [
+                {'FieldName': 'status_id', 'Filter': {'Gte': 1, 'Lte': 2}},
+                {'FieldName': 'severity_id', 'Filter': {'Gte': 4, 'Lte': 6}},
+            ],
+        }],
+    }
+
+    def _openExposureFilters(self):
+        """OPEN_EXPOSURE_FILTERS limited to this Region's findings. With a
+        Security Hub aggregator the home Region also returns linked Regions'
+        findings; without cloud.region each of them would be counted twice."""
+        comp = dict(self.OPEN_EXPOSURE_FILTERS['CompositeFilters'][0])
+        region = self.detail.get('_region')
+        if region:
+            comp['StringFilters'] = comp['StringFilters'] + [{
+                'FieldName': 'cloud.region',
+                'Filter': {'Value': region, 'Comparison': 'EQUALS'}}]
+        return {'CompositeFilters': [comp]}
+
+    def _checkShubOpenCriticalExposures(self):
+        key = 'shubOpenCriticalExposures'
+        try:
+            hub = self._describeHubV2()
+        except botocore.exceptions.ClientError as e:
+            code = self._errCode(e)
+            if code == 'ResourceNotFoundException':
+                self.results[key] = [
+                    0, "The new AWS Security Hub is not enabled in this region — "
+                       "see securityHubV2NotEnabled"]
+            else:
+                self.results[key] = [0, f"Unable to evaluate ({code})"]
+            return
+        except botocore.exceptions.BotoCoreError as e:
+            self.results[key] = [0, f"Unable to evaluate ({type(e).__name__})"]
+            return
+        if not hub.get('HubV2Arn'):
+            self.results[key] = [0, "Unable to evaluate (no HubV2Arn returned)"]
+            return
+        if hub.get('SecurityHubPlan') == 'SECURITYHUB':
+            self.results[key] = [
+                0, "Exposure findings need the Security Hub Essentials plan, which "
+                   "is not enabled in this region"]
+            return
+
+        try:
+            resp = self.shClient.get_finding_statistics_v2(GroupByRules=[{
+                'Filters': self._openExposureFilters(), 'GroupByField': 'severity'}])
+        except botocore.exceptions.ClientError as e:
+            self.results[key] = [0, f"Unable to evaluate ({self._errCode(e)})"]
+            return
+        except botocore.exceptions.BotoCoreError as e:
+            self.results[key] = [0, f"Unable to evaluate ({type(e).__name__})"]
+            return
+
+        counts = {}
+        for group in resp.get('GroupByResults', []) or []:
+            for v in group.get('GroupByValues', []) or []:
+                sev = (v.get('FieldValue') or 'Unknown').capitalize()
+                counts[sev] = counts.get(sev, 0) + int(v.get('Count') or 0)
+        critical = counts.pop('Critical', 0) + counts.pop('Fatal', 0)
+        high = counts.pop('High', 0)
+        total = critical + high + sum(counts.values())
+        if total == 0:
+            self.results[key] = [1, "No open critical or high exposure findings"]
+            return
+        self.results[key] = [
+            -1, f"{total} open exposure finding(s): {critical} critical, {high} high"]
+
+    # 14. Security Hub CSPM not centrally configured across the organization
+    SELF_MANAGED_POLICY_ID = 'SELF_MANAGED_SECURITY_HUB'
+
+    def _appliedPolicy(self):
+        """First configuration policy (not self-managed) applied with SUCCESS
+        to the root, an OU or an account; None when there is none."""
+        pag = self.shClient.get_paginator('list_configuration_policy_associations')
+        for page in pag.paginate(Filters={'AssociationType': 'APPLIED',
+                                          'AssociationStatus': 'SUCCESS'}):
+            for a in page.get('ConfigurationPolicyAssociationSummaries', []) or []:
+                pid = a.get('ConfigurationPolicyId')
+                if pid and pid != self.SELF_MANAGED_POLICY_ID:
+                    return a
+        return None
+
+    def _aggregationRegion(self):
+        """Region of the first finding aggregator, read from its ARN
+        (arn:<partition>:securityhub:<region>:...); None when unknown."""
+        for a in self.aggregators:
+            parts = (a.get('FindingAggregatorArn') or '').split(':')
+            if len(parts) > 3 and parts[3]:
+                return parts[3]
+        return None
+
+    def _checkShubNotCentrallyConfigured(self):
+        key = 'shubNotCentrallyConfigured'
+        if not self.enabled:
+            return self._na(key)
+        try:
+            org = self.shClient.describe_organization_configuration()
+        except botocore.exceptions.ClientError as e:
+            code = self._errCode(e)
+            if code == 'InvalidAccessException':
+                ## Standalone account, member account, or an organization
+                ## account that is not the Security Hub administrator.
+                self.results[key] = [
+                    0, "Not evaluable from this account (InvalidAccessException) — "
+                       "central configuration can only be read from the Security "
+                       "Hub delegated administrator account"]
+            else:
+                self.results[key] = [0, f"Unable to evaluate ({code})"]
+            return
+        except botocore.exceptions.BotoCoreError as e:
+            self.results[key] = [0, f"Unable to evaluate ({type(e).__name__})"]
+            return
+
+        conf = org.get('OrganizationConfiguration') or {}
+        ctype = conf.get('ConfigurationType') or 'LOCAL'
+        status = conf.get('Status')
+        ## AWS reports DISABLED while Security Hub CSPM declarative policies
+        ## (AWS Organizations) manage the organization. Those replace central
+        ## configuration and are the recommended way, so this is not a FAIL.
+        if status == 'DISABLED':
+            self.results[key] = [
+                0, "Central configuration is DISABLED, as AWS reports when Security "
+                   "Hub CSPM policies in AWS Organizations manage the organization"]
+            return
+        if ctype != 'CENTRAL':
+            self.results[key] = [
+                -1, f"Organization configuration type is {ctype} — each member "
+                    "account and Region is set up by hand"]
+            return
+        if status == 'PENDING':
+            self.results[key] = [0, "Central configuration is still being set up (PENDING)"]
+            return
+        if status == 'FAILED':
+            self.results[key] = [
+                -1, "Central configuration status is FAILED — configuration "
+                    "policies are not being applied"]
+            return
+        ## Policy associations can only be listed from the home Region, which is
+        ## the finding aggregation Region. Elsewhere the call fails or says
+        ## nothing, so report INFO instead of a false "no policy" FAIL.
+        home = self._aggregationRegion()
+        if home and home != self.detail.get('_region'):
+            self.results[key] = [
+                0, f"Central configuration is managed from the home Region {home}"]
+            return
+
+        try:
+            applied = self._appliedPolicy()
+        except botocore.exceptions.ClientError as e:
+            self.results[key] = [0, f"Unable to evaluate ({self._errCode(e)})"]
+            return
+        except botocore.exceptions.BotoCoreError as e:
+            self.results[key] = [0, f"Unable to evaluate ({type(e).__name__})"]
+            return
+        if applied:
+            self.results[key] = [
+                1, f"Central configuration with a policy applied to "
+                   f"{applied.get('TargetType', 'a target')} {applied.get('TargetId', '')}".rstrip()]
+        else:
+            self.results[key] = [
+                -1, "Central configuration is on but no configuration policy is "
+                    "applied — accounts stay self-managed"]

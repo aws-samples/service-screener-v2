@@ -203,5 +203,41 @@
         "remediation": null,
         "remediation_risk": null,
         "remediation_doc": "https://docs.aws.amazon.com/securityhub/latest/userguide/automation-rules.html"
+    },
+    "shubOpenCriticalExposures": {
+        "category": "S",
+        "^description": "{$COUNT} region(s) have open critical or high exposure findings in the new AWS Security Hub. An exposure finding is raised when Security Hub correlates several signals on one resource (for example a known-exploitable vulnerability, public reachability and a broad IAM role) into a likely attack path. Open critical and high exposures are the risks most likely to be exploited and should be triaged first. The check reads only the count per severity of New and In Progress exposure findings; it does not read finding details. Each Region counts only its own findings, so an aggregation Region does not repeat its linked Regions. Regions without the new Security Hub, or without the Essentials plan that generates exposures, are reported as informational.",
+        "shortDesc": "Triage open critical and high exposure findings",
+        "criticality": "H",
+        "downtime": 0,
+        "slowness": 0,
+        "additionalCost": 0,
+        "needFullTest": 0,
+        "ref": [
+            "[Exposure findings in Security Hub]<https://docs.aws.amazon.com/securityhub/latest/userguide/exposure-findings.html>",
+            "[Reviewing exposure findings]<https://docs.aws.amazon.com/securityhub/latest/userguide/exposure-findings-review.html>",
+            "[GetFindingStatisticsV2]<https://docs.aws.amazon.com/securityhub/1.0/APIReference/API_GetFindingStatisticsV2.html>"
+        ],
+        "remediation": null,
+        "remediation_risk": null,
+        "remediation_doc": "https://docs.aws.amazon.com/securityhub/latest/userguide/exposure-findings-review.html"
+    },
+    "shubNotCentrallyConfigured": {
+        "category": "S",
+        "^description": "{$COUNT} region(s) have a Security Hub CSPM delegated administrator that does not use central configuration with a configuration policy applied. With local configuration, or central configuration and no policy, each member account and Region keeps its own enablement, standards and controls, so new accounts can join with Security Hub off or with a different baseline, and drift goes unnoticed. AWS now recommends Security Hub CSPM declarative policies in AWS Organizations for new setups; central configuration (one configuration policy applied to the organization root or to OUs) is a legacy option that still works. When declarative policies are in use, AWS reports central configuration as DISABLED, and this check reports that as informational. Policy associations can only be read in the home (aggregation) Region, so other Regions under central configuration are informational. This check can only be evaluated from the Security Hub delegated administrator account; standalone, member and other organization accounts are reported as informational.",
+        "shortDesc": "Manage Security Hub CSPM centrally across the organization",
+        "criticality": "M",
+        "downtime": 0,
+        "slowness": 0,
+        "additionalCost": 0,
+        "needFullTest": 0,
+        "ref": [
+            "[Central configuration in Security Hub CSPM]<https://docs.aws.amazon.com/securityhub/latest/userguide/central-configuration-intro.html>",
+            "[Creating and associating configuration policies]<https://docs.aws.amazon.com/securityhub/latest/userguide/create-associate-policy.html>",
+            "[Declarative policies in Security Hub CSPM]<https://docs.aws.amazon.com/securityhub/latest/userguide/accounts-orgs-policies.html>"
+        ],
+        "remediation": null,
+        "remediation_risk": null,
+        "remediation_doc": "https://docs.aws.amazon.com/securityhub/latest/userguide/accounts-orgs-policies.html"
     }
 }
