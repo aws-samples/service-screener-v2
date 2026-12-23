@@ -14,6 +14,7 @@ sys.path.insert(0, ROOT)
 
 import constants as _C  # noqa: E402
 import main  # noqa: E402
+from utils import AccountTargets, RunWorkspace, ScanRunner  # noqa: E402
 from utils.Config import Config  # noqa: E402
 
 ACCOUNT = '111122223333'
@@ -43,11 +44,11 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(_C, 'FORK_DIR', str(tmp_path / '__fork'))
     monkeypatch.chdir(tmp_path)
     # setup_logging swaps sys.stdout for a tee into logs/; keep pytest's capture.
-    monkeypatch.setattr(main, 'setup_logging', lambda: str(tmp_path / 'logs' / 'ssv2.log'))
-    monkeypatch.setattr(main.boto3, 'Session', lambda **k: ('session', k))
-    monkeypatch.setattr(main.Checkpoint, 'prepareForRun', staticmethod(lambda *a, **k: None))
-    monkeypatch.setattr(main, 'Pool', _NoScan)
-    monkeypatch.setattr(main, 'CustomPage', _NoScan)
+    monkeypatch.setattr(RunWorkspace, 'setup_logging', lambda: str(tmp_path / 'logs' / 'ssv2.log'))
+    monkeypatch.setattr(AccountTargets.boto3, 'Session', lambda **k: ('session', k))
+    monkeypatch.setattr(ScanRunner.Checkpoint, 'prepareForRun', staticmethod(lambda *a, **k: None))
+    monkeypatch.setattr(ScanRunner, 'Pool', _NoScan)
+    monkeypatch.setattr(ScanRunner, 'CustomPage', _NoScan)
 
     def fakeAccountInfo(cfg):
         Config.set('stsInfo', {'Account': ACCOUNT, 'Arn': 'arn', 'UserId': 'u'})
@@ -71,7 +72,7 @@ def test_cross_accounts_validation_failure_exits_0(env, monkeypatch, capsys):
         def runValidation(self): pass
         def resetIamGlobalEndpointTokenVersion(self): pass
         def isValidated(self): return False
-    monkeypatch.setattr(main, 'CrossAccountsValidator', FailingValidator)
+    monkeypatch.setattr(AccountTargets, 'CrossAccountsValidator', FailingValidator)
 
     code = _run(monkeypatch, '--crossAccounts', '1', '--regions', 'us-east-1', '--services', 's3')
 
@@ -82,7 +83,7 @@ def test_cross_accounts_validation_failure_exits_0(env, monkeypatch, capsys):
 
 
 def test_no_region_selected_exits_0(env, monkeypatch, capsys):
-    monkeypatch.setattr(main.AwsRegionSelector, 'prompt_for_region', staticmethod(lambda: ''))
+    monkeypatch.setattr(ScanRunner.AwsRegionSelector, 'prompt_for_region', staticmethod(lambda: ''))
 
     code = _run(monkeypatch, '--services', 's3')
 

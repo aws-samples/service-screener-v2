@@ -17,6 +17,8 @@ sys.path.insert(0, ROOT)
 
 import constants as _C  # noqa: E402
 import main  # noqa: E402
+from utils import AccountTargets, RunOptions, RunWorkspace, ScanRunner  # noqa: E402
+import utils.ContentEnrichmentRunner as enrichmentRunner  # noqa: E402
 from utils.Config import Config  # noqa: E402
 
 ACCOUNT = '111122223333'
@@ -65,31 +67,31 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(_C, 'ADMINLTE_DIR', str(adminlte))
     monkeypatch.setattr(_C, 'FORK_DIR', str(fork))
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(main, 'setup_logging', lambda: str(tmp_path / 'logs' / 'ssv2.log'))
+    monkeypatch.setattr(RunWorkspace, 'setup_logging', lambda: str(tmp_path / 'logs' / 'ssv2.log'))
 
     class Sess:
         def __init__(self, **k):
             self.kwargs = k
             run.sessions.append(k)
             ev.append(('session', k.get('aws_access_key_id', 'default')))
-    monkeypatch.setattr(main.boto3, 'Session', Sess)
-    monkeypatch.setattr(main.boto3.session, 'Session', Sess)
+    monkeypatch.setattr(AccountTargets.boto3, 'Session', Sess)
+    monkeypatch.setattr(AccountTargets.boto3.session, 'Session', Sess)
 
     def prepare(resume, manifest):
         run.prepareArgs.append((resume, manifest))
         ev.append(('checkpoint',))
-    monkeypatch.setattr(main.Checkpoint, 'prepareForRun', staticmethod(prepare))
+    monkeypatch.setattr(ScanRunner.Checkpoint, 'prepareForRun', staticmethod(prepare))
 
     def prompt():
         ev.append(('regionPrompt',))
         return 'us-east-1,eu-west-1'
-    monkeypatch.setattr(main.AwsRegionSelector, 'prompt_for_region', staticmethod(prompt))
+    monkeypatch.setattr(ScanRunner.AwsRegionSelector, 'prompt_for_region', staticmethod(prompt))
 
     def allRegions(flag):
         run.regionFlags.append(flag)
         ev.append(('allRegions', flag))
         return ['us-east-1', 'ap-southeast-1']
-    monkeypatch.setattr(main.AwsRegionSelector, 'get_all_enabled_regions', staticmethod(allRegions))
+    monkeypatch.setattr(ScanRunner.AwsRegionSelector, 'get_all_enabled_regions', staticmethod(allRegions))
 
     def accountInfo(cfg):
         sess = Config.get('ssBoto')
@@ -101,7 +103,7 @@ def env(tmp_path, monkeypatch):
         ev.append(('accountInfo', acct, cfg['region']))
     monkeypatch.setattr(main.Config, 'setAccountInfo', staticmethod(accountInfo))
 
-    monkeypatch.setattr(main.CostExplorer, 'startLine', lambda services, cp: 'CE-LINE')
+    monkeypatch.setattr(ScanRunner.CostExplorer, 'startLine', lambda services, cp: 'CE-LINE')
 
     import utils.ScanRoleCheck as src
 
@@ -144,7 +146,7 @@ def env(tmp_path, monkeypatch):
 
         def close(self):
             ev.append(('poolClose',))
-    monkeypatch.setattr(main, 'Pool', Pool)
+    monkeypatch.setattr(ScanRunner, 'Pool', Pool)
 
     class CP:
         def __init__(self):
@@ -161,7 +163,7 @@ def env(tmp_path, monkeypatch):
 
         def getCustomPageData(self):
             return {}
-    monkeypatch.setattr(main, 'CustomPage', CP)
+    monkeypatch.setattr(ScanRunner, 'CustomPage', CP)
 
     import utils.OutputGenerator as og
 
@@ -187,7 +189,7 @@ def env(tmp_path, monkeypatch):
 
     def archive(name, fmt, root):
         ev.append(('zip', name, fmt, root))
-    monkeypatch.setattr(main.shutil, 'make_archive', archive)
+    monkeypatch.setattr(RunWorkspace.shutil, 'make_archive', archive)
     run.adminlte = adminlte
     run.fork = fork
     return run
@@ -387,7 +389,7 @@ def _crossAccounts(monkeypatch, includeThis):
         def isValidated(self): return True
         def checkIfIncludeThisAccount(self): return includeThis
         def getCred(self): return {OTHER: {'aws_access_key_id': OTHER}}
-    monkeypatch.setattr(main, 'CrossAccountsValidator', Validator)
+    monkeypatch.setattr(AccountTargets, 'CrossAccountsValidator', Validator)
 
 
 def test_cross_accounts_scans_each_account_in_turn(env, monkeypatch, capsys):
@@ -428,7 +430,7 @@ def test_cross_accounts_without_this_account(env, monkeypatch):
 def test_no_credentials_at_region_lookup_exits_1(env, monkeypatch, capsys):
     def noCreds(flag):
         raise botocore.exceptions.NoCredentialsError()
-    monkeypatch.setattr(main.AwsRegionSelector, 'get_all_enabled_regions', staticmethod(noCreds))
+    monkeypatch.setattr(ScanRunner.AwsRegionSelector, 'get_all_enabled_regions', staticmethod(noCreds))
     with pytest.raises(SystemExit) as e:
         _main(monkeypatch, '--regions', 'ALL', '--services', 's3')
     assert e.value.code == 1
@@ -475,7 +477,7 @@ def test_suppress_file_is_loaded_after_config_init(env, monkeypatch, loaded):
         def load_suppressions(self, path):
             paths.append(path)
             return loaded
-    monkeypatch.setattr(main, 'SuppressionsManager', Mgr)
+    monkeypatch.setattr(RunOptions, 'SuppressionsManager', Mgr)
     _main(monkeypatch, *BASE, '--suppress_file', 'supp.json')
     assert paths == ['supp.json']
     assert isinstance(Config.get('suppressions_manager'), Mgr) is loaded
@@ -484,7 +486,7 @@ def test_suppress_file_is_loaded_after_config_init(env, monkeypatch, loaded):
 def test_wrong_profile_exits_1_and_debug_reraises(env, monkeypatch, capsys):
     def badSession(**k):
         raise botocore.exceptions.ProfileNotFound(profile=k.get('profile_name'))
-    monkeypatch.setattr(main.boto3, 'Session', badSession)
+    monkeypatch.setattr(AccountTargets.boto3, 'Session', badSession)
     with pytest.raises(SystemExit) as e:
         _main(monkeypatch, *BASE, '--profile', 'nope')
     assert e.value.code == 1
@@ -497,7 +499,7 @@ def test_wrong_profile_exits_1_and_debug_reraises(env, monkeypatch, capsys):
 def test_content_enrichment_follows_the_ui_build_and_flag(env, monkeypatch, flag, want):
     seen = []
     monkeypatch.setattr(env.Gen, 'hasCloudscapeBuild', staticmethod(lambda: True))
-    monkeypatch.setattr(main, 'run_content_enrichment', lambda enable, cats, timeout, stat, ctx: seen.append((enable, cats, timeout)))
+    monkeypatch.setattr(enrichmentRunner, 'run_content_enrichment', lambda enable, cats, timeout, stat, ctx: seen.append((enable, cats, timeout)))
     args = BASE + (('--disable-content-enrichment', flag) if flag else ())
     _main(monkeypatch, *args)
     assert seen == [(want, 'security-reliability,ai-ml-genai,best-practices', 30)]

@@ -1,4 +1,4 @@
-"""Characterization tests: pin what main.collect_fork_results and
+"""Characterization tests: pin what ScanRunner.collect_fork_results and
 Screener.scanByService do TODAY, odd parts included, so the refactor PRs
 (docs: research plan, PRs 3-9) can prove they changed nothing by accident.
 
@@ -18,7 +18,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 sys.path.insert(0, ROOT)
 
 import constants as _C  # noqa: E402
-import main  # noqa: E402
+from utils import ScanRunner  # noqa: E402
 import Screener as screener_mod  # noqa: E402
 from Screener import Screener  # noqa: E402
 from utils.Config import Config  # noqa: E402
@@ -66,7 +66,7 @@ def test_collect_fork_results_builds_contexts_stats_and_totals(fork):
     contexts, serviceStat = {}, {}
     scanned = {'resources': 0, 'rules': 0, 'exceptions': 0, 'timespent': 0}
 
-    hasGlobal = main.collect_fork_results(contexts, serviceStat, scanned)
+    hasGlobal = ScanRunner.collect_fork_results(contexts, serviceStat, scanned)
 
     assert hasGlobal is True  # iam is in Config.GLOBAL_SERVICES
     assert contexts == {
@@ -82,7 +82,7 @@ def test_collect_fork_results_no_global_service(fork):
     _write(fork / 's3.json', {})
     _write(fork / 's3.stat.json', {'resources': 0, 'rules': 0, 'exceptions': 0, 'timespent': 0})
     scanned = {'resources': 0, 'rules': 0, 'exceptions': 0, 'timespent': 0}
-    assert main.collect_fork_results({}, {}, scanned) is False
+    assert ScanRunner.collect_fork_results({}, {}, scanned) is False
 
 
 def test_collect_fork_results_reads_stat_values_by_key(fork):
@@ -91,7 +91,7 @@ def test_collect_fork_results_reads_stat_values_by_key(fork):
     _write(fork / 's3.stat.json', {'timespent': 9, 'exceptions': 7, 'rules': 5, 'resources': 3})
     serviceStat = {}
     scanned = {'resources': 0, 'rules': 0, 'exceptions': 0, 'timespent': 0}
-    main.collect_fork_results({}, serviceStat, scanned)
+    ScanRunner.collect_fork_results({}, serviceStat, scanned)
     assert serviceStat == {'s3': 3}
     assert scanned == {'resources': 3, 'rules': 5, 'exceptions': 7, 'timespent': 9}
 
@@ -103,7 +103,7 @@ def test_collect_fork_results_ignores_other_files(fork):
     (fork / 'other.txt').write_text('not json')
     (fork / 'a.b.json').write_text('not json')
     contexts, serviceStat = {}, {}
-    main.collect_fork_results(contexts, serviceStat, {'resources': 0, 'rules': 0, 'exceptions': 0, 'timespent': 0})
+    ScanRunner.collect_fork_results(contexts, serviceStat, {'resources': 0, 'rules': 0, 'exceptions': 0, 'timespent': 0})
     assert contexts == {} and serviceStat == {}
 
 
@@ -113,7 +113,7 @@ def test_collect_fork_results_order_is_sorted(fork, monkeypatch):
     real = os.listdir
     monkeypatch.setattr(os, 'listdir', lambda p: sorted(real(p), reverse=True))
     contexts, serviceStat = {}, {}
-    main.collect_fork_results(contexts, serviceStat, {'resources': 0, 'rules': 0, 'exceptions': 0, 'timespent': 0})
+    ScanRunner.collect_fork_results(contexts, serviceStat, {'resources': 0, 'rules': 0, 'exceptions': 0, 'timespent': 0})
     assert list(contexts) == ['iam', 's3']
     assert list(serviceStat) == ['iam', 's3']
 

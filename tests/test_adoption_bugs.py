@@ -14,6 +14,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 sys.path.insert(0, ROOT)
 
 import main  # noqa: E402
+from utils import AccountTargets, RunWorkspace, ScanRunner  # noqa: E402
 from utils.Config import Config  # noqa: E402
 from services.Evaluator import runSingleCheck  # noqa: E402
 from services.ec2.drivers.Ec2AutoScaling import Ec2AutoScaling  # noqa: E402
@@ -154,8 +155,8 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(_C, 'ADMINLTE_DIR', str(adminlte))
     monkeypatch.setattr(_C, 'FORK_DIR', str(tmp_path / '__fork'))
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(main, 'setup_logging', lambda: str(tmp_path / 'ssv2.log'))
-    monkeypatch.setattr(main.Checkpoint, 'prepareForRun', staticmethod(lambda *a, **k: None))
+    monkeypatch.setattr(RunWorkspace, 'setup_logging', lambda: str(tmp_path / 'ssv2.log'))
+    monkeypatch.setattr(ScanRunner.Checkpoint, 'prepareForRun', staticmethod(lambda *a, **k: None))
 
 
 class _Sts:
@@ -175,7 +176,7 @@ class _Session:
 
 
 def _runMain(monkeypatch, err, *extra):
-    monkeypatch.setattr(main.boto3, 'Session', lambda **k: _Session(err))
+    monkeypatch.setattr(AccountTargets.boto3, 'Session', lambda **k: _Session(err))
     monkeypatch.setattr(sys, 'argv', ['main.py', '--regions', 'us-east-1', '--services', 's3',
                                       '--skip-role-check', '1', *extra])
     main.main()
@@ -210,7 +211,7 @@ def test_no_credentials_with_debug_keeps_traceback(env, monkeypatch):
 def test_missing_profile_prints_one_line(env, monkeypatch, capsys):
     def noProfile(**k):
         raise botocore.exceptions.ProfileNotFound(profile='nope')
-    monkeypatch.setattr(main.boto3, 'Session', noProfile)
+    monkeypatch.setattr(AccountTargets.boto3, 'Session', noProfile)
     monkeypatch.setattr(sys, 'argv', ['main.py', '--regions', 'us-east-1', '--services', 's3', '--profile', 'nope'])
     with pytest.raises(SystemExit) as e:
         main.main()
@@ -220,16 +221,16 @@ def test_missing_profile_prints_one_line(env, monkeypatch, capsys):
 
 
 def test_other_errors_are_not_hidden():
-    assert main.credentialErrorLine(ValueError('x')) is None
-    assert main.credentialErrorLine(botocore.exceptions.ClientError(
+    assert AccountTargets.credentialErrorLine(ValueError('x')) is None
+    assert AccountTargets.credentialErrorLine(botocore.exceptions.ClientError(
         {'Error': {'Code': 'Throttling', 'Message': 'slow'}}, 'GetCallerIdentity')) is None
 
 
 # ------------------------------------------------------------ README zip path
 def test_readme_zip_path_matches_main():
-    # main.py prints the zip path of the clone it runs from; the README clones
+    # main.py (utils/RunWorkspace.py) prints the zip path of the clone it runs from; the README clones
     # into ~/service-screener-v2, which CloudShell keeps between sessions.
-    with open(os.path.join(ROOT, 'main.py'), encoding='utf-8') as f:
+    with open(os.path.join(ROOT, 'utils', 'RunWorkspace.py'), encoding='utf-8') as f:
         src = f.read()
     assert "os.path.join(_C.ROOT_DIR, 'output.zip')" in src
     assert '/tmp/service-screener-v2/output.zip' not in src
