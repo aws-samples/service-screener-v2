@@ -2,7 +2,7 @@
 
 **A free, read-only health check for your AWS account: 1,390 best-practice checks across 58 services, run from AWS CloudShell in minutes.**
 
-Service Screener scans your AWS account and tells you what to fix first. It calls read-only `describe`, `get` and `list` APIs and writes one offline HTML report. Findings are sorted by the 5 Well-Architected pillars: Security, Reliability, Operational Excellence, Performance Efficiency and Cost Optimization. They are also mapped to 13 frameworks: CIS AWS Foundations, NIST SP 800-53, SOC 2, AWS FTR, AWS Startup Security Baseline (SSB), Well-Architected Security Pillar (WAFS, WAFS2027 preview), Agentic AI Lens (AAIL), AWS SPIP, MSR, BNM RMiT, RBI and IRDAI. The report stays on your computer. [Sample report](docs/sample-report/README.md) · [Trust and safety](#trust-and-safety) · [IAM](docs/iam/README.md)
+Service Screener scans your AWS account and tells you what to fix first. It calls read-only `describe`, `get` and `list` APIs and writes one offline HTML report. Findings are sorted by the 5 Well-Architected pillars: Security, Reliability, Operational Excellence, Performance Efficiency and Cost Optimization. They are also mapped to 14 frameworks: CIS AWS Foundations, NIST SP 800-53, SOC 2, AWS FTR, AWS Startup Security Baseline (SSB), Well-Architected Security Pillar (WAFS, WAFS2027 preview), Agentic AI Lens (AAIL), AWS SPIP, MSR, BNM RMiT, RBI, IRDAI and PBMY. Some are opt-in with `--frameworks`: WAFS2027, SOC 2, AAIL, IRDAI and PBMY (steps to defend against AI-driven attacks, for customers in Malaysia). The report stays on your computer. [Sample report](docs/sample-report/README.md) · [Trust and safety](#trust-and-safety) · [IAM](docs/iam/README.md)
 
 | Who it's for | What they get |
 |---|---|

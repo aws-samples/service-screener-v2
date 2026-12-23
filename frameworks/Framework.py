@@ -53,6 +53,11 @@ class Framework():
 
     def _hookPostItemsLoop(self):
         pass
+
+    # Extra keys for framework_<NAME> in api-full.json (PBMY adds 'kpi').
+    # Called after generateMappingInformation(), so self.controls is set.
+    def apiExtras(self):
+        return {}
     
     # ['Main', 'ARC-003', 0, '[iam,rootMfaActive] Root ID, Admin<br>[iam.passwordPolicy] sss', 'Link 1<br>Link2']
     def generateMappingInformation(self):

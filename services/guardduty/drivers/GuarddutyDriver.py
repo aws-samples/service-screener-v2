@@ -2,6 +2,7 @@ import re
 from botocore.exceptions import ClientError, EndpointConnectionError
 from services.Evaluator import Evaluator
 from utils.Config import Config
+from utils.Tools import serviceInRegion
 from datetime import datetime, timezone
     
 class GuarddutyDriver(Evaluator):
@@ -668,6 +669,9 @@ class GuarddutyDriver(Evaluator):
     def _checkDetectiveNotEnabled(self):
         key = 'detectiveNotEnabled'
         if self.detective_client is None:
+            return
+        # No Detective endpoint in this Region (ap-southeast-5): do not advise it.
+        if not serviceInRegion(self.detective_client):
             return
         try:
             graphs = self._listAll(self.detective_client.list_graphs, 'GraphList')

@@ -140,7 +140,10 @@ class FrameworkPageBuilder(PageBuilder):
                 bcDataSets[_st] = _n
         
         ## Desc + Summary Doughnut
-        html = self.headerInfo['description'] + "<br>" + htmlLink(self.headerInfo['_'], 'Read more')
+        html = self.headerInfo['description']
+        # '_' is the reference link; PBMY has no public one.
+        if '_' in self.headerInfo:
+            html += "<br>" + htmlLink(self.headerInfo['_'], 'Read more')
         card = self.generateCard('Framework', html, cardClass='warning', title=self.headerInfo['fullname'], titleBadge='', collapse=True, noPadding=False)
         items = [[card, '']]
         

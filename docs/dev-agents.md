@@ -87,6 +87,12 @@ no longer writes it (the AdminLTE framework page keeps the HTML).
 - `references`: links of the failed checks, deduped by URL, first title kept.
   Only `http(s)` URLs are kept; titles are plain text (entities decoded, tags removed).
 
+A framework class can add keys with `apiExtras()` (`frameworks/Framework.py`).
+Only `framework_PBMY` (opt-in) uses it today: `kpi` is a list of
+`{"id", "label", "value", "status", "note"}`, counted from findings already in
+the report, with no AWS call. `status` is `evaluated`, or `notEvaluated` with
+`value: null` when the source service was not scanned or no check covers it yet.
+
 ## Add or change a check
 
 1. Read the service class, its drivers, its reporter file, its simulation and its tests.

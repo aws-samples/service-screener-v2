@@ -17,7 +17,7 @@ from frameworks.Framework import Framework  # noqa: E402
 FRAMEWORKS = sorted(os.path.basename(os.path.dirname(p))
                     for p in glob.glob(os.path.join(ROOT, 'frameworks', '*', 'map.json')))
 # Frameworks with a title for every control: in the map keys, or in the map's 'titles' (IRDAI).
-TITLED = {'IRDAI', 'SOC2', 'WAFS2027'}
+TITLED = {'IRDAI', 'PBMY', 'SOC2', 'WAFS2027'}
 
 URL1 = 'https://docs.aws.amazon.com/a.html'
 URL2 = 'https://docs.aws.amazon.com/b.html'

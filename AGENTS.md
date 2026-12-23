@@ -93,7 +93,7 @@ Most used flags (from `utils/ArguParser.py`):
 | `--regions`, `-r` | `us-east-1,eu-west-1` or `ALL` | Omit it and the tool lists the enabled regions and reads a comma list from stdin. With no stdin it stops with `EOFError`. Always pass it. |
 | `--services`, `-s` | `s3,iam` or `ALL` | Default is every supported service. |
 | `--profile`, `-p` | profile name | Uses the default credential chain if omitted. |
-| `--frameworks` | `MSR,FTR,SSB,WAFS,CIS,NIST,RMiT,SPIP,RBI` (default) | Folder names in `frameworks/`, case sensitive. `WAFS2027`, `SOC2`, `AAIL`, `IRDAI` are opt-in. |
+| `--frameworks` | `MSR,FTR,SSB,WAFS,CIS,NIST,RMiT,SPIP,RBI` (default) | Folder names in `frameworks/`, case sensitive. `WAFS2027`, `SOC2`, `AAIL`, `IRDAI`, `PBMY` are opt-in. |
 | `--suppress_file`, `-u` | path to JSON | See below. Underscore, not dash: `--suppress-file` fails with `unrecognized arguments`. |
 | `--tags` | `env=prod%department=hr,coe` | Only scan resources with these tags. |
 | `--crossAccounts` | `1` | Reads `crossAccounts.json` in the repo root. |

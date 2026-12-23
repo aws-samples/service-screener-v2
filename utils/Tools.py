@@ -55,6 +55,22 @@ def htmlLink(href, text):
         return "<a target='_blank' rel='{}' href='{}'>{}</a>".format(EXTERNAL_LINK_REL, href, text)
     return "<a href='{}'>{}</a>".format(href, text)
 
+def serviceInRegion(client):
+    """False when botocore's endpoint data lists Regions for the client's service
+    and partition, and the client's Region is not one of them (Macie and Detective
+    in ap-southeast-5 today). Reads local data only, no AWS call. True when unsure.
+    shortcut: botocore's Region list can lag a launch; upgrade botocore to pick it up."""
+    try:
+        meta = client.meta
+        known = _availableRegions(meta.service_model.service_name, meta.partition)
+    except Exception:  # nosec B110 - unsure: keep the check, its own call handles errors
+        return True
+    return not known or meta.region_name in known
+
+@lru_cache(maxsize=64)
+def _availableRegions(service, partition):
+    return tuple(boto3.session.Session().get_available_regions(service, partition_name=partition))
+
 @lru_cache(maxsize=1024)
 def checkIsPrivateIp(ipaddr):
     """True when the whole CIDR (or single IP) is in private space.

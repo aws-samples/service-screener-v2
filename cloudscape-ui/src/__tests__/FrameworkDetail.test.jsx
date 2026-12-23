@@ -243,3 +243,23 @@ describe('FrameworkDetail not found', () => {
     expect(container.querySelector('table')).not.toBeNull();
   });
 });
+
+describe('FrameworkDetail KPI panel (framework_PBMY.kpi)', () => {
+  const kpi = [
+    { id: 'openHighFindings', label: 'Open high severity findings', value: 7, status: 'evaluated', note: '' },
+    { id: 'openExposureFindings', label: 'Open critical exposure findings', value: null, status: 'notEvaluated', note: 'Not counted here yet: see the Security Hub check shubOpenCriticalExposures.' }
+  ];
+
+  it('shows a number for an evaluated KPI and "Not evaluated" for a placeholder', () => {
+    const { getByTestId } = draw(structured({ kpi }));
+    expect(getByTestId('kpi-openHighFindings').textContent).toContain('7');
+    const ph = getByTestId('kpi-openExposureFindings').textContent;
+    expect(ph).toContain('Not evaluated');
+    expect(ph).toContain('shubOpenCriticalExposures');
+  });
+
+  it('shows no panel when the framework has no kpi', () => {
+    const { queryByText } = draw(structured());
+    expect(queryByText('Key metrics')).toBeNull();
+  });
+});

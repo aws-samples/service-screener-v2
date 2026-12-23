@@ -7,7 +7,7 @@ import botocore
 
 from utils.Config import Config
 from utils.Policy import Policy
-from utils.Tools import _warn
+from utils.Tools import _warn, serviceInRegion
 from services.Evaluator import Evaluator
 
 class S3Macie(Evaluator):
@@ -22,6 +22,9 @@ class S3Macie(Evaluator):
         self.init()
     
     def _checkMacieEnable(self):
+        # No Macie endpoint in this Region (ap-southeast-5): do not advise it.
+        if not serviceInRegion(self.macieV2Client):
+            return
         try:
             self.macieV2Client.list_findings()
         except self.macieV2Client.exceptions.AccessDeniedException as e:
@@ -64,6 +67,9 @@ class S3Macie(Evaluator):
         cached = getattr(self, '_macieSession', S3Macie._SESSION_NOT_FETCHED)
         if cached is not S3Macie._SESSION_NOT_FETCHED:
             return cached
+        if not serviceInRegion(self.macieV2Client):
+            self._macieSession = (None, [0, 'Macie is not offered in this Region'])
+            return self._macieSession
         try:
             resp = self.macieV2Client.get_macie_session()
             out = (resp.get('status'), None)

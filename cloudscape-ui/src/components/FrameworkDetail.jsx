@@ -179,6 +179,23 @@ const useWindowWidth = () => {
   return width;
 };
 
+// framework_<NAME>.kpi (PBMY): counts from this report's findings, or "not evaluated".
+const KpiPanel = ({ kpi }) => (
+  <Container header={<Header variant="h2" description="Counted from the findings in this report.">Key metrics</Header>}>
+    <ColumnLayout columns={3} variant="text-grid">
+      {kpi.map(k => (
+        <div key={k.id} data-testid={`kpi-${k.id}`}>
+          <Box variant="awsui-key-label">{k.label}</Box>
+          {k.status === 'evaluated' && typeof k.value === 'number'
+            ? <Box variant="awsui-value-large">{k.value}</Box>
+            : <StatusIndicator type="stopped">Not evaluated</StatusIndicator>}
+          {k.note && <Box variant="small" display="block" color="text-status-inactive">{k.note}</Box>}
+        </div>
+      ))}
+    </ColumnLayout>
+  </Container>
+);
+
 /**
  * FrameworkDetail: one compliance framework, control table first, charts collapsed below.
  */
@@ -332,6 +349,10 @@ const FrameworkPage = ({ data, frameworkName }) => {
       >
         {metadata?.fullname ? `${metadata.fullname} (${label})` : label}
       </Header>
+
+      {Array.isArray(frameworkData.kpi) && frameworkData.kpi.length > 0 && (
+        <KpiPanel kpi={frameworkData.kpi} />
+      )}
 
       <Table
         key={checksWidth}

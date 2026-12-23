@@ -255,6 +255,7 @@ class OutputGenerator:
                     # are only for the AdminLTE page buildPage() already wrote.
                     o.framework.generateMappingInformation()
                     fw_entry['controls'] = o.framework.controls
+                    fw_entry.update(o.framework.apiExtras())
                     api_result_array[framework_key] = fw_entry
                     _info(f"Added framework data for {framework} to API")
                 else:
