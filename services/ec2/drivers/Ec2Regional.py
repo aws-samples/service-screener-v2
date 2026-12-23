@@ -246,7 +246,10 @@ class Ec2Regional(Evaluator):
 
     def _checkEc2ImdsDefaultNotRequired(self):
         """Account-level IMDS defaults for new launches should require IMDSv2
-        (HttpTokens=required) with a hop limit no greater than 2."""
+        (HttpTokens=required) with a hop limit no greater than 2, and IMDSv2
+        should be enforced (HttpTokensEnforced=enabled) so a launch that asks
+        for IMDSv1 is refused. ManagedBy says whether a declarative policy
+        sets these values."""
         key = 'ec2ImdsDefaultNotRequired'
         try:
             resp = self.ec2Client.get_instance_metadata_defaults()
@@ -258,21 +261,29 @@ class Ec2Regional(Evaluator):
         tokens = acct.get('HttpTokens')
         endpoint = acct.get('HttpEndpoint')
         hopLimit = acct.get('HttpPutResponseHopLimit')
+        enforced = acct.get('HttpTokensEnforced')
+        ## botocore and the API reference put ManagedBy inside AccountLevel; the
+        ## user guide's example prints it beside AccountLevel, so read both.
+        managedBy = acct.get('ManagedBy') or resp.get('ManagedBy')
+        suffix = f" (managed by {managedBy})" if managedBy else ''
 
         if endpoint == 'disabled':
-            self.results[key] = [1, 'Instance metadata endpoint disabled by default']
+            self.results[key] = [1, f"Instance metadata endpoint disabled by default{suffix}"]
             return
 
         issues = []
         if tokens != 'required':
-            issues.append(f"HttpTokens={tokens if tokens else 'not set (IMDSv1 allowed unless AMI/launch requires IMDSv2)'}")
+            issues.append(f"defaults do not require tokens: HttpTokens={tokens if tokens else 'not set (IMDSv1 allowed unless AMI/launch requires IMDSv2)'}")
+        if enforced != 'enabled':
+            issues.append(f"tokens not enforced: HttpTokensEnforced={enforced or 'not set'} (a launch can still choose IMDSv1)")
         if isinstance(hopLimit, int) and hopLimit > 2:
             issues.append(f"HttpPutResponseHopLimit={hopLimit} (>2)")
 
         if issues:
-            self.results[key] = [-1, '; '.join(issues)]
+            self.results[key] = [-1, '; '.join(issues) + suffix]
         else:
-            self.results[key] = [1, f"HttpTokens=required{', HttpPutResponseHopLimit=' + str(hopLimit) if hopLimit else ''}"]
+            hop = f", HttpPutResponseHopLimit={hopLimit}" if hopLimit else ''
+            self.results[key] = [1, f"HttpTokens=required, HttpTokensEnforced=enabled{hop}{suffix}"]
 
     def _checkEc2SnapshotBlockPublicAccessOff(self):
         """EBS snapshot Block Public Access should be 'block-all-sharing'.
