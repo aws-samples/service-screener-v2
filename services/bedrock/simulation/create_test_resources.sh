@@ -398,7 +398,7 @@ echo ""
 echo "Next steps:"
 echo "  1. Wait 60s for IAM propagation:  sleep 60"
 echo "  2. Run screener from repo root:"
-echo "       python3 main.py --regions $REGION --services bedrock --beta 1 --sequential 1"
+echo "       python3 main.py --regions $REGION --services bedrock --sequential 1"
 echo "  3. Verify FAIL findings in the report"
 echo "  4. Cleanup:"
 echo "       ./cleanup_test_resources.sh $OUTPUT_FILE --region $REGION"
@@ -408,3 +408,6 @@ echo -e "${YELLOW}stores incur a small per-event charge. Clean up promptly.${NC}
 
 # Cleanup temp files
 rm -f "$SEED_TMP"/${PREFIX}-trust-policy.json "$SEED_TMP"/${PREFIX}-inline-policy.json "$SEED_TMP"/${PREFIX}-gr-min.json "$SEED_TMP"/${PREFIX}-gr-weak.json
+
+# Prowler-gap seeds (optional: SKIPs what the emulator lacks, never fails this script)
+bash "$(dirname "${BASH_SOURCE[0]}")/prowler_gap_seeds.sh" || echo "SKIP prowler-gap seeds (rc=$?)"

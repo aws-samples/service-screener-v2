@@ -10,6 +10,9 @@ from services.bedrock.drivers.BedrockKnowledgeBase import BedrockKnowledgeBase
 from services.bedrock.drivers.BedrockAccount import BedrockAccount
 from services.bedrock.drivers.BedrockServiceLimits import BedrockServiceLimits
 from services.bedrock.drivers.BedrockAgentCore import BedrockAgentCore
+from services.bedrock.drivers.BedrockCustomModel import BedrockCustomModel
+from services.bedrock.drivers.BedrockImportedModel import BedrockImportedModel
+from services.bedrock.drivers.BedrockInvocationJob import BedrockInvocationJob
 
 
 class Bedrock(Service):
@@ -29,6 +32,9 @@ class Bedrock(Service):
 
     # Cap to avoid pathological costs on accounts with very large agent fleets.
     AGENT_VERSION_LIST_LIMIT = 20
+    # Custom/imported models, batch inference jobs and prompts: only the most
+    # recent RESOURCE_LIST_LIMIT of each are listed per region.
+    RESOURCE_LIST_LIMIT = 100
 
     def __init__(self, region):
         super().__init__(region)
@@ -45,6 +51,10 @@ class Bedrock(Service):
         # budgets (global) + cloudwatch: bedrockNoAiBudget
         self.budgetClient = ssBoto.client('budgets', config=self.bConfig)
         self.cwClient = ssBoto.client('cloudwatch', config=self.bConfig)
+        # ec2 (VPC endpoints), s3 + logs (invocation log destination encryption)
+        self.ec2Client = ssBoto.client('ec2', config=self.bConfig)
+        self.s3Client = ssBoto.client('s3', config=self.bConfig)
+        self.logsClient = ssBoto.client('logs', config=self.bConfig)
 
         # bedrock-agentcore-control: AgentCore runtimes, gateways, memory, policy, identity, evaluators
         # Constructed best-effort; the region may not support AgentCore yet.
@@ -62,10 +72,15 @@ class Bedrock(Service):
     def getResources(self):
         resources = {
             'agents': [],
+            'agentsUnreadable': [],   # agents whose execution role could not be read
             'guardrails': [],
             'knowledgeBases': [],
             'loggingConfig': None,
             'agentcore': None,
+            'customModels': [],
+            'importedModels': [],
+            'invocationJobs': [],
+            'prompts': None,     # list summaries only; None = could not be listed
         }
 
         self._collectAgents(resources)
@@ -73,8 +88,80 @@ class Bedrock(Service):
         self._collectKnowledgeBases(resources)
         self._collectLoggingConfig(resources)
         self._collectAgentCore(resources)
+        self._collectModelsAndJobs(resources)
+        self._collectPrompts(resources)
 
         return resources
+
+    # ------------------------------------------------------------------ #
+    # Custom / imported models, batch inference jobs, prompt list
+    # ------------------------------------------------------------------ #
+    def _listCapped(self, client, op, key, label, **kwargs):
+        """Paginate op, keeping at most RESOURCE_LIST_LIMIT items.
+        Returns the items, or None when the list call failed."""
+        limit = self.RESOURCE_LIST_LIMIT
+        items = []
+        try:
+            for page in client.get_paginator(op).paginate(**kwargs):
+                items.extend(page.get(key, []))
+                if len(items) >= limit:
+                    if len(items) > limit or page.get('nextToken'):
+                        print(f"Bedrock {label}: evaluating the {limit} most recent only")
+                    return items[:limit]
+        except botocore.exceptions.ClientError as e:
+            # ValidationException / UnknownOperationException: the feature is
+            # not offered in this region.
+            if e.response.get('Error', {}).get('Code') not in ('ValidationException', 'UnknownOperationException'):
+                self._logClientError(op, e)
+            return None
+        except botocore.exceptions.EndpointConnectionError:
+            return None
+        return items
+
+    def _getDetail(self, fn, where, **kwargs):
+        try:
+            return fn(**kwargs)
+        except botocore.exceptions.ClientError as e:
+            self._logClientError(where, e)
+            return None
+
+    def _collectModelsAndJobs(self, resources):
+        bc = self.bedrockClient
+        newest = {'sortBy': 'CreationTime', 'sortOrder': 'Descending'}
+
+        # isOwned=True: models shared in through RAM use a key this account
+        # cannot set, so they are not evaluated (Prowler does the same).
+        for s in self._listCapped(bc, 'list_custom_models', 'modelSummaries', 'custom models',
+                                  isOwned=True, **newest) or []:
+            arn = s.get('modelArn')
+            if not arn:
+                continue
+            detail = self._getDetail(bc.get_custom_model, f'get_custom_model({arn})', modelIdentifier=arn)
+            # A failed get keeps the summary, flagged so the check reports "unable to evaluate".
+            resources['customModels'].append(detail if detail is not None else dict(s, _detailMissing=True))
+
+        for s in self._listCapped(bc, 'list_imported_models', 'modelSummaries', 'imported models',
+                                  **newest) or []:
+            arn = s.get('modelArn')
+            if not arn:
+                continue
+            detail = self._getDetail(bc.get_imported_model, f'get_imported_model({arn})', modelIdentifier=arn)
+            if detail is not None:   # Prowler skips imported models it cannot read
+                resources['importedModels'].append(detail)
+
+        # The list summary already carries outputDataConfig, so no per-job get.
+        resources['invocationJobs'] = self._listCapped(
+            bc, 'list_model_invocation_jobs', 'invocationJobSummaries', 'model invocation jobs',
+            **newest) or []
+
+    def _collectPrompts(self, resources):
+        """ListPrompts summaries only (name/id/arn/version), for
+        bedrockNoPromptManagement. Metadata-only rule: GetPrompt and GetFlow
+        return prompt templates, so they are never called (Prowler
+        bedrock_prompt_encrypted_with_cmk and bedrock_flow_guardrail_enabled
+        are excluded for that reason; see lane-notes/L4.md)."""
+        resources['prompts'] = self._listCapped(
+            self.agentClient, 'list_prompts', 'promptSummaries', 'prompts')
 
     def _collectAgents(self, resources):
         try:
@@ -86,18 +173,53 @@ class Bedrock(Service):
                         continue
                     detail = self._describeAgent(agentId)
                     if detail is None:
+                        resources['agentsUnreadable'].append(summary.get('agentName') or agentId)
                         continue
                     _pi('Bedrock', f"Agent: {detail.get('agentName', agentId)}")
                     resources['agents'].append(detail)
         except botocore.exceptions.ClientError as e:
             self._logClientError('list_agents', e)
+            resources['agentsUnreadable'].append('agents in this region (list_agents failed)')
         except botocore.exceptions.EndpointConnectionError as e:
             print(f"Bedrock not available in region {self.region}: {e}")
+
+    # GetAgent fields the agent rules read. Everything else is dropped right
+    # after the call: 'instruction' (the system prompt) and
+    # 'promptOverrideConfiguration' (prompt templates) are customer content.
+    # ListAgents is metadata-only but lacks the role, model, memory, KMS and
+    # collaboration fields, so GetAgent stays and is trimmed instead.
+    AGENT_KEEP_FIELDS = (
+        'agentId', 'agentArn', 'agentName', 'agentStatus', 'foundationModel',
+        'agentResourceRoleArn', 'idleSessionTTLInSeconds', 'guardrailConfiguration',
+        'memoryConfiguration', 'customerEncryptionKeyArn', 'agentCollaboration',
+    )
+
+    @classmethod
+    def _trimAgent(cls, raw):
+        """Return only AGENT_KEEP_FIELDS plus '_instructionChars' (the length
+        of the stripped instruction). The instruction text itself is not kept."""
+        agent = {k: raw[k] for k in cls.AGENT_KEEP_FIELDS if k in raw}
+        agent['_instructionChars'] = len((raw.get('instruction') or '').strip())
+        return agent
+
+    @staticmethod
+    def _trimActionGroup(raw):
+        """Keep the name, parent signature and whether a schema exists; drop
+        the OpenAPI payload, function definitions and descriptions."""
+        apiSchema = raw.get('apiSchema') or {}
+        functionSchema = raw.get('functionSchema') or {}
+        return {
+            'actionGroupName': raw.get('actionGroupName'),
+            'parentActionSignature': raw.get('parentActionSignature'),
+            '_hasApiSchema': bool(apiSchema.get('payload') or apiSchema.get('s3')),
+            '_hasFunctionSchema': bool(functionSchema.get('functions')),
+        }
 
     def _describeAgent(self, agentId):
         try:
             resp = self.agentClient.get_agent(agentId=agentId)
-            agent = resp.get('agent', {})
+            agent = self._trimAgent(resp.get('agent', {}))
+            del resp
         except botocore.exceptions.ClientError as e:
             self._logClientError(f'get_agent({agentId})', e)
             return None
@@ -117,7 +239,8 @@ class Bedrock(Service):
                             agentVersion='DRAFT',
                             actionGroupId=agId
                         )
-                        actionGroups.append(agResp.get('agentActionGroup', {}))
+                        actionGroups.append(self._trimActionGroup(agResp.get('agentActionGroup', {})))
+                        del agResp
                     except botocore.exceptions.ClientError as e:
                         self._logClientError(f'get_agent_action_group({agId})', e)
         except botocore.exceptions.ClientError as e:
@@ -474,11 +597,13 @@ class Bedrock(Service):
         resources = self.getResources()
 
         # Per-agent checks
+        roleIndex, roleIndexGaps = self._agentRoleIndex(resources)
         for agent in resources['agents']:
             try:
                 name = agent.get('agentName') or agent.get('agentId', 'unknown')
                 _pi('Bedrock', f"Analyzing Agent: {name}")
-                obj = BedrockAgent(agent, self.agentClient, self.iamClient)
+                obj = BedrockAgent(agent, self.agentClient, self.iamClient,
+                                   roleIndex=roleIndex, roleIndexGaps=roleIndexGaps)
                 obj.run(self.__class__)
                 objs[f"Agent::{name}"] = obj.getInfo()
                 del obj
@@ -509,6 +634,24 @@ class Bedrock(Service):
             except Exception as e:
                 print(f"Error processing Bedrock knowledge base {kb.get('knowledgeBaseId')}: {e}")
 
+        # Custom / imported models, batch inference jobs
+        perResource = [
+            ('customModels', 'CustomModel', BedrockCustomModel, 'modelName'),
+            ('importedModels', 'ImportedModel', BedrockImportedModel, 'modelName'),
+            ('invocationJobs', 'InvocationJob', BedrockInvocationJob, 'jobName'),
+        ]
+        for resKey, label, driver, nameKey in perResource:
+            for item in resources.get(resKey) or []:
+                try:
+                    name = item.get(nameKey) or item.get('id') or 'unknown'
+                    _pi('Bedrock', f"Analyzing {label}: {name}")
+                    obj = driver(item)
+                    obj.run(self.__class__)
+                    objs[f"{label}::{name}"] = obj.getInfo()
+                    del obj
+                except Exception as e:
+                    print(f"Error processing Bedrock {label} {item.get(nameKey)}: {e}")
+
         # Account-level (runs once per region)
         try:
             _pi('Bedrock', 'Analyzing account-level configuration')
@@ -518,7 +661,12 @@ class Bedrock(Service):
                 resources['loggingConfig'],
                 self.bedrockClient,
                 self.budgetClient,
-                self.cwClient
+                self.cwClient,
+                prompts=resources.get('prompts'),
+                ec2Client=self.ec2Client,
+                s3Client=self.s3Client,
+                logsClient=self.logsClient,
+                region=self.region,
             )
             obj.run(self.__class__)
             objs['Bedrock::Account'] = obj.getInfo()
@@ -561,6 +709,27 @@ class Bedrock(Service):
     # ------------------------------------------------------------------ #
     # Helpers
     # ------------------------------------------------------------------ #
+    @staticmethod
+    def _agentRoleIndex(resources):
+        """{roleArn: [(agentArn, agentName)]} over the draft (get_agent) role of
+        every agent, plus a list of gaps (agents whose role could not be read).
+        shortcut: deployed-version roles are not indexed, because the only API
+        that returns them (GetAgentVersion) also returns the agent's
+        instructions and prompt templates (metadata-only rule). Upgrade if a
+        metadata-only API for version roles appears."""
+        index = {}
+        gaps = list(resources.get('agentsUnreadable') or [])
+        for agent in resources.get('agents') or []:
+            name = agent.get('agentName') or agent.get('agentId', 'unknown')
+            entry = (agent.get('agentArn') or agent.get('agentId'), name)
+            role = agent.get('agentResourceRoleArn')
+            if role:
+                if entry not in index.setdefault(role, []):
+                    index[role].append(entry)
+            else:
+                gaps.append(f"the execution role of {name}")
+        return index, sorted(set(gaps))
+
     def _logClientError(self, where, error):
         code = error.response.get('Error', {}).get('Code', 'Unknown')
         msg = error.response.get('Error', {}).get('Message', str(error))

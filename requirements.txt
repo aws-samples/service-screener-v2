@@ -1,14 +1,21 @@
-boto3>=1.44.16  # WAFS2027 and re:Invent 2026 checks (S3 default storage class, EBS gp3a/io2a/TRIM/multi-AZ, Glue Graviton) read API fields older botocore models silently drop; bedrockNoAiBudget needs 1.44.17 and answers 0 below it
-packaging>=23.1
-XlsxWriter>=3.1.0
-netaddr>=0.9.0
-requests>=2.31.0
-openpyxl>=3.1.2
-multiprocess>=0.70
-simple-term-menu>=1.6.4
-feedparser>=6.0.0
-bleach>=6.0.0
-python-dateutil>=2.8.0
-hypothesis>=6.0.0
+# Exact pins for a repeatable install. Bump them on purpose: see docs/RELEASING.md.
+# Keep boto3 and botocore on the same release. The checks read API fields that older
+# botocore models drop (S3 default storage class, EBS gp3a/io2a/TRIM/multi-AZ, Glue
+# Graviton; bedrockNoAiBudget needs 1.44.17+), and lambdaRuntimeUpdate reads the
+# Lambda runtime list from botocore's model, so a newer botocore refreshes it.
+boto3==1.45.5
+botocore==1.45.5
+s3transfer==0.19.4
+packaging==26.4
+XlsxWriter==3.3.7
+netaddr==1.3.0
+requests==2.34.2
+openpyxl==3.1.5
+multiprocess==0.70.19
+simple-term-menu==1.6.6
+feedparser==6.0.14
+bleach==6.4.0
+python-dateutil==4.0.0
+hypothesis==6.177.1
 beautifulsoup4==4.15.0  # imported by utils/ContentEnrichment tests; without it pytest collection fails
 -e .

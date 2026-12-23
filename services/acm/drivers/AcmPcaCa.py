@@ -85,3 +85,19 @@ class AcmPcaCa(Evaluator):
         else:
             enabled = [n for n, v in (('CRL', crl), ('OCSP', ocsp)) if v]
             self.results[key] = [1, f"Revocation enabled: {', '.join(enabled)}"]
+
+    # Prowler acmpca_certificate_authority_pqc_key_algorithm defaults.
+    PQC_KEY_ALGORITHMS = ('ML_DSA_44', 'ML_DSA_65', 'ML_DSA_87')
+    INACTIVE_STATUSES = ('DELETED', 'EXPIRED', 'FAILED')
+
+    def _checkPcaCaNotPqcKeyAlgorithm(self):
+        key = 'pcaCaNotPqcKeyAlgorithm'
+        if self.ca.get('Status') in self.INACTIVE_STATUSES:
+            return
+        algorithm = (self.ca.get('CertificateAuthorityConfiguration') or {}).get('KeyAlgorithm')
+        if not algorithm:
+            self.results[key] = [0, 'Unable to evaluate (KeyAlgorithm not returned)']
+        elif algorithm in self.PQC_KEY_ALGORITHMS:
+            self.results[key] = [1, f'Post-quantum key algorithm {algorithm}']
+        else:
+            self.results[key] = [-1, f'Key algorithm {algorithm} is not post-quantum (ML-DSA)']

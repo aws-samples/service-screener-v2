@@ -69,7 +69,7 @@ chmod +x create_test_resources.sh cleanup_test_resources.sh
 # IAM role propagation: the script sleeps 10s automatically.
 
 cd ../../..
-python3 main.py --regions ap-southeast-1 --services backup --beta 1 --sequential 1
+python3 main.py --regions ap-southeast-1 --services backup --sequential 1
 
 cd services/backup/simulation
 ./cleanup_test_resources.sh --force

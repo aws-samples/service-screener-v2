@@ -80,7 +80,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/managedomains-multiaz.html"
 	},
 	"EngineVersion": {
-		"category": "PR",
+		"category": "P",
 		"^description": "OpenSearch Service regularly adds support for community-maintained versions of OpenSearch. Always upgrade to the latest OpenSearch versions when they're available. OpenSearch Service simultaneously upgrades both OpenSearch and OpenSearch Dashboards (or Elasticsearch and Kibana if your domain is running a legacy engine). If the cluster has dedicated master nodes, upgrades complete without downtime. Otherwise, the cluster might be unresponsive for several seconds post-upgrade while it elects a master node. OpenSearch Dashboards might be unavailable during some or all of the upgrade.",
 		"downtime": -1,
 		"slowness": 1,
@@ -96,7 +96,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/bp.html#bp-stability"
 	},
 	"ServiceSoftwareVersion": {
-		"category": "PS",
+		"category": "P",
 		"^description": "OpenSearch Service regularly releases software updates that add features or otherwise improve your domains. Updates don't change the OpenSearch or Elasticsearch engine version. We recommend that you schedule a recurring time to run the DescribeDomain API operation, and initiate a service software update if the UpdateStatus is ELIGIBLE. If you don't update your domain within a certain time frame (typically two weeks), OpenSearch Service automatically performs the update.",
 		"downtime": 0,
 		"slowness": 1,
@@ -112,7 +112,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/service-software.html"
 	},
 	"EBSStorageUtilisation": {
-		"category": "CR",
+		"category": "C",
 		"^description": "A node in your cluster is down to 20 GiB of free storage space. See Lack of available storage space. This value is in MiB, so rather than 20480, we recommend setting it to 25% of the storage space for each node.",
 		"downtime": -1,
 		"slowness": 1,
@@ -128,7 +128,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/cloudwatch-alarms.html"
 	},
 	"LatestInstanceVersion": {
-		"category": "CP",
+		"category": "C",
 		"^description": "For the best performance, it is recommended that you use the current generation instance types when you create new OpenSearch Service domains.",
 		"downtime": 0,
 		"slowness": 1,
@@ -144,7 +144,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/supported-instance-types.html#latest-gen"
 	},
 	"ClusterStatus": {
-		"category": "RP",
+		"category": "R",
 		"^description": "OpenSearch expresses cluster health in three colors: green, yellow, and red. A green status means all primary shards and their replicas are allocated to nodes. A yellow status means all primary shards are allocated to nodes, but some replicas aren’t. A red status means at least one primary shard is not allocated to any node.",
 		"downtime": 0,
 		"slowness": 0,
@@ -176,7 +176,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/managedomains-dedicatedmasternodes.html"
 	},
 	"TSeriesForProduction": {
-		"category": "PR",
+		"category": "P",
 		"^description": "We recommend avoiding the use of T-type instances in production",
 		"downtime": -1,
 		"slowness": -1,
@@ -385,5 +385,38 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/ac.html"
+	},
+	"InternalUserDatabaseEnabled": {
+		"category": "S",
+		"^description": "[Security] {$COUNT} OpenSearch domain(s) have the fine-grained access control internal user database enabled. Internal users are local username/password accounts that are managed outside IAM or your identity provider. Prefer IAM, SAML or Amazon Cognito users and turn the internal user database off.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"criticality": "M",
+		"shortDesc": "Disable the internal user database",
+		"ref": [
+			"[Fine-grained access control]<https://docs.aws.amazon.com/opensearch-service/latest/developerguide/fgac.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/fgac.html"
+	},
+	"DashboardsAuthNotCognitoOrSaml": {
+		"category": "S",
+		"^description": "[Security] {$COUNT} OpenSearch domain(s) use neither Amazon Cognito nor SAML authentication for OpenSearch Dashboards. Without them, Dashboards users sign in with internal accounts or signed requests instead of your identity provider.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"criticality": "M",
+		"shortDesc": "Use Cognito or SAML for Dashboards",
+		"ref": [
+			"[Configuring Amazon Cognito authentication for OpenSearch Dashboards]<https://docs.aws.amazon.com/opensearch-service/latest/developerguide/cognito-auth.html>",
+			"[SAML authentication for OpenSearch Dashboards]<https://docs.aws.amazon.com/opensearch-service/latest/developerguide/saml.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/cognito-auth.html"
 	}
 }

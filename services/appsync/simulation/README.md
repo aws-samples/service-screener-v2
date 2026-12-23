@@ -33,7 +33,7 @@ Verified against a test account in `ap-southeast-1` — **9 of 11 FAIL**:
 cd services/appsync/simulation
 chmod +x create_test_resources.sh cleanup_test_resources.sh
 ./create_test_resources.sh --region ap-southeast-1
-cd ../../.. && python3 main.py --regions ap-southeast-1 --services appsync --beta 1 --sequential 1
+cd ../../.. && python3 main.py --regions ap-southeast-1 --services appsync --sequential 1
 cd services/appsync/simulation && ./cleanup_test_resources.sh --force
 ```
 

@@ -81,3 +81,31 @@ class TransferServer(Evaluator):
             self.results[key] = [0, f'Unable to evaluate (unrecognised security policy {policy})']
             return
         self.results[key] = [1, f"Protocols {', '.join(protocols) or 'N/A'}; security policy {policy}"]
+
+    ## Policies with hybrid ML-KEM SSH key exchange (Prowler's default list
+    ## for transfer_server_pqc_ssh_kex_enabled).
+    PQ_SSH_POLICIES = (
+        'TransferSecurityPolicy-2025-03',
+        'TransferSecurityPolicy-FIPS-2025-03',
+        'TransferSecurityPolicy-AS2Restricted-2025-07',
+    )
+
+    def _checkTransferServerNotFips(self):
+        ## Prowler: transfer_server_fips_security_policy_enabled
+        policy = self.server.get('SecurityPolicyName')
+        if self.server.get('_error') or not policy:
+            return
+        if 'FIPS' in policy.split('-'):
+            self.results['transferServerNotFips'] = [1, policy]
+        else:
+            self.results['transferServerNotFips'] = [-1, policy]
+
+    def _checkTransferServerNoPqSshKex(self):
+        ## Prowler: transfer_server_pqc_ssh_kex_enabled
+        policy = self.server.get('SecurityPolicyName')
+        if self.server.get('_error') or not policy:
+            return
+        if policy in self.PQ_SSH_POLICIES:
+            self.results['transferServerNoPqSshKex'] = [1, policy]
+        else:
+            self.results['transferServerNoPqSshKex'] = [-1, policy]

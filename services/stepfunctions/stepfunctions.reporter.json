@@ -453,5 +453,22 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/step-functions/latest/dg/call-https-apis.html"
+	},
+	"sfnDefinitionSecrets": {
+		"category": "S",
+		"^description": "{$COUNT} Step Functions state machine(s) have a definition with a literal credential in a state: a field named like a password, secret, token or API key with a literal value, or a value containing an AWS access key, secret key or private key. The definition is returned in clear text by states:DescribeStateMachine and shown in the console. Rotate the exposed credentials and read them at run time from Secrets Manager (an aws-sdk:secretsmanager:getSecretValue task) or an EventBridge connection. JSONPath ('.$') and JSONata fields are not checked. Matched values are masked in this report.",
+		"shortDesc": "Remove credentials from state machine definitions",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[Security best practices in Step Functions]<https://docs.aws.amazon.com/step-functions/latest/dg/security-best-practices.html>",
+			"[What is AWS Secrets Manager?]<https://docs.aws.amazon.com/secretsmanager/latest/userguide/intro.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/step-functions/latest/dg/security-best-practices.html"
 	}
 }

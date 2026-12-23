@@ -86,8 +86,9 @@ class EcsTaskDefinition(Evaluator):
     ULIMIT_NPROC_MAX = 4096
 
     def __init__(self, task_def, secrets_client, ssm_client, cluster_has_fargate_cmk,
-                 iam_client=None, role_cache=None):
+                 iam_client=None, role_cache=None, ecs_client=None):
         super().__init__()
+        self.ecsClient = ecs_client
         self.td = task_def or {}
         self.secretsClient = secrets_client
         self.ssmClient = ssm_client
@@ -424,6 +425,48 @@ class EcsTaskDefinition(Evaluator):
             ]
 
     # ------------------------------------------------------------------ #
+    # ecsTaskDefinitionLogBlockingMode (Prowler: ecs_task_definitions_logging_block_mode)
+    # ------------------------------------------------------------------ #
+    def _accountDefaultLogDriverMode(self):
+        """Effective defaultLogDriverMode account setting, or None if unreadable."""
+        if self.ecsClient is None:
+            return None
+        region = self.ecsClient.meta.region_name
+
+        def load():
+            try:
+                resp = self.ecsClient.list_account_settings(name='defaultLogDriverMode', effectiveSettings=True)
+            except botocore.exceptions.ClientError:
+                return None
+            for s in resp.get('settings') or []:
+                if s.get('name') == 'defaultLogDriverMode':
+                    return s.get('value')
+            return None
+        return self._sharedMemo(('ecs', region, 'list_account_settings', 'defaultLogDriverMode'), load)
+
+    def _checkEcsTaskDefinitionLogBlockingMode(self):
+        ## Prowler fails any container without mode=non-blocking. Since June
+        ## 2025 a container with no mode uses the account's defaultLogDriverMode
+        ## (non-blocking unless changed), so an unset mode fails only when that
+        ## setting reads 'blocking'.
+        blocking, unset = [], []
+        for c in self._containers:
+            lc = c.get('logConfiguration') or {}
+            if not lc.get('logDriver'):
+                continue  # covered by ecsTaskDefinitionLoggingConfigured
+            mode = (lc.get('options') or {}).get('mode')
+            if mode is None:
+                unset.append(c.get('name', '?'))
+            elif mode != 'non-blocking':
+                blocking.append(c.get('name', '?'))
+        if unset and self._accountDefaultLogDriverMode() == 'blocking':
+            blocking += [f"{n} (account default)" for n in unset]
+        if blocking:
+            self.results['ecsTaskDefinitionLogBlockingMode'] = [
+                -1, "Blocking log mode: " + ", ".join(blocking[:5])
+            ]
+
+    # ------------------------------------------------------------------ #
     # #35 ecsTaskDefinitionSecretReferences
     # ------------------------------------------------------------------ #
     def _checkEcsTaskDefinitionSecretReferences(self):
@@ -441,6 +484,7 @@ class EcsTaskDefinition(Evaluator):
 
         broken = []
         checked = 0
+        unknown = 0
         # Cap probes to avoid explosion on very large task defs
         MAX_PROBES = 10
         for cname, sname, vf in refs[:MAX_PROBES]:
@@ -449,12 +493,21 @@ class EcsTaskDefinition(Evaluator):
             if status == 'broken':
                 broken.append(f"{cname}:{sname} → {vf}")
             elif status == 'unknown':
-                # Skip malformed/unknown ARNs; don't fail the check on lookup issues.
-                continue
+                # Malformed ARN or lookup error (e.g. AccessDenied): don't fail the check.
+                unknown += 1
         if broken:
             self.results['ecsTaskDefinitionSecretReferences'] = [
                 -1,
                 f"{len(broken)} broken secret reference(s): {'; '.join(broken[:3])}"
+            ]
+        elif unknown == checked:
+            self.results['ecsTaskDefinitionSecretReferences'] = [
+                0, f"Unable to evaluate ({unknown} secret reference(s) could not be looked up)"
+            ]
+        elif unknown:
+            self.results['ecsTaskDefinitionSecretReferences'] = [
+                1, f"{checked - unknown} of {checked} probed secret reference(s) resolve; "
+                   f"{unknown} could not be looked up"
             ]
         else:
             self.results['ecsTaskDefinitionSecretReferences'] = [
@@ -468,6 +521,18 @@ class EcsTaskDefinition(Evaluator):
         hold a parameter value) is not kept."""
         key = (client.meta.region_name, op, tuple(sorted(params.items())))
         self._sharedMemo(key, lambda: getattr(client, op)(**params) and None)
+
+    def _probeParameter(self, *names):
+        """'ok' | 'broken' | 'unknown' for an SSM parameter (any of names), from its
+        metadata only (DescribeParameters), so the scan never reads a parameter value."""
+        key = (self.ssmClient.meta.region_name, 'describe_parameters', names)
+        try:
+            found = self._sharedMemo(key, lambda: bool(self.ssmClient.describe_parameters(
+                ParameterFilters=[{'Key': 'Name', 'Option': 'Equals', 'Values': list(names)}]
+            ).get('Parameters')))
+        except botocore.exceptions.ClientError:
+            return 'unknown'
+        return 'ok' if found else 'broken'
 
     def _probeSecret(self, value_from):
         """
@@ -496,28 +561,12 @@ class EcsTaskDefinition(Evaluator):
                         return 'broken'
                     return 'unknown'
             elif ':ssm:' in value_from and ':parameter/' in value_from:
-                param_name = value_from.split(':parameter', 1)[1]
-                # get_parameter expects the name (with leading /)
-                if not param_name.startswith('/'):
-                    param_name = '/' + param_name
-                try:
-                    self._sharedRead(self.ssmClient, 'get_parameter', Name=param_name, WithDecryption=False)
-                    return 'ok'
-                except botocore.exceptions.ClientError as e:
-                    code = e.response.get('Error', {}).get('Code', '')
-                    if code in ('ParameterNotFound',):
-                        return 'broken'
-                    return 'unknown'
+                # Full ARN: 'parameter/a/b' is '/a/b'; 'parameter/x' is 'x' or '/x'
+                rest = value_from.split(':parameter/', 1)[1]
+                return self._probeParameter('/' + rest, *([] if '/' in rest else [rest]))
             elif value_from.startswith('/') or not value_from.startswith('arn:'):
                 # Plain SSM parameter name
-                try:
-                    self._sharedRead(self.ssmClient, 'get_parameter', Name=value_from, WithDecryption=False)
-                    return 'ok'
-                except botocore.exceptions.ClientError as e:
-                    code = e.response.get('Error', {}).get('Code', '')
-                    if code in ('ParameterNotFound',):
-                        return 'broken'
-                    return 'unknown'
+                return self._probeParameter(value_from)
             else:
                 return 'unknown'
         except Exception:

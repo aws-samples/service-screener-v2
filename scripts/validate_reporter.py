@@ -10,18 +10,18 @@ AWS_DOCS_PREFIX = 'https://docs.aws.amazon.com/'
 
 def is_valid_category(category_str):
     """
-    Validate if the category string contains only valid characters (S,R,O,P,C,T)
-    and each character appears at most once.
+    Validate that the category is exactly one valid pillar letter (S,R,O,P,C,T).
+    Each rule has one pillar; multi-letter values such as 'RS' are rejected.
     """
     valid_chars = set('SROPCT')
-    category_set = set(category_str.upper())
-    
-    if not category_set.issubset(valid_chars):
-        return False, f"Category contains invalid characters. Only S,R,O,P,C,T are allowed."
-    
-    if len(category_set) != len(category_str):
-        return False, f"Category contains duplicate characters."
-        
+
+    if not isinstance(category_str, str) or len(category_str) != 1:
+        return False, ("Category must be exactly one letter (one pillar per rule), "
+                       "one of S,R,O,P,C,T.")
+
+    if category_str not in valid_chars:
+        return False, "Category must be one upper-case letter: S,R,O,P,C,T."
+
     return True, "Valid category"
 
 def validate_remediation(check_name, check_data):

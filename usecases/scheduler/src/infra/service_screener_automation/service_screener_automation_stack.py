@@ -21,14 +21,21 @@ from aws_cdk import (
     CustomResource,
     CfnOutput,
     Annotations,
-    Fn
+    AssetHashType,
+    BundlingOptions,
+    Fn,
+    ILocalBundling,
 )
+import jsii
+import shutil
+import sys
 from aws_solutions_constructs.aws_eventbridge_lambda import EventbridgeToLambda
 from aws_cdk.aws_lambda_python_alpha import (
     PythonFunction,
 )
 from os import path, environ
 import hashlib
+import json
 import re
 # subprocess only runs git with fixed arguments (see _git)
 import subprocess  # nosec B404
@@ -61,6 +68,45 @@ def _git(*args):
         return ""
     return out.stdout.strip()
 
+# Source files only: tests write __pycache__ into the Lambda folders
+LAMBDA_EXCLUDE = ["__pycache__", "*.pyc"]
+
+@jsii.implements(ILocalBundling)
+class PipLocalBundling:
+    """Bundle a Lambda folder at synth time with this Python's pip, no Docker.
+
+    pip downloads Linux wheels for the Lambda's Python version, so it works on
+    macOS, Windows and CloudShell alike. shortcut: binary-only wheels for x86_64;
+    fine for pure-Python packages such as openpyxl, revisit for C extensions on arm64.
+    """
+
+    def __init__(self, source, python_version):
+        self.source = source
+        self.python_version = python_version
+
+    def try_bundle(self, output_dir, _options):
+        shutil.copytree(self.source, output_dir, dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns(*LAMBDA_EXCLUDE))
+        cmd = [sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
+               "-r", path.join(self.source, "requirements.txt"), "--target", output_dir,
+               "--platform", "manylinux2014_x86_64", "--implementation", "cp",
+               "--python-version", self.python_version, "--only-binary=:all:", "--no-compile"]
+        # Fixed arguments, no shell. False makes CDK fall back to Docker bundling.
+        return subprocess.run(cmd, check=False).returncode == 0  # nosec B603
+
+def pythonCode(folder, runtime):
+    """Lambda code from folder with its requirements.txt installed into the asset."""
+    version = runtime.name.removeprefix("python")
+    return lambda_.Code.from_asset(folder,
+        exclude=LAMBDA_EXCLUDE,
+        # Hash the source, not the output: the same commit gives the same asset
+        asset_hash_type=AssetHashType.SOURCE,
+        bundling=BundlingOptions(
+            image=runtime.bundling_image,
+            command=["bash", "-c", "pip install -r requirements.txt -t /asset-output && cp -au . /asset-output"],
+            local=PipLocalBundling(folder, version),
+        ))
+
 def sourceRepo():
     """Public GitHub HTTPS URL CodeBuild clones the source from."""
     repo = environ.get("SSV2_REPO", "").strip()
@@ -91,6 +137,11 @@ def screenerImage():
         if not tag or tag == "latest":
             raise ValueError("SCREENER_IMAGE must be pinned by digest (@sha256:...) or a fixed tag, not latest: " + image)
     return image
+
+def extraReadPolicy():
+    """The scan's reads that SecurityAudit and ViewOnlyAccess miss, kept in the repo."""
+    with open(path.join(REPO_ROOT, "docs", "iam", "ServiceScreenerExtraRead.json")) as f:
+        return json.load(f)
 
 SUBNET_ID = re.compile(r"subnet-[0-9a-f]{8,17}")
 VPC_ID = re.compile(r"vpc-[0-9a-f]{8,17}")
@@ -229,7 +280,14 @@ class ServiceScreenerAutomationStack(Stack):
             resources=crossAccountRoleArns(),
             actions=["sts:AssumeRole"]
         ))
-        job_role_.add_managed_policy(iam.ManagedPolicy.from_aws_managed_policy_name("ReadOnlyAccess"))
+        # Scan reads: AWS managed SecurityAudit and ViewOnlyAccess, plus the few
+        # reads they miss (docs/iam/ServiceScreenerExtraRead.json)
+        job_role_.add_managed_policy(iam.ManagedPolicy.from_aws_managed_policy_name("SecurityAudit"))
+        job_role_.add_managed_policy(iam.ManagedPolicy.from_aws_managed_policy_name("job-function/ViewOnlyAccess"))
+        job_role_.add_managed_policy(iam.ManagedPolicy(self, "ScreenerExtraRead",
+            description="Service Screener read-only calls not in SecurityAudit or ViewOnlyAccess",
+            document=iam.PolicyDocument.from_json(extraReadPolicy())
+        ))
         # utils/CfnTrail.py creates (and may delete) an empty "ssv2-" stack
         job_role_.add_to_policy(iam.PolicyStatement(
             resources=["arn:aws:cloudformation:*:"+self.account+":stack/ssv2-*"],
@@ -289,7 +347,7 @@ class ServiceScreenerAutomationStack(Stack):
         )
         #Lambda Update Function
         update_fn = lambda_.Function(self, "ScreenerUpdate",
-            runtime=lambda_.Runtime.PYTHON_3_12,
+            runtime=lambda_.Runtime.PYTHON_3_13,
             retry_attempts=1,
             handler="configUpdater.lambda_handler",
             code=lambda_.Code.from_asset(path.join(dirname, "../../lambda/ssv2_configUpdater")),
@@ -336,7 +394,7 @@ class ServiceScreenerAutomationStack(Stack):
         #Findings Function
         # results_fn = PythonFunction(self, "ScreenerResultsProcessor",
         #     entry=path.join(dirname, "../../lambda/ssv2_resultProcesser"),  # required
-        #     runtime=lambda_.Runtime.PYTHON_3_12,  # required
+        #     runtime=lambda_.Runtime.PYTHON_3_13,  # required
         #     index="resultProcesser.py",  # optional, defaults to 'index.py'
         #     handler="lambda_handler",
         #     retry_attempts=1,
@@ -345,11 +403,13 @@ class ServiceScreenerAutomationStack(Stack):
                 
         #     }
         # )
+        results_runtime = lambda_.Runtime.PYTHON_3_13
         results_fn = lambda_.Function(self, "ScreenerResultsProcessor",
-            runtime=lambda_.Runtime.PYTHON_3_12,
+            runtime=results_runtime,
             retry_attempts=1,
             handler="resultProcesser.lambda_handler",
-            code=lambda_.Code.from_asset(path.join(dirname, "../../lambda/ssv2_resultProcesser")),
+            # openpyxl from requirements.txt is installed into the asset at synth time
+            code=pythonCode(path.normpath(path.join(dirname, "../../lambda/ssv2_resultProcesser")), results_runtime),
             timeout=Duration.minutes(5),
             log_group=self.functionLogs("ScreenerResultsProcessor"),
             environment={
@@ -559,7 +619,7 @@ class ServiceScreenerAutomationStack(Stack):
 
         builder_code = lambda_.Code.from_asset(path.join(dirname, "../../lambda/ssv2_imageBuilder"))
         start_fn = lambda_.Function(self, "ScreenerImageBuildStart",
-            runtime=lambda_.Runtime.PYTHON_3_12,
+            runtime=lambda_.Runtime.PYTHON_3_13,
             handler="imageBuilder.on_event",
             code=builder_code,
             timeout=Duration.minutes(1),
@@ -570,7 +630,7 @@ class ServiceScreenerAutomationStack(Stack):
             actions=["codebuild:StartBuild"]
         ))
         check_fn = lambda_.Function(self, "ScreenerImageBuildCheck",
-            runtime=lambda_.Runtime.PYTHON_3_12,
+            runtime=lambda_.Runtime.PYTHON_3_13,
             handler="imageBuilder.is_complete",
             code=builder_code,
             timeout=Duration.minutes(1),

@@ -44,6 +44,8 @@ def _stack(monkeypatch, context=None, **env):
     monkeypatch.setenv('SSV2_REF', SHA)
     for k, v in env.items():
         monkeypatch.setenv(k, v)
+    # Skip Lambda bundling (pip): tests/test_scheduler_lambda_bundle.py covers it
+    context = {'aws:cdk:bundling-stacks': [], **(context or {})}
     return ssa.ServiceScreenerAutomationStack(cdk.App(context=context), 'T',
                                               env=cdk.Environment(account='111122223333', region='us-east-1'))
 
@@ -244,7 +246,7 @@ def test_synth_nat_unconfirmed_still_assembles_for_teardown(monkeypatch, env):
         monkeypatch.delenv(k, raising=False)
     for k, v in env.items():
         monkeypatch.setenv(k, v)
-    app = cdk.App()
+    app = cdk.App(context={'aws:cdk:bundling-stacks': []})
     ssa.ServiceScreenerAutomationStack(app, 'T', env=cdk.Environment(account='111122223333', region='us-east-1'))
     art = app.synth().get_stack_by_name('T')
     assert art.template['Resources']

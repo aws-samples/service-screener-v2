@@ -91,8 +91,8 @@ def test_lambda_env_var_secrets_value_patterns(emu, uid):
                            lambda: f.update(Environment={'Variables': {'UPSTREAM': 'postgres://app:pw123@db:5432/x'}}),
                            lambda: f.update(Environment={'Variables': {'UPSTREAM': 'postgres://db:5432/x'}}))
         assertFlagFixCycle(emu, 'lambda', 'lambdaEnvVarSecrets', f.name,
-                           lambda: f.update(Environment={'Variables': {'K': 'AKIAIOSFODNN7EXAMPLE'}}),
-                           lambda: f.update(Environment={'Variables': {'K': 'value'}}))
+                           lambda: f.update(Environment={'Variables': {'LABEL': 'AKIAIOSFODNN7EXAMPLE'}}),
+                           lambda: f.update(Environment={'Variables': {'LABEL': 'value'}}))
         # empty-user Redis URL; fixed form references an SSM parameter path
         assertFlagFixCycle(emu, 'lambda', 'lambdaEnvVarSecrets', f.name,
                            lambda: f.update(Environment={'Variables': {'REDIS_URL': 'redis://:s3cretpw@cache:6379'}}),

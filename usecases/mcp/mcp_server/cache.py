@@ -13,8 +13,9 @@ Cache strategy:
 
 import os
 import json
+import sys
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 # Repo root of service-screener-v2 (this file is usecases/mcp/mcp_server/cache.py)
@@ -22,6 +23,11 @@ BASE_DIR = Path(__file__).resolve().parents[3]
 FORK_DIR = BASE_DIR / "__fork"
 ADMINLTE_DIR = BASE_DIR / "adminlte" / "aws"
 CACHE_DIR = BASE_DIR / ".mcp_cache"
+
+# The repo root holds utils/ForkResults.py, the one reader of __fork/.
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+from utils import ForkResults  # noqa: E402
 
 
 class CacheManager:
@@ -71,7 +77,7 @@ class CacheManager:
         cache_path.mkdir(parents=True, exist_ok=True)
 
         output = {
-            "scanned_at": datetime.utcnow().isoformat() + "Z",
+            "scanned_at": datetime.now(timezone.utc).replace(tzinfo=None).isoformat() + "Z",
             "account_id": account_id,
             "results": results
         }
@@ -102,7 +108,7 @@ class CacheManager:
         mtime = path.stat().st_mtime
         return {
             "source": str(path),
-            "scanned_at": datetime.fromtimestamp(mtime).isoformat() + "Z",
+            "scanned_at": datetime.fromtimestamp(mtime, timezone.utc).replace(tzinfo=None).isoformat() + "Z",
             "age_seconds": time.time() - mtime,
             "data": data
         }
@@ -110,17 +116,12 @@ class CacheManager:
     def _load_from_fork(self) -> dict:
         """Load intermediate results from __fork directory."""
         results = {}
-        for file in FORK_DIR.iterdir():
-            if file.suffix == ".json" and not file.name.startswith("."):
-                name = file.stem
-                # Skip non-result files
-                if name in ["sess-uuid"] or "stat" in name or "charts" in name:
-                    continue
-                try:
-                    with open(file) as f:
-                        results[name] = json.load(f)
-                except (json.JSONDecodeError, IOError):
-                    continue
+        for service in ForkResults.completedServices(FORK_DIR):
+            try:
+                results[service] = ForkResults.load(service, 'results', FORK_DIR)
+            except (json.JSONDecodeError, OSError):
+                # A file still being written, or corrupt: leave it out.
+                continue
 
         if not results:
             return None
@@ -128,7 +129,7 @@ class CacheManager:
         mtime = max(f.stat().st_mtime for f in FORK_DIR.iterdir() if f.suffix == ".json")
         return {
             "source": str(FORK_DIR),
-            "scanned_at": datetime.fromtimestamp(mtime).isoformat() + "Z",
+            "scanned_at": datetime.fromtimestamp(mtime, timezone.utc).replace(tzinfo=None).isoformat() + "Z",
             "age_seconds": time.time() - mtime,
             "data": results
         }

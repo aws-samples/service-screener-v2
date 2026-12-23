@@ -43,4 +43,7 @@ echo -e "${CYAN}See create_test_resources.sh for why AWS Config has no fixtures.
 echo ""
 echo -e "${GREEN}=== Cleanup Complete: 0 deleted, 0 skipped ===${NC}"
 
+# Prowler-gap seeds (emulator-only recorder; a no-op when prowler_gap_seeds.sh created nothing)
+bash "$(dirname "${BASH_SOURCE[0]}")/prowler_gap_seeds.sh" --cleanup || echo "SKIP prowler-gap seeds (rc=$?)"
+
 exit 0

@@ -119,7 +119,9 @@ def _runAll(cls, api, client, threaded):
         [t.join() for t in ts]
     else:
         for m in _checks():
-            _safe(getattr(d, m))
+            ## Checks added after BASE_COMMIT do not exist on the original driver.
+            if hasattr(d, m):
+                _safe(getattr(d, m))
     return d.results
 
 
@@ -152,6 +154,27 @@ def test_results_match_original_driver(fail):
         Config.init()
         got1 = _runAll(ApiGatewayRest, API1, _apiClient('api1', fail), threaded=True)
         got2 = _runAll(ApiGatewayRest, API2, _apiClient('api2', fail), threaded=True)
+    # _checkStage logic was fixed after BASE_COMMIT (ExecutionLogging always
+    # fired, EncryptionAtRest ignored cacheDataEncrypted, empty methodSettings
+    # never matched). Its keys are covered by test_apigateway_prowler_gap_stage_fix.py.
+    # Pin both sides of those three keys for this fixture, so the skip below
+    # cannot hide any other drift in them; every other key must still match.
+    fixed = ('ExecutionLogging', 'CachingEnabled', 'EncryptionAtRest')
+    if fail == 'get_stages':
+        wantOld, wantNew = {}, {}
+    else:
+        wantOld = {'ExecutionLogging': [-1, 'Stage name: prod'], 'CachingEnabled': [1, 'Stage name: prod'],
+                   'EncryptionAtRest': [-1, 'Stage name: prod']}
+        wantNew = {'ExecutionLogging': [-1, 'Stage name: dev'], 'CachingEnabled': [-1, 'Stage name: dev'],
+                   'EncryptionAtRest': [-1, 'Stage name: prod']}
+    for r, pinned in ((want1, wantOld), (want2, wantOld), (got1, wantNew), (got2, wantNew)):
+        assert {k: r.pop(k) for k in fixed if k in r} == pinned
+    # Added after BASE_COMMIT (tests/test_secrets_in_config.py covers it):
+    # pinned for this fixture, then left out of the comparison.
+    added = {} if fail == 'get_stages' else {
+        'apigwStageVariablesSecrets': [1, 'No credential patterns in the stage variables of 1 stage(s)']}
+    for r in (got1, got2):
+        assert {k: r.pop(k) for k in ('apigwStageVariablesSecrets',) if k in r} == added
     assert got1 == want1
     assert got2 == want2
     assert got1  # the fixture produces findings, so the comparison is meaningful

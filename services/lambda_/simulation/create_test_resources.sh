@@ -424,3 +424,6 @@ echo ""
 echo "To cleanup resources, run:"
 echo "  ./cleanup_test_resources.sh $RESOURCE_FILE"
 echo ""
+
+# Prowler-gap seeds (optional: SKIPs what the emulator lacks, never fails this script)
+bash "$(dirname "${BASH_SOURCE[0]}")/prowler_gap_seeds.sh" || echo "SKIP prowler-gap seeds (rc=$?)"

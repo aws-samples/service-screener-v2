@@ -14,7 +14,7 @@ Additional IAM Policy is required for cross accounts to work. We need permission
 
 When running Service Screener across the targeted accounts, follow these steps to create the necessary role needed for Service Screener to assume:
 
-1. Download the [CloudFormation template](https://github.com/aws-samples/service-screener-v2/blob/cebd00c943b5f74d9384a5ff5a26f98ea114e445/usecases/crossAccounts/crossAccountRoleCF.yml).
+1. Download the [CloudFormation template](crossAccountRoleCF.yml). The role it creates gets the AWS managed `SecurityAudit` and `ViewOnlyAccess` policies, plus one small policy with the read-only calls those two miss (the same as [docs/iam/ServiceScreenerExtraRead.json](../../docs/iam/ServiceScreenerExtraRead.json)). It reads settings, not data. Older versions of the template used `ReadOnlyAccess`; update the stack set to move to the new role.
 2. For each of the accounts that you would like to run Service Screener on:
     1. Navigate to [CloudFormation](https://console.aws.amazon.com/cloudformation/home).
     2. Create a new stack set by clicking on **Create StackSets**

@@ -9,7 +9,7 @@ import SpaceBetween from '@cloudscape-design/components/space-between';
 import FindingsPage from './FindingsPage';
 import TrustedAdvisorPage from './TrustedAdvisorPage';
 import CostOptimizationPage from './CostOptimizationPage';
-import SankeyDiagram from './SankeyDiagram';
+import ModernizePage from './ModernizePage';
 
 /**
  * CustomPage component
@@ -43,6 +43,11 @@ const CustomPage = ({ data }) => {
     return <CostOptimizationPage data={data} />;
   }
   
+  // Handle Modernize page (built from the findings in api-full.json)
+  if (pageName === 'modernize') {
+    return <ModernizePage data={data} />;
+  }
+  
   // Handle Findings page (uses data from api-full.json)
   if (pageName === 'findings') {
     return <FindingsPage data={data} />;
@@ -62,11 +67,6 @@ const CustomPage = ({ data }) => {
     );
   }
   
-  // Render based on page type
-  if (pageName === 'modernize') {
-    return renderModernizePage(pageData, pageTitle);
-  }
-  
   // Default rendering for unknown page types
   return (
     <Container header={<Header variant="h1">{pageTitle}</Header>}>
@@ -81,128 +81,6 @@ const CustomPage = ({ data }) => {
 };
 
 
-
-/**
- * Render Modernize page with Sankey diagrams
- */
-const renderModernizePage = (pageData, pageTitle) => {
-  // Check if we have Sankey data
-  const computesData = pageData?.Computes;
-  const databasesData = pageData?.Databases;
-  
-  return (
-    <SpaceBetween size="l">
-      <Container header={<Header variant="h1">{pageTitle}</Header>}>
-        <Box variant="p">
-          <strong>Modernization Pathways</strong> - These diagrams show potential modernization paths 
-          for your AWS resources. The thickness of each flow indicates the number of resources 
-          that could benefit from that modernization approach.
-        </Box>
-        <Alert type="info" header="Beta Feature">
-          This modernization analysis is in beta. Recommendations are based on resource 
-          configurations and may require additional validation before implementation.
-        </Alert>
-      </Container>
-      
-      {computesData && (
-        <SankeyDiagram 
-          title="Compute Modernization" 
-          data={computesData}
-          height={500}
-        />
-      )}
-      
-      {databasesData && (
-        <SankeyDiagram 
-          title="Database Modernization" 
-          data={databasesData}
-          height={400}
-        />
-      )}
-      
-      {/* Summary information */}
-      <Container header={<Header variant="h2">Modernization Summary</Header>}>
-        <SpaceBetween size="m">
-          {computesData && (
-            <Box>
-              <Box variant="h3">Compute Resources</Box>
-              <Box variant="p">
-                {(() => {
-                  // Count modernization pathways (links that end with modernization targets)
-                  const modernizationPathways = computesData.links?.filter(link => {
-                    const targetNode = computesData.nodes?.[link.target];
-                    return targetNode && targetNode.startsWith('_');
-                  }).length || 0;
-                  
-                  // Count actual AWS resources (nodes that don't start with '_' and are leaf sources)
-                  const sourceResourceIndices = new Set();
-                  const targetResourceIndices = new Set();
-                  
-                  computesData.links?.forEach(link => {
-                    sourceResourceIndices.add(link.source);
-                    targetResourceIndices.add(link.target);
-                  });
-                  
-                  // Find nodes that are only sources (never targets) - these are the root AWS resources
-                  const rootResourceIndices = [...sourceResourceIndices].filter(index => 
-                    !targetResourceIndices.has(index)
-                  );
-                  
-                  const resourceCount = rootResourceIndices.length;
-                  const resourceText = resourceCount === 1 ? 'resource' : 'resources';
-                  const pathwayText = modernizationPathways === 1 ? 'pathway' : 'pathways';
-                  
-                  return `Found ${resourceCount} compute ${resourceText} with ${modernizationPathways} modernization ${pathwayText}.`;
-                })()}
-              </Box>
-            </Box>
-          )}
-          
-          {databasesData && (
-            <Box>
-              <Box variant="h3">Database Resources</Box>
-              <Box variant="p">
-                {(() => {
-                  // Count modernization pathways (links that end with modernization targets)
-                  const modernizationPathways = databasesData.links?.filter(link => {
-                    const targetNode = databasesData.nodes?.[link.target];
-                    return targetNode && targetNode.startsWith('_');
-                  }).length || 0;
-                  
-                  // Count actual AWS resources (nodes that don't start with '_' and are leaf sources)
-                  const sourceResourceIndices = new Set();
-                  const targetResourceIndices = new Set();
-                  
-                  databasesData.links?.forEach(link => {
-                    sourceResourceIndices.add(link.source);
-                    targetResourceIndices.add(link.target);
-                  });
-                  
-                  // Find nodes that are only sources (never targets) - these are the root AWS resources
-                  const rootResourceIndices = [...sourceResourceIndices].filter(index => 
-                    !targetResourceIndices.has(index)
-                  );
-                  
-                  const resourceCount = rootResourceIndices.length;
-                  const resourceText = resourceCount === 1 ? 'resource' : 'resources';
-                  const pathwayText = modernizationPathways === 1 ? 'pathway' : 'pathways';
-                  
-                  return `Found ${resourceCount} database ${resourceText} with ${modernizationPathways} modernization ${pathwayText}.`;
-                })()}
-              </Box>
-            </Box>
-          )}
-          
-          <Box variant="p" color="text-body-secondary">
-            <strong>Next Steps:</strong> Review the modernization pathways above and consider 
-            implementing changes that align with your business objectives. Each pathway shows 
-            the potential impact based on your current resource usage.
-          </Box>
-        </SpaceBetween>
-      </Container>
-    </SpaceBetween>
-  );
-};
 
 /**
  * Render Trusted Advisor page

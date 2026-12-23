@@ -17,7 +17,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.DBInstance.Modifying.html"
 	},
 	"EngineVersionMajor": {
-		"category": "SP",
+		"category": "S",
 		"^description": "Version Currency: {$COUNT} instances/clusters are on an older version. Upgrade to the latest version to get access to new features. You should perform proper testing before upgrading the production environment. There are different options to perform major version upgrades and your choices will depend on architecture, schema and workload. If you choose to upgrade by setting up replication, you may incur additional cost for replication (e.g. when using DMS) and for additional instances.",
 		"downtime": -1,
 		"slowness": -1,
@@ -33,7 +33,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_UpgradeDBInstance.Upgrading.html"
 	},
 	"EngineVersionMinor": {
-		"category": "SP",
+		"category": "S",
 		"^description": "Patch Currency: {$COUNT} of your instances/cluster are on an older patch level. This exposes your instances/cluster to be exploited for known vulnerabilities. Apply the latest patch to avoid running into known issues or being exploited for known vulnerabilities. Perform proper testing before applying a patch in production environment.",
 		"downtime": 1,
 		"slowness": -1,
@@ -230,7 +230,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_VPC.WorkingWithRDSInstanceinaVPC.html"
 	},
 	"LatestInstanceGeneration": {
-		"category": "PC",
+		"category": "P",
 		"^description": "Latest Instance Class: You have {$COUNT} instances still using older instance types. If there are no Reserved Instances tied to older generation of instance class, then you should consider upgrading your instance type to use latest instance class families - r5, m5, t3, m6g, and r6g. Latest instance classes (for the same size of instance) often offer better performance either at same or lesser cost. Changing the instance class will cause some downtime.",
 		"downtime": 1,
 		"slowness": 0,
@@ -439,7 +439,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_LogAccess.MySQL.LogFileSize.html"
 	},
 	"MYSQL__LogsGeneral": {
-		"category": "PC",
+		"category": "P",
 		"^description": "[Logging] {$COUNT} of your production RDS MySQL resources including RDS instances, RDS Aurora instances, and RDS Aurora clusters are setup to log all statements or all queries. This will cause excessive amount of logging potentially leading to higher storage and IOPS utilization. Excessive logging can deprvie your application workload of IOPS. In case of Aurora, temporary file are created on temporary EBS volume, which has limited storage and IOPS capacity. Therefore in case of Aurora the risk is even higher. For Aurora MySQL clusters, this parameter can be changed in DB Parameter Group for instance or DB Cluster Parameter group attached to cluster level. If you have already set it at cluster level, it will be applicable to all instances in the cluster and this recommendation can be ignored for those instances.",
 		"downtime": 1,
 		"slowness": 0,
@@ -455,7 +455,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_LogAccess.MySQL.LogFileSize.html"
 	},
 	"MYSQL__PerfSchema": {
-		"category": "OP",
+		"category": "O",
 		"^description": "[Performance & Monitoring] {$COUNT} of your RDS MySQL resources including RDS instances, RDS Aurora instances, and RDS Aurora clusters are running with <b>performance_schema</b> disabled. Performance schema can be very helpful in troubleshooting performance issues and tracking bottlenecks. Performance Insights also relies on performance schema, but it is possible that when you enable performance insights by modifying the instance (after creating the instance), the parameter changes are not visible in the parameter group. For Aurora MySQL clusters, this parameter can be changed in DB Parameter Group for instance or DB Cluster Parameter group attached to cluster level. If you have already set it at cluster level, it will be applicable to all instances in the cluster and this recommendation can be ignored for those instances.",
 		"downtime": 1,
 		"slowness": -1,
@@ -567,7 +567,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Appendix.PostgreSQL.CommonDBATasks.Autovacuum.html"
 	},
 	"PG__param_trackIoTime": {
-		"category": "PO",
+		"category": "P",
 		"^description": "[Perf & Monitoring] {$COUNT} of your RDS PostgreSQL resources including RDS instances, RDS Aurora instances, and RDS Aurora clusters in production and test environments are running with <b>track_io_timing</b> switched off. track_io_timing is useful for debugging performance issues and also helps understand time spent on I/O by queries reported in pg_stat_statement. For Aurora PostgreSQL clusters, this parameter can be changed in DB Parameter Group for instance or DB Cluster Parameter group attached to cluster level. If you have already set it at cluster level, it will be applicable to all instances in the cluster and this recommendation can be ignored for those instances.",
 		"downtime": 1,
 		"slowness": 1,
@@ -647,7 +647,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithParamGroups.html"
 	},
 	"Aurora__ClusterSize": {
-		"category": "RP",
+		"category": "R",
 		"^description": "[Aurora High Availability] You have {$COUNT} clusters which have less than 2 or more than 7 instances in the cluster. With out a read-replica, when your writer goes down, failover may take longer. For better availability you should place Aurora read replica in a different availability zone than the writer node. Adding too many read replica can put extra pressure on the writer node (to send changes to read-replicas). Make sure that you have at least a read replica (avoid more than 7) for all your production Aurora clusters.",
 		"downtime": 0,
 		"slowness": 0,
@@ -664,7 +664,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-replicas-adding.html"
 	},
 	"MSSQL__EngineHasMultiAZSupport": {
-		"category": "RO",
+		"category": "R",
 		"^description": "[MSSQL High Availability] You have {$COUNT} instance(s) which are using SQL Server Express Edition or SQL Server Web Edition. These editions of SQL Server don't offer Multi-AZ support. For production workloads you should consider using SQL Server Enterprise Edition or SQL Server Standard Edition with multi-AZ support.",
 		"downtime": 1,
 		"slowness": 0,
@@ -977,7 +977,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html#DefaultSecurityGroup"
 	},
 	"FreeMemoryLessThan10pct": {
-		"category": "CP",
+		"category": "C",
 		"^description": "[RDS Rightsizing] You have {$COUNT} instances with less than 10% freeable memory in the last 24 hours. Review whether you need more memory and increase the instance size accordingly.",
 		"downtime": 1,
 		"slowness": 0,
@@ -993,7 +993,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/view-ec2-recommendations.html"
 	},
 	"FreeMemoryDropMT50pctIn24hours": {
-		"category": "CP",
+		"category": "C",
 		"^description": "[RDS Rightsizing]You have {$COUNT} instances with a freeable memory drop of more than 50% in the last 24 hours. Review the drop and ensure that no unknown influx of queries or operations occurred.",
 		"downtime": 0,
 		"slowness": 0,
@@ -1009,7 +1009,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/view-ec2-recommendations.html"
 	},
 	"RightSizingMemoryMonthMinMT60pct": {
-		"category": "CP",
+		"category": "C",
 		"^description": "[RDS Rightsizing] You have {$COUNT} instances with more than 60% freeable memory in the past 30 days. Review whether you can choose instances with lower memory.",
 		"downtime": 1,
 		"slowness": 0,
@@ -1025,7 +1025,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/view-ec2-recommendations.html"
 	},
 	"RightSizingCpuMonthMaxLT50pct": {
-		"category": "CP",
+		"category": "C",
 		"^description": "[RDS Rightsizing] You have {$COUNT} instances with a maximum CPU utilization of less than 50% in the past 30 days. Review whether you can choose instances with fewer vCPUs.",
 		"downtime": 1,
 		"slowness": 0,
@@ -1041,7 +1041,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/view-ec2-recommendations.html"
 	},
 	"RightSizingCpuLowUsageDetected": {
-		"category": "CP",
+		"category": "C",
 		"^description": "[RDS Rightsizing] You have {$COUNT} instances with more than 25 days of low minimum CPU utilization (less than 3%) and more than 20 days of low average CPU utilization (less than 30%) in the past 30 days. Review whether you can choose instances with fewer vCPUs.",
 		"downtime": 1,
 		"slowness": 0,
@@ -1057,7 +1057,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/compute-optimizer/latest/ug/view-ec2-recommendations.html"
 	},
 	"RightSizingCpuLowUsageDetectedWithWeeklySpike": {
-		"category": "CP",
+		"category": "C",
 		"^description": "[RDS Rightsizing] You have {$COUNT} instances that have a weekly spike pattern, while normal days have consistently low CPU utilization. Consider rearchitecting your workload according to the maximum CPU utilization.",
 		"downtime": 1,
 		"slowness": 0,
@@ -1293,7 +1293,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/AutomatedBackups.Replicating.Enable.html"
 	},
 	"MoveToGraviton": {
-		"category": "CP",
+		"category": "C",
 		"^description": "[Cost Optimisation] You have {$COUNT} RDS/Aurora is not running on graviton instance. Graviton2 provide up to 52% price/performance improvement for RDS open-source databases depending on database engine, version, and workload. Click on the references to learn more about Graviton2 benefits",
 		"downtime": 1,
 		"slowness": 0,
@@ -1474,5 +1474,108 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database-getting-started.html"
+	},
+	"rdsIamAuthDisabled": {
+		"category": "S",
+		"^description": "[Security] {$COUNT} MySQL, MariaDB or PostgreSQL DB instance(s)/cluster(s) do not have IAM database authentication enabled. IAM database authentication lets applications connect with short-lived tokens instead of stored passwords, and lets you manage database access centrally in IAM. Standard password authentication keeps working after you enable it. Cluster member instances are evaluated on their cluster.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"criticality": "M",
+		"shortDesc": "Enable IAM database authentication",
+		"ref": [
+			"[IAM database authentication]<https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.html>",
+			"[Enabling IAM database authentication]<https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.Enabling.html>",
+			"[Security Hub RDS.10 / RDS.12]<https://docs.aws.amazon.com/securityhub/latest/userguide/rds-controls.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.IAMDBAuth.Enabling.html"
+	},
+	"rdsCopyTagsToSnapshotDisabled": {
+		"category": "O",
+		"^description": "[Operations] {$COUNT} DB instance(s)/cluster(s) do not copy tags to snapshots. Without it, snapshots lose the tags used for cost allocation, ownership and tag-based access control. Cluster member instances are evaluated on their cluster.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"criticality": "L",
+		"shortDesc": "Enable copy tags to snapshots",
+		"ref": [
+			"[Copying tags to DB snapshots]<https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_Tagging.html#USER_Tagging.CopyTags>",
+			"[Security Hub RDS.16 / RDS.17]<https://docs.aws.amazon.com/securityhub/latest/userguide/rds-controls.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_Tagging.html#USER_Tagging.CopyTags"
+	},
+	"rdsDefaultPort": {
+		"category": "S",
+		"^description": "[Security] {$COUNT} DB instance(s)/cluster(s) listen on the default port of their engine (3306 MySQL/MariaDB, 5432 PostgreSQL, 1433 SQL Server). Automated scans target default ports first. A custom port is not a control on its own, but it reduces noise from untargeted scans. Changing the port needs client connection updates.",
+		"downtime": 1,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"criticality": "L",
+		"shortDesc": "Use a non-default database port",
+		"ref": [
+			"[Modifying a DB instance]<https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.DBInstance.Modifying.html>",
+			"[Security Hub RDS.23]<https://docs.aws.amazon.com/securityhub/latest/userguide/rds-controls.html#rds-23>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.DBInstance.Modifying.html"
+	},
+	"rdsExtendedSupportEnrolled": {
+		"category": "C",
+		"^description": "[Cost] {$COUNT} DB instance(s)/cluster(s) are enrolled in RDS Extended Support (EngineLifecycleSupport=open-source-rds-extended-support) and their engine major version is past the end of standard support, so RDS charges Extended Support fees. Plan a major version upgrade. Enrolled databases still in standard support are not flagged.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 0,
+		"criticality": "M",
+		"shortDesc": "Review RDS Extended Support enrollment",
+		"ref": [
+			"[Viewing Extended Support enrollment]<https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/extended-support-viewing.html>",
+			"[Extended Support charges]<https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/extended-support-charges.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/extended-support-viewing.html"
+	},
+	"rdsNotInVpc": {
+		"category": "S",
+		"^description": "[Security] {$COUNT} DB instance(s) are not deployed in a VPC. Instances outside a VPC cannot use VPC security groups, private subnets or network ACLs. Move the instance into a VPC.",
+		"downtime": 1,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"criticality": "H",
+		"shortDesc": "Deploy DB instances in a VPC",
+		"ref": [
+			"[Working with a DB instance in a VPC]<https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_VPC.WorkingWithRDSInstanceinaVPC.html>",
+			"[Security Hub RDS.18]<https://docs.aws.amazon.com/securityhub/latest/userguide/rds-controls.html#rds-18>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_VPC.WorkingWithRDSInstanceinaVPC.html"
+	},
+	"auroraBacktrackDisabled": {
+		"category": "R",
+		"^description": "[Reliability] {$COUNT} Aurora MySQL cluster(s) do not have Backtrack enabled. Backtrack rewinds the cluster to an earlier time in minutes, without restoring from a backup, after a bad change or accidental delete. Backtrack can only be turned on when you create or restore a cluster, and adds a small cost for stored change records. Serverless v1, global database and cross-Region replica clusters are skipped because they do not support Backtrack.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 0,
+		"criticality": "L",
+		"shortDesc": "Enable Backtrack on Aurora MySQL",
+		"ref": [
+			"[Backtracking an Aurora DB cluster]<https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraMySQL.Managing.Backtrack.html>",
+			"[Security Hub RDS.14]<https://docs.aws.amazon.com/securityhub/latest/userguide/rds-controls.html#rds-14>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraMySQL.Managing.Backtrack.html"
 	}
 }

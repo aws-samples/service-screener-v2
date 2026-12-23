@@ -1,6 +1,7 @@
 # AGENTS.md: run Service Screener
 
 Changing the code? Read [docs/dev-agents.md](docs/dev-agents.md).
+Before a pull request, run `scripts/local-gate.sh --e2e` and paste its results block.
 
 This file tells a coding agent how to run Service Screener v2. People can use it too.
 The full human guide is [README.md](README.md).
@@ -25,12 +26,19 @@ Two small writes are by design:
 
 ## Prerequisites
 
-- Python 3.9 to 3.15. CI tests 3.13, 3.14 and 3.15. Use one of those if you can.
-- `boto3>=1.44.16` (from `requirements.txt`). Older botocore drops fields some checks need.
-- Node.js 22.22+ and npm, only for the Cloudscape UI (`--beta 1`). If
-  `cloudscape-ui/dist/` is missing, `--beta 1` runs `npm install` and the build itself.
-- An IAM identity with the AWS managed policy `ReadOnlyAccess`, plus
-  `cloudformation:CreateStack` on `ssv2-*` stacks. The tool does not call
+- Python 3.13 or newer (`setup.py` `python_requires`; older versions get fewer security
+  fixes). CI tests 3.13, 3.14 and 3.15.
+- `boto3` and `botocore` pinned together in `requirements.txt` (1.44.16 or newer). Older
+  botocore drops fields some checks need.
+- Node.js 22.22+ and npm, to build the Cloudscape UI (the default report) once at setup.
+  If `cloudscape-ui/dist/index.html` is missing, the scan writes the AdminLTE report as
+  `index.html` and prints the build command. The scan never runs npm itself, so rebuild
+  after you change or pull `cloudscape-ui/`.
+- An IAM identity with the AWS managed policies `SecurityAudit` and `ViewOnlyAccess`, the
+  customer managed policy [docs/iam/ServiceScreenerExtraRead.json](docs/iam/ServiceScreenerExtraRead.json),
+  plus `cloudformation:CreateStack` on `ssv2-*` stacks. `ReadOnlyAccess` also works but can
+  read data. A new boto3 call in a check must pass `tests/test_iam_policy_sync.py`; see
+  `scripts/iam_policy_sync.py`. The tool does not call
   `cloudformation:DeleteStack` today; you need it only to clean up the marker stacks.
 - No AWS account? Run it on the local AWS Emulator: see "AWS Emulator tests" in
   [docs/dev-agents.md](docs/dev-agents.md#aws-emulator-tests).
@@ -50,7 +58,7 @@ python -m pip install --upgrade pip
 git clone https://github.com/aws-samples/service-screener-v2.git
 cd service-screener-v2
 pip install -r requirements.txt
-# Optional, for the Cloudscape UI (--beta 1):
+# Cloudscape UI, the default report (needs Node.js 22.22+):
 (cd cloudscape-ui && npm ci && npm run build)
 python main.py --help
 ```
@@ -66,7 +74,7 @@ Always run `main.py` from the repo root. Paths are built from the working direct
 aws sts get-caller-identity
 
 # One region, all default services, Cloudscape UI, no prompts
-python main.py --regions ap-southeast-1 --beta 1 --resume 0
+python main.py --regions ap-southeast-1 --resume 0
 
 # Two regions, two services
 python main.py --regions ap-southeast-1,us-east-1 --services rds,iam --resume 0
@@ -85,8 +93,7 @@ Most used flags (from `utils/ArguParser.py`):
 | `--regions`, `-r` | `us-east-1,eu-west-1` or `ALL` | Omit it and the tool lists the enabled regions and reads a comma list from stdin. With no stdin it stops with `EOFError`. Always pass it. |
 | `--services`, `-s` | `s3,iam` or `ALL` | Default is every supported service. |
 | `--profile`, `-p` | profile name | Uses the default credential chain if omitted. |
-| `--beta` | `1` | Cloudscape UI and content enrichment. |
-| `--frameworks` | `MSR,FTR,SSB,WAFS,CIS,NIST,RMiT,SPIP,RBI` (default) | Folder names in `frameworks/`, case sensitive. `WAFS2027`, `SOC2`, `AAIL`, `IRDAI` are opt-in. |
+| `--frameworks` | `MSR,FTR,SSB,WAFS,CIS,NIST,RMiT,SPIP,RBI` (default) | Folder names in `frameworks/`, case sensitive. `WAFS2027`, `SOC2`, `AAIL`, `IRDAI`, `PBMY` are opt-in. |
 | `--suppress_file`, `-u` | path to JSON | See below. Underscore, not dash: `--suppress-file` fails with `unrecognized arguments`. |
 | `--tags` | `env=prod%department=hr,coe` | Only scan resources with these tags. |
 | `--crossAccounts` | `1` | Reads `crossAccounts.json` in the repo root. |
@@ -95,6 +102,7 @@ Most used flags (from `utils/ArguParser.py`):
 | `--sequential` | `1` | No worker pool. Use it on macOS if the scan hangs. |
 | `--workerCounts` | `4` (default) | Parallel workers. |
 | `--disable-custom-pages` | `1` | Skips TA, COH, Findings and Modernize pages. |
+| `--skip-cost-explorer` | `1` | Sends no Cost Explorer request (USD 0.01 each, 9 per account by default). See `docs/COST.md`. |
 
 Boolean flags take `1`, `true` or `yes` (see `CLI_TRUE_KEYWORD_ARRAY` in `constants.py`).
 
@@ -103,7 +111,7 @@ Boolean flags take `1`, `true` or `yes` (see `CLI_TRUE_KEYWORD_ARRAY` in `consta
 | Path | What |
 |---|---|
 | `output.zip` | The whole report. Unzip it and open `aws/<account-id>/index.html`. |
-| `adminlte/aws/<account-id>/index.html` | Report entry page. With `--beta 1`, `index-legacy.html` is the old UI. |
+| `adminlte/aws/<account-id>/index.html` | Report entry page: the Cloudscape UI. `index-legacy.html` is the AdminLTE UI. Without the Cloudscape build, `index.html` is AdminLTE. |
 | `adminlte/aws/<account-id>/api-full.json` | Findings, summaries and framework data as JSON. |
 | `adminlte/aws/<account-id>/api-raw.json` | Every check result per resource, passes included. Frameworks such as `WAFS2027` read it. |
 | `adminlte/aws/<account-id>/all.csv` | One line per scanned resource: `region;driver;name;status`. Status is `-1` if any check failed, else `1`. Not one line per finding. |

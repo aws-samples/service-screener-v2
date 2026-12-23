@@ -389,3 +389,121 @@ class Ec2ElbCommon(Evaluator):
             self.results[key] = [0, f"Unable to evaluate ({'; '.join(unknown)})"]
         else:
             self.results[key] = [1, f"{len(listeners)} TLS listener(s) use ACM certificates"]
+
+    # ---- Prowler gap (lane L2) ------------------------------------------ #
+    # Prowler elbv2_listener_pqc_tls_allowed_policies default (ML-KEM hybrid policies)
+    PQ_TLS_POLICIES = frozenset([
+        'ELBSecurityPolicy-TLS13-1-2-PQ-2025-09',
+        'ELBSecurityPolicy-TLS13-1-2-Ext1-PQ-2025-09',
+        'ELBSecurityPolicy-TLS13-1-2-Ext2-PQ-2025-09',
+        'ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09',
+        'ELBSecurityPolicy-TLS13-1-3-PQ-2025-09',
+        'ELBSecurityPolicy-TLS13-1-2-FIPS-PQ-2025-09',
+        'ELBSecurityPolicy-TLS13-1-2-Ext0-FIPS-PQ-2025-09',
+        'ELBSecurityPolicy-TLS13-1-2-Ext1-FIPS-PQ-2025-09',
+        'ELBSecurityPolicy-TLS13-1-2-Ext2-FIPS-PQ-2025-09',
+        'ELBSecurityPolicy-TLS13-1-2-Res-FIPS-PQ-2025-09',
+        'ELBSecurityPolicy-TLS13-1-3-FIPS-PQ-2025-09',
+    ])
+
+    def _attributesOrError(self, key):
+        try:
+            return self._getAttributes()
+        except botocore.exceptions.ClientError as e:
+            self.results[key] = [0, f"Unable to evaluate ({e.response['Error']['Code']})"]
+            return None
+
+    def _checkElbDeletionProtectionDisabled(self):
+        """Prowler elbv2_deletion_protection (Security Hub ELB.6)."""
+        key = 'elbDeletionProtectionDisabled'
+        attrs = self._attributesOrError(key)
+        if attrs is None:
+            return
+        value = attrs.get('deletion_protection.enabled')
+        if value == 'true':
+            self.results[key] = [1, 'Enabled']
+        elif value == 'false':
+            self.results[key] = [-1, 'Disabled']
+        else:
+            self.results[key] = [0, 'Unable to evaluate (deletion_protection.enabled not returned)']
+
+    def _checkAlbDropInvalidHeaderDisabled(self):
+        """Prowler elbv2_alb_drop_invalid_header_fields_enabled (Security Hub ELB.4).
+        ALB only."""
+        key = 'albDropInvalidHeaderDisabled'
+        if self.elb.get('Type') != 'application':
+            return
+        attrs = self._attributesOrError(key)
+        if attrs is None:
+            return
+        if attrs.get('routing.http.drop_invalid_header_fields.enabled') == 'true':
+            self.results[key] = [1, 'Enabled']
+        else:
+            self.results[key] = [-1, 'Disabled']
+
+    def _checkAlbDesyncMitigation(self):
+        """Prowler elbv2_desync_mitigation_mode (Security Hub ELB.12). ALB only.
+        Like Prowler, monitor mode passes when invalid header fields are dropped."""
+        key = 'albDesyncMitigation'
+        if self.elb.get('Type') != 'application':
+            return
+        attrs = self._attributesOrError(key)
+        if attrs is None:
+            return
+        mode = attrs.get('routing.http.desync_mitigation_mode')
+        drop = attrs.get('routing.http.drop_invalid_header_fields.enabled')
+        if mode in ('defensive', 'strictest'):
+            self.results[key] = [1, mode]
+        elif drop == 'false':
+            self.results[key] = [-1, f"{mode or 'not returned'}, invalid header fields not dropped"]
+        else:
+            self.results[key] = [1, f"{mode or 'not returned'}, invalid header fields dropped"]
+
+    def _tlsListenersOrError(self, key):
+        try:
+            return [l for l in self._getListeners() if l.get('Protocol') in ('HTTPS', 'TLS')]
+        except botocore.exceptions.ClientError as e:
+            self.results[key] = [0, f"Unable to evaluate ({e.response['Error']['Code']})"]
+            return None
+
+    def _checkElbListenerNotFips(self):
+        """Prowler elbv2_listener_fips_tls_enabled: HTTPS/TLS listeners whose security
+        policy is not a FIPS policy. Matters only where FIPS 140 is required."""
+        key = 'elbListenerNotFips'
+        listeners = self._tlsListenersOrError(key)
+        if not listeners:
+            return
+        bad = [f"{l.get('Protocol')}:{l.get('Port')} {l.get('SslPolicy') or '<none>'}" for l in listeners
+               if 'FIPS' not in (l.get('SslPolicy') or '').split('-')]
+        if bad:
+            self.results[key] = [-1, '; '.join(bad)]
+        else:
+            self.results[key] = [1, f"{len(listeners)} TLS listener(s) use FIPS policies"]
+
+    def _checkElbListenerNotPqTls(self):
+        """Prowler elbv2_listener_pqc_tls_enabled: HTTPS/TLS listeners whose security
+        policy offers no post-quantum (ML-KEM hybrid) key exchange."""
+        key = 'elbListenerNotPqTls'
+        listeners = self._tlsListenersOrError(key)
+        if not listeners:
+            return
+        bad = [f"{l.get('Protocol')}:{l.get('Port')} {l.get('SslPolicy') or '<none>'}" for l in listeners
+               if l.get('SslPolicy') not in self.PQ_TLS_POLICIES]
+        if bad:
+            self.results[key] = [-1, '; '.join(bad)]
+        else:
+            self.results[key] = [1, f"{len(listeners)} TLS listener(s) use post-quantum policies"]
+
+    def _checkElbNoListeners(self):
+        """Prowler elbv2_listeners_underneath: a load balancer with no listener serves
+        nothing (and still costs money)."""
+        key = 'elbNoListeners'
+        try:
+            listeners = self._getListeners()
+        except botocore.exceptions.ClientError as e:
+            self.results[key] = [0, f"Unable to evaluate ({e.response['Error']['Code']})"]
+            return
+        if listeners:
+            self.results[key] = [1, f"{len(listeners)} listener(s)"]
+        else:
+            self.results[key] = [-1, 'No listeners']

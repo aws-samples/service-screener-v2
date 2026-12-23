@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { render } from '@testing-library/react';
+import { render, fireEvent } from '@testing-library/react';
 import { HashRouter } from 'react-router';
 
 import Dashboard from '../components/Dashboard';
@@ -13,7 +13,8 @@ describe('Dashboard', () => {
     const text = container.textContent;
 
     expect(text).toContain('Assessment Summary');
-    expect(text).toContain('Total findings');
+    expect(text).toContain('Affected resources');
+    expect(text).not.toContain('Total findings');
     expect(text).toContain('38');
   });
 
@@ -28,7 +29,7 @@ describe('Dashboard', () => {
     const { container } = draw(REPORT);
 
     // The fixture has no Performance findings.
-    expect(container.textContent).toContain('No findings');
+    expect(container.textContent).toContain('No failed checks');
   });
 
   it('uses status indicators rather than emoji for severity', () => {
@@ -72,5 +73,62 @@ describe('Dashboard', () => {
     const { container } = draw({ __metadata: {} });
 
     expect(container.textContent).toContain('No services found');
+  });
+
+  it('flags a partial scan with the groups scanned', () => {
+    const { container } = draw({
+      ...REPORT,
+      __metadata: { ...REPORT.__metadata, scanGroups: ['foundation', 'core'] }
+    });
+
+    expect(container.textContent).toContain('Partial scan');
+    expect(container.textContent).toContain('foundation, core');
+  });
+
+  it('sorts the Services table when a column header is clicked', () => {
+    const { container } = draw(REPORT);
+    const names = () => [...container.querySelectorAll('tbody tr a')].map(a => a.textContent);
+    const header = (label) => [...container.querySelectorAll('thead th')]
+      .find(th => th.textContent.includes(label))
+      .querySelector('[role="button"], button, [tabindex]');
+
+    const ranked = names();
+    const alphabetical = [...ranked].sort((a, b) => a.localeCompare(b));
+
+    fireEvent.click(header('Service'));
+    expect(names()).toEqual(alphabetical);
+
+    fireEvent.click(header('Service'));
+    expect(names()).toEqual([...alphabetical].reverse());
+  });
+
+  it('sorts by affected resource count', () => {
+    const { container } = draw(manyServices(5));
+    const counts = () => [...container.querySelectorAll('tbody tr')]
+      .map(tr => Number(tr.querySelectorAll('td')[1].textContent));
+    const header = [...container.querySelectorAll('thead th')]
+      .find(th => th.textContent.includes('Affected resources'))
+      .querySelector('[role="button"], button, [tabindex]');
+
+    fireEvent.click(header);
+    const asc = counts();
+    expect(asc).toEqual([...asc].sort((a, b) => a - b));
+    fireEvent.click(header);
+    const desc = counts();
+    expect(desc).toEqual([...desc].sort((a, b) => b - a));
+  });
+
+  it('shows service names in AWS case, not all caps', () => {
+    const { container } = draw(REPORT);
+    const names = [...container.querySelectorAll('tbody tr a')].map(a => a.textContent);
+
+    expect(names).toContain('IAM');
+    names.forEach(name => expect(name).not.toMatch(/^[A-Z]{6,}$/));
+  });
+
+  it('shows no partial-scan notice on a full scan', () => {
+    const { container } = draw(REPORT);
+
+    expect(container.textContent).not.toContain('Partial scan');
   });
 });

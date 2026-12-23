@@ -60,7 +60,14 @@
                 "athena.athenaMinimumEncryptionDisabled",
                 "codebuild.cbNoArtifactEncryption",
                 "codebuild.cbS3LogsNotEncrypted",
-                "codebuild.cbReportGroupExportNotEncrypted"
+                "codebuild.cbReportGroupExportNotEncrypted",
+                "bedrock.bedrockCustomModelNoCMK",
+                "bedrock.bedrockImportedModelNoCMK",
+                "bedrock.bedrockInvocationJobOutputNoCMK",
+                "bedrock.bedrockModelInvocationLogsNotEncrypted",
+                "dynamodb.daxEncryptionAtRestDisabled",
+                "sagemaker.EndpointConfigKmsEncryption",
+                "sagemaker.FeatureGroupOfflineStoreNoCmk"
             ],
             "DS.3": [
                 "s3.TlsEnforced",
@@ -75,7 +82,8 @@
                 "apigateway.MutualTLS",
                 "eventbridge.ebApiDestinationHttpEndpoint",
                 "emr.emrEncryptionInTransitDisabled",
-                "codebuild.cbInsecureSSL"
+                "codebuild.cbInsecureSSL",
+                "dynamodb.daxEncryptionInTransitDisabled"
             ],
             "DS.4": [
                 "s3.PublicReadAccessBlock",
@@ -95,7 +103,9 @@
                 "ecr.ecrRepoPublicAccess",
                 "emr.emrPubliclyAccessible",
                 "emr.emrBlockPublicAccessDisabled",
-                "codebuild.cbProjectVisibilityPublic"
+                "codebuild.cbProjectVisibilityPublic",
+                "dms.dmsReplicationInstancePublic",
+                "s3.S3MultiRegionAccessPointBPA"
             ],
             "DS.5": [
                 "s3.BucketVersioning",
@@ -137,7 +147,18 @@
                 "accessanalyzer.aaNoAnalyzerConfigured",
                 "accessanalyzer.aaNoAccountAnalyzer",
                 "accessanalyzer.aaAnalyzerNotActive",
-                "accessanalyzer.aaUnresolvedExternalAccess"
+                "accessanalyzer.aaUnresolvedExternalAccess",
+                "bedrock.bedrockAgentRoleShared",
+                "iam.roleBedrockFullAccess",
+                "iam.roleSageMakerFullAccess",
+                "iam.roleAgentCoreFullAccess",
+                "iam.roleAgentCorePaymentNoSeparation",
+                "iam.bedrockApiKeyOverprivileged",
+                "iam.customPolicyPermissiveRoleAssumption",
+                "iam.marketplaceSubscribeWildcard",
+                "iam.agentCorePassRoleUnrestricted",
+                "iam.cloudShellFullAccessAttached",
+                "iam.rolesAnywhereProfileUnscoped"
             ],
             "IAM.4": [
                 "iam.rootHasAccessKey",
@@ -178,7 +199,11 @@
                 "ec2.SGAllPortOpenToAll",
                 "efs.MountTargetSecurityGroups",
                 "redshift.SecurityGroups",
-                "apigateway.VPCAccessRestrictions"
+                "apigateway.VPCAccessRestrictions",
+                "ec2.sgFromLaunchWizard",
+                "ec2.ec2EnclaveHostVsockExposed",
+                "eks.eksNoClusterSecurityGroup",
+                "networkfirewall.networkFirewallPolicyNoRuleGroups"
             ],
             "NS.2": [
                 "ec2.EC2SubnetAutoPublicIP",
@@ -190,7 +215,15 @@
                 "glue.PublicAccessibility",
                 "opensearch.DomainWithinVPC",
                 "redshift.EnhancedVpcRouting",
-                "eks.eksWorkersInPublicSubnets"
+                "eks.eksWorkersInPublicSubnets",
+                "ec2.tgwAutoAcceptSharedAttachments",
+                "ec2.vpcSubnetsOnlyPublic",
+                "ec2.ec2InstancePublicWithProfile",
+                "ec2.ec2LaunchTemplatePublicIp",
+                "ec2.asgLaunchConfigPublicIp",
+                "efs.MountTargetInPublicSubnet",
+                "eks.eksVpcCniNetworkPolicyDisabled",
+                "elasticache.PublicSubnet"
             ],
             "NS.3": [
                 "sagemaker.NotebookVpcSettings",
@@ -198,7 +231,10 @@
                 "sagemaker.TrainingVpcSettings",
                 "sagemaker.NetworkIsolation",
                 "sagemaker.TrainingNetworkIsolation",
-                "eks.eksEndpointPublicAccess"
+                "eks.eksEndpointPublicAccess",
+                "bedrock.bedrockVpcEndpointsMissing",
+                "lambda.lambdaNotInVpc",
+                "rds.rdsNotInVpc"
             ],
             "NS.4": [
                 "apigateway.WAFWACL",
@@ -240,7 +276,9 @@
                 "securityhub.shubAutoEnableControlsDisabled",
                 "cloudformation.cfnDriftDetected",
                 "cloudformation.cfnDriftNeverChecked",
-                "cloudformation.cfnStackPolicyMissing"
+                "cloudformation.cfnStackPolicyMissing",
+                "cloudtrail.cloudtrailAgentCoreDataEventsMissing",
+                "lambda.lambdaInvokeNotLoggedByCloudTrail"
             ],
             "ML.2": [
                 "cloudtrail.CloudWatchLogsLogGroupArn",
@@ -269,7 +307,10 @@
                 "inspector.inspectorNotEnabled",
                 "inspector.inspectorCriticalFindings",
                 "inspector.inspectorExploitableFindings",
-                "securityhub.shubFindingAggregatorMissing"
+                "securityhub.shubFindingAggregatorMissing",
+                "cloudtrail.cloudtrailThreatPrivilegeEscalation",
+                "cloudtrail.cloudtrailThreatEnumeration",
+                "cloudtrail.cloudtrailThreatLlmJacking"
             ],
             "ML.4": [
                 "apigateway.ExecutionLogging",
@@ -288,7 +329,11 @@
                 "emr.emrLoggingDisabled",
                 "codebuild.cbLogsDisabled",
                 "appsync.appsyncFieldLevelLogging",
-                "appsync.appsyncCloudWatchLogsNotEnabled"
+                "appsync.appsyncCloudWatchLogsNotEnabled",
+                "bedrock.bedrockModelInvocationLoggingNoText",
+                "dms.dmsReplicationTaskSourceLoggingDisabled",
+                "dms.dmsReplicationTaskTargetLoggingDisabled",
+                "ec2.clientVpnConnectionLoggingDisabled"
             ],
             "ML.5": [
                 "ec2.VPCFlowLogEnabled",
@@ -333,7 +378,10 @@
                 "inspector.inspectorFixAvailableNotApplied",
                 "emr.emrOldRelease",
                 "codebuild.cbImageOutdated",
-                "codebuild.cbPrivilegedMode"
+                "codebuild.cbPrivilegedMode",
+                "dms.dmsReplicationInstancePublic",
+                "ec2.ec2InstancePublicWithProfile",
+                "ec2.elbClassicInternetFacing"
             ]
         },
         "Business Continuity and Disaster Recovery": {
@@ -352,7 +400,14 @@
                 "opensearch.AvailabilityZones",
                 "rds.Subnets3Az",
                 "rds.MSSQL__EngineHasMultiAZSupport",
-                "rds.Aurora__ClusterSize"
+                "rds.Aurora__ClusterSize",
+                "dms.dmsReplicationInstanceNoMultiAz",
+                "dynamodb.daxSingleAz",
+                "ec2.vpcEndpointSingleAz",
+                "fsx.fsxWindowsSingleAz",
+                "lambda.lambdaVpcSingleAz",
+                "networkfirewall.networkFirewallSingleAz",
+                "redshift.MultiAZDisabled"
             ],
             "BC.2": [
                 "rds.Backup",
@@ -371,7 +426,8 @@
                 "backup.backupPlanNoCrossRegionCopy",
                 "secretsmanager.smReplicationNotConfigured",
                 "eventbridge.ebArchiveNotConfigured",
-                "sns.snsFifoNoArchivePolicy"
+                "sns.snsFifoNoArchivePolicy",
+                "rds.auroraBacktrackDisabled"
             ],
             "BC.3": [
                 "rds.DeleteProtection",
@@ -380,7 +436,10 @@
                 "cloudformation.cfnRollbackFailed",
                 "cognito.cognitoDeletionProtectionDisabled",
                 "rds.DeleteProtectionCluster",
-                "ec2.EC2NoTerminationProtection"
+                "ec2.EC2NoTerminationProtection",
+                "ec2.elbDeletionProtectionDisabled",
+                "eks.eksDeletionProtectionDisabled",
+                "networkfirewall.networkFirewallDeletionProtectionDisabled"
             ],
             "BC.4": [
                 "dynamodb.autoScalingStatus",
@@ -392,7 +451,9 @@
                 "sagemaker.EndpointAutoScalingConfigured",
                 "emr.emrAutoScalingDisabled",
                 "kinesis.kinesisProvisionedModeNoAutoScaling",
-                "rds.EnableStorageAutoscaling"
+                "rds.EnableStorageAutoscaling",
+                "ec2.asgCapacityRebalanceDisabled",
+                "ec2.asgSingleInstanceTypePerAz"
             ],
             "BC.5": [],
             "BC.6": []
@@ -427,7 +488,10 @@
                 "eks.eksAutoModeNotEnabled",
                 "athena.athenaEngineVersionOutdated",
                 "glue.GlueVersionCurrent",
-                "opensearch.EngineVersion"
+                "opensearch.EngineVersion",
+                "dms.dmsReplicationInstanceAutoMinorUpgradeDisabled",
+                "ec2.ec2InstanceTooOld",
+                "elasticache.AutoMinorVersionUpgrade"
             ],
             "GRC.7": [
                 "rds.RDSRecommendationsActive",
@@ -444,7 +508,13 @@
             ],
             "GRC.9": [],
             "GRC.10": [],
-            "GRC.11": [],
+            "GRC.11": [
+                "acm.pcaCaNotPqcKeyAlgorithm",
+                "apigateway.PostQuantumTLS",
+                "cloudfront.cloudfrontNoPqcTls",
+                "ec2.elbListenerNotPqTls",
+                "transfer.transferServerNoPqSshKex"
+            ],
             "GRC.12": [],
             "GRC.13": [],
             "GRC.14": []
@@ -459,5 +529,70 @@
             "WF.4": [],
             "WF.5": []
         }
+    },
+    "titles": {
+        "DS.1": "Encryption key management and rotation",
+        "DS.2": "Data encryption at rest for all storage services",
+        "DS.3": "Data encryption in transit (TLS/mTLS)",
+        "DS.4": "Prevention of unintended data exposure",
+        "DS.5": "Data integrity, versioning, and immutability",
+        "DS.6": "Cryptographic key rotation and centralised management",
+        "DS.7": "Data localisation (India residency)",
+        "DS.8": "Data classification and handling",
+        "IAM.1": "Multi-factor authentication enforcement",
+        "IAM.2": "Password and credential policy strength",
+        "IAM.3": "Least privilege and role-based access",
+        "IAM.4": "Root account security",
+        "IAM.5": "Policy management (groups, SCPs, org)",
+        "IAM.6": "Credential rotation and access reviews",
+        "IAM.7": "Privileged access management (PAM)",
+        "NS.1": "Security group and firewall controls",
+        "NS.2": "Network segmentation and isolation",
+        "NS.3": "VPC and private connectivity",
+        "NS.4": "DDoS and web application protection (WAF)",
+        "NS.5": "Network flow log monitoring",
+        "NS.6": "Intrusion detection (GuardDuty)",
+        "ML.1": "Audit trail via CloudTrail",
+        "ML.2": "Centralised log management and retention",
+        "ML.3": "Threat detection (GuardDuty + SecurityHub)",
+        "ML.4": "Service-level logging for all workloads",
+        "ML.5": "Enhanced observability (X-Ray, detailed monitoring)",
+        "ML.6": "Incident reporting to CERT-In (6h) and IRDAI (24h)",
+        "VAPT.1": "Bi-annual VAPT by CERT-In empaneled auditor",
+        "VAPT.2": "Grey/white box PT (2026 Control 96)",
+        "VAPT.3": "Critical findings remediation within 30 days",
+        "VAPT.4": "External attack surface management",
+        "BC.1": "High availability (multi-AZ deployments)",
+        "BC.2": "Automated backups and point-in-time recovery",
+        "BC.3": "Deletion protection",
+        "BC.4": "Auto-scaling and capacity management",
+        "BC.5": "Documented IT continuity/DR plan",
+        "BC.6": "DR testing and RTO/RPO validation",
+        "OT.1": "AWS Organizations and SCPs for governance",
+        "OT.2": "Third-party audit trail",
+        "OT.3": "CSP MeitY empanelment verification",
+        "OT.4": "Sub-outsourcing written permission",
+        "OT.5": "Data elimination at contract end",
+        "OT.6": "NDAs for privacy, security, BCP",
+        "OT.7": "IRDAI audit rights in cloud agreements",
+        "GRC.1": "Board-approved CS Policy and ISRMC",
+        "GRC.2": "CISO independence from IT head (2026)",
+        "GRC.3": "Quarterly ISRMC reporting to Board",
+        "GRC.4": "Annual technology risk assessment",
+        "GRC.5": "Organisational structure and controls",
+        "GRC.6": "Patch management and version currency",
+        "GRC.7": "Recommendations and advisories",
+        "GRC.8": "Compliance evidence and audit readiness",
+        "GRC.9": "Cybersecurity budget (% of IT spend)",
+        "GRC.10": "IT Steering Committee governance (2026)",
+        "GRC.11": "Post-quantum cryptography readiness (2026)",
+        "GRC.12": "30-day audit report submission (2026)",
+        "GRC.13": "Annual cyber-insurance review",
+        "GRC.14": "Board accountability for cyber incidents (2026)",
+        "WF.1": "Endpoint detection and response (EDR)",
+        "WF.2": "Device/volume encryption",
+        "WF.3": "Background checks and HR security",
+        "WF.4": "Security awareness training",
+        "WF.5": "Acceptable use and social media policy"
     }
 }

@@ -27,3 +27,19 @@ class RdsMysqlAurora(RdsMysql):
                     
         if needFlag:
             self.results['AuroraStorage64TBLimit'] = [-1, engVersion]
+
+    def _checkAuroraBacktrackDisabled(self):
+        # Prowler rds_cluster_backtrack_enabled. Backtrack is not supported on
+        # Aurora Serverless v1, global database members or cross-Region replicas,
+        # so those clusters are skipped.
+        if self.isCluster == False:
+            return
+        if self.db.get('EngineMode', 'provisioned') != 'provisioned':
+            return
+        if self.db.get('GlobalClusterIdentifier') or self.db.get('ReplicationSourceIdentifier'):
+            return
+        window = self.db.get('BacktrackWindow') or 0
+        if window > 0:
+            self.results['auroraBacktrackDisabled'] = [1, 'BacktrackWindow={}s'.format(window)]
+        else:
+            self.results['auroraBacktrackDisabled'] = [-1, 'Backtrack not enabled']

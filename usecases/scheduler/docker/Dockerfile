@@ -3,10 +3,10 @@
 #   docker build -f usecases/scheduler/docker/Dockerfile -t screener-scheduler .
 # The scheduler stack builds it the same way in AWS CodeBuild (see ../README.md).
 #
-# Base image: python:3.13-slim (the version CI tests), from the ECR Public mirror of the
+# Base image: python:3.15-slim (a version CI tests), from the ECR Public mirror of the
 # Docker official images, which avoids Docker Hub pull limits in CodeBuild. Pinned by
 # the multi-arch index digest. To refresh it, read the new digest with
-#   docker buildx imagetools inspect public.ecr.aws/docker/library/python:3.13-slim
+#   docker buildx imagetools inspect public.ecr.aws/docker/library/python:3.15-slim
 # replace the digest below in a pull request, and rebuild once to check it.
 #
 # The Batch job runs x86_64, so the image is linux/amd64 by default, also on Arm

@@ -16,7 +16,7 @@ describe('RiskSummary', () => {
       'Risk Posture',
       'Regions by Risk',
       'Service Risk Matrix',
-      'Top Findings by Impact',
+      'Top Failed Checks by Impact',
       'Recommended Actions',
       'Compliance Attention',
       'Cost Savings Available'
@@ -85,6 +85,19 @@ describe('RiskSummary', () => {
   it('handles a report with no findings', () => {
     const { container } = draw({ __metadata: {} });
 
-    expect(container.textContent).toContain('No findings');
+    expect(container.textContent).toContain('No failed checks');
+  });
+
+  it('colours heat cell text with design tokens, so it reads in dark mode', () => {
+    const { container } = draw(REPORT);
+    const styles = [...container.querySelectorAll('div[style]')].map(el => el.getAttribute('style'));
+    const heat = styles.filter(style => style.includes('rgba(211, 50, 18'));
+
+    expect(heat.length).toBeGreaterThan(0);
+    heat.forEach(style => {
+      // A token is var(--name, #fallback); only a hex outside var() is hard-coded.
+      expect(style.replace(/var\([^)]*\)/g, '')).not.toMatch(/#[0-9a-f]{3,6}\b/i);
+      expect(style).toMatch(/color: var\(--color-text-/);
+    });
   });
 });

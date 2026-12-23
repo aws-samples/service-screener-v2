@@ -8,9 +8,11 @@ from utils.Config import Config
 from services.Service import Service
 from services.eks.drivers.EksCommon import EksCommon
 
-from utils.Tools import _pi
+from utils.Tools import _pi, _info
 
 class Eks(Service):
+    NOT_FOUND_CODES = ('ResourceNotFoundException', 'NotFoundException')
+
     def __init__(self, region):
         super().__init__(region)
         
@@ -55,14 +57,22 @@ class Eks(Service):
                 objs['Cluster::' + cluster] = obj.getInfo()
                 continue
 
-            clusterInfo = self.describeCluster(cluster)
+            ## A cluster deleted between list_clusters and here is skipped, not fatal.
+            try:
+                clusterInfo = self.describeCluster(cluster)
+                if self.tags:
+                    resp = self.eksClient.list_tags_for_resource(resourceArn=clusterInfo['arn'])
+            except botocore.exceptions.ClientError as e:
+                if e.response.get('Error', {}).get('Code') not in self.NOT_FOUND_CODES:
+                    raise
+                _info('EKS cluster ' + cluster + ' was not found (deleted during the scan?). Skipped')
+                continue
 
             #if clusterInfo.get('status') == 'CREATING':
             #    print(cluster + " cluster is creating. Skipped")
             #    continue
 
             if self.tags:
-                resp = self.eksClient.list_tags_for_resource(resourceArn=clusterInfo['arn'])
                 nTags = self.convertKeyPairTagToTagFormat(resp.get('tags'))
                 if self.resourceHasTags(nTags) == False:
                     continue

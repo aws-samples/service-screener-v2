@@ -1,5 +1,6 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useParams } from 'react-router';
+import { useCollection } from '@cloudscape-design/collection-hooks';
 import Container from '@cloudscape-design/components/container';
 import Header from '@cloudscape-design/components/header';
 import SpaceBetween from '@cloudscape-design/components/space-between';
@@ -7,111 +8,252 @@ import Box from '@cloudscape-design/components/box';
 import PieChart from '@cloudscape-design/components/pie-chart';
 import BarChart from '@cloudscape-design/components/bar-chart';
 import ColumnLayout from '@cloudscape-design/components/column-layout';
-import Badge from '@cloudscape-design/components/badge';
 import Link from '@cloudscape-design/components/link';
 import Table from '@cloudscape-design/components/table';
 import TextFilter from '@cloudscape-design/components/text-filter';
 import Button from '@cloudscape-design/components/button';
 import Pagination from '@cloudscape-design/components/pagination';
 import Tabs from '@cloudscape-design/components/tabs';
-
+import ExpandableSection from '@cloudscape-design/components/expandable-section';
+import Popover from '@cloudscape-design/components/popover';
 import ProgressBar from '@cloudscape-design/components/progress-bar';
 import StatusIndicator from '@cloudscape-design/components/status-indicator';
 
 import { getFrameworkData } from '../utils/dataLoader';
-import { renderHtml, decodeHtml } from '../utils/htmlDecoder';
+import { decodeHtml, resourceText } from '../utils/htmlDecoder';
+import { formatServiceName } from '../utils/formatters';
+import { findingsLinkFor } from './FindingsByCheckPage';
+import {
+  controlsOf,
+  controlLabel,
+  controlStatus,
+  checkStatus,
+  complianceLevel,
+  frameworkLabel,
+  referenceSource,
+  NOT_ASSESSED_HELP
+} from '../utils/frameworks';
 
-/**
- * Parse framework description HTML into React elements with Cloudscape StatusIndicator
- * Replaces invisible Font Awesome icons + Bootstrap classes with native Cloudscape components
- */
-const DescriptionRenderer = ({ html }) => {
-  if (!html) return null;
-  // Parse the HTML as the server built it. Resource names in it are
-  // entity-escaped, so each piece is decoded and then rendered as text.
+const PAGE_SIZE = 50;
+// References shown before "Show more".
+const REFS_SHOWN = 3;
+const CHART_COLOURS = { notAssessed: '#8d99a8', compliant: '#037f0c', needAttention: '#d91515' };
 
-  // Extract the h4 title if present
-  const titleMatch = html.match(/<h4>(.*?)<\/h4>/i);
-  const title = titleMatch ? decodeHtml(titleMatch[1]) : null;
+const STATUS_RANK = { '-1': 0, 0: 1, 1: 2 };
+// Failed checks first, then the ones that may hide a failure, then the rest; stable.
+const CHECK_RANK = { fail: 0, unreadable: 1, suppressed: 2, pass: 3 };
+const byCheckStatus = (checks) => checks
+  .map((c, i) => [c, i])
+  .sort(([a, i], [b, j]) => ((CHECK_RANK[a.status] ?? 4) - (CHECK_RANK[b.status] ?? 4)) || i - j)
+  .map(([c]) => c);
+// Natural order, so CloudTrail.2 sorts before CloudTrail.10.
+const byId = (a, b) => a.id.localeCompare(b.id, undefined, { numeric: true, sensitivity: 'base' });
 
-  // Parse each <dt> block into structured items
-  const items = [];
-  // Match both pass and fail patterns
-  const dtRegex = /<dt\s+class='text-(danger|success)'>\s*<i\s+class='fas fa-(?:times|check)'><\/i>\s*\[([^\]]+)\](.*?)<\/dt>([\s\S]*?)(?=<dt |<\/dl>|$)/gi;
-  let match;
-  while ((match = dtRegex.exec(html)) !== null) {
-    const status = match[1] === 'success' ? 'pass' : 'fail';
-    const checkId = decodeHtml(match[2]);
-    // Clean up the label text after checkId (e.g., " - Enable MFA on root user</i>")
-    const label = decodeHtml((match[3] || '').replace(/<\/?i>/gi, '').replace(/^\s*-\s*/, '').trim());
-    // Extract affected resources from <ul><li> blocks
-    const resourceHtml = match[4] || '';
-    const resources = [];
-    const liRegex = /<li>(.*?)<\/li>/gi;
-    let liMatch;
-    while ((liMatch = liRegex.exec(resourceHtml)) !== null) {
-      // "<b>[region]</b>name, name" -> { region, names } as plain text
-      const regionMatch = liMatch[1].match(/^<b>\[(.*?)\]<\/b>([\s\S]*)$/i);
-      resources.push(regionMatch
-        ? { region: decodeHtml(regionMatch[1]), names: decodeHtml(regionMatch[2]) }
-        : { region: null, names: decodeHtml(liMatch[1]) });
-    }
-    items.push({ status, checkId, label, resources });
+const NotAssessedHelp = () => (
+  <Popover header="Not assessed" content={NOT_ASSESSED_HELP} triggerType="custom" dismissButton={false}>
+    <Button variant="inline-icon" iconName="status-info" ariaLabel="What is Not assessed?" />
+  </Popover>
+);
+
+// Text of a legacy description that has no check list (e.g. "manual review").
+const LegacyText = ({ html }) => {
+  const text = decodeHtml((html || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(h4|dt|li|p)>/gi, '\n'))
+    .replace(/<[^>]*>/g, '').trim();
+  return text ? <Box color="text-body-secondary" fontSize="body-s">{text}</Box> : null;
+};
+
+const CheckLine = ({ check, data }) => {
+  const st = checkStatus(check.status);
+  if (check.check === '$length') {
+    return (
+      <StatusIndicator type={st.type}>
+        {check.status === 'fail' ? 'Needs at least 1 ' : 'Has '}{formatServiceName(check.service)} resource
+      </StatusIndicator>
+    );
   }
+  // Only failed checks have rows on the Findings page.
+  const failed = check.status === 'fail';
+  const finding = check.service ? data?.[check.service]?.summary?.[check.check] : null;
+  const label = check.label || finding?.shortDesc || '';
+  const resourceCount = finding?.__affectedResources
+    ? Object.values(finding.__affectedResources).reduce((n, r) => n + (Array.isArray(r) ? r.length : 0), 0)
+    : 0;
+  const name = (
+    <Box variant="code" display="inline">
+      {check.service ? `${formatServiceName(check.service)} · ` : ''}{check.check}
+    </Box>
+  );
+  return (
+    <div>
+      <StatusIndicator type={st.type} iconAriaLabel={st.label}>
+        {failed && check.service
+          ? <Link href={findingsLinkFor({ service: check.service, Check: check.check })} variant="primary">{name}</Link>
+          : name}
+        {!failed && check.status !== 'pass' && (
+          <Box display="inline" color="text-status-inactive"> <span style={{ whiteSpace: 'nowrap' }}>({st.label})</span></Box>
+        )}
+      </StatusIndicator>
+      {failed && (label || resourceCount > 0) && (
+        <Box padding={{ left: 'l' }} color="text-body-secondary" fontSize="body-s">
+          {label}{resourceCount > 0 && ` (${resourceCount} resource${resourceCount === 1 ? '' : 's'})`}
+        </Box>
+      )}
+      {check.resources?.length > 0 && (
+        <Box padding={{ left: 'l' }} color="text-body-secondary" fontSize="body-s">
+          {check.resources.map((r, j) => (
+            <div key={j}>{r.region !== null && <b>[{r.region}]</b>}{resourceText(r.names)}</div>
+          ))}
+        </Box>
+      )}
+    </div>
+  );
+};
 
-  // If no structured items found, fall back to raw HTML
-  if (items.length === 0) {
-    return <div dangerouslySetInnerHTML={{ __html: html.replace(/<i\s+class='fas[^']*'><\/i>/gi, '') }} />;
-  }
+// Other checks (passed, not run, ...) shown before "Show N other checks".
+const OTHERS_SHOWN = 3;
 
+const MappedChecks = ({ checks, data }) => {
+  const [showAll, setShowAll] = useState(false);
+  const sorted = byCheckStatus(checks);
+  const failed = sorted.filter(c => c.status === 'fail');
+  const others = sorted.filter(c => c.status !== 'fail');
+  const hide = !showAll && others.length > OTHERS_SHOWN;
+  const shown = hide ? others.slice(0, OTHERS_SHOWN) : others;
+  const rest = others.slice(OTHERS_SHOWN);
+  const tally = Object.entries(rest.reduce((t, c) => {
+    const l = checkStatus(c.status).label.toLowerCase();
+    t[l] = (t[l] || 0) + 1;
+    return t;
+  }, {})).map(([l, n]) => `${n} ${l}`).join(', ');
   return (
     <SpaceBetween size="xxs">
-      {title && <Box variant="small" fontWeight="bold">{title}</Box>}
-      {items.map((item, i) => (
-        <div key={i} style={{ padding: '2px 0' }}>
-          <StatusIndicator type={item.status === 'pass' ? 'success' : 'error'}>
-            <Box variant="code" display="inline">{item.checkId}</Box>
-            {item.label && <span> — {item.label}</span>}
-          </StatusIndicator>
-          {item.resources.length > 0 && (
-            <Box padding={{ left: 'l' }} color="text-body-secondary" fontSize="body-s">
-              {item.resources.map((r, j) => (
-                <div key={j}>{r.region !== null && <b>[{r.region}]</b>}{r.names}</div>
-              ))}
-            </Box>
-          )}
-        </div>
-      ))}
+      {[...failed, ...shown].map((c, i) => <CheckLine key={i} check={c} data={data} />)}
+      {others.length > OTHERS_SHOWN && (
+        <Button variant="inline-link" onClick={() => setShowAll(!showAll)}>
+          {showAll ? 'Show fewer checks' : `Show ${rest.length} other checks (${tally})`}
+        </Button>
+      )}
     </SpaceBetween>
   );
 };
 
+export const ReferenceList = ({ references }) => {
+  const [showAll, setShowAll] = useState(false);
+  if (!references || references.length === 0) return <Box color="text-status-inactive">-</Box>;
+  const shown = showAll ? references : references.slice(0, REFS_SHOWN);
+  const hidden = references.length - shown.length;
+  return (
+    <SpaceBetween size="xxs">
+      {shown.map(r => (
+        <div key={r.url} style={{ overflowWrap: 'anywhere' }}>
+          <Link href={r.url} external target="_blank" rel="noopener noreferrer nofollow">{r.title}</Link>
+          <Box color="text-body-secondary" fontSize="body-s">{referenceSource(r)}</Box>
+        </div>
+      ))}
+      {(hidden > 0 || showAll) && references.length > REFS_SHOWN && (
+        <Button variant="inline-link" onClick={() => setShowAll(!showAll)}>
+          {showAll ? 'Show fewer' : `Show ${hidden} more`}
+        </Button>
+      )}
+    </SpaceBetween>
+  );
+};
+
+const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+
+// Window width, updated 150 ms after a resize stops.
+const useWindowWidth = () => {
+  const [width, setWidth] = useState(window.innerWidth);
+  useEffect(() => {
+    let timer;
+    const onResize = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setWidth(window.innerWidth), 150);
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('resize', onResize);
+    };
+  }, []);
+  return width;
+};
+
+// framework_<NAME>.kpi (PBMY): counts from this report's findings, or "not evaluated".
+const KpiPanel = ({ kpi }) => (
+  <Container header={<Header variant="h2" description="Counted from the findings in this report.">Key metrics</Header>}>
+    <ColumnLayout columns={3} variant="text-grid">
+      {kpi.map(k => (
+        <div key={k.id} data-testid={`kpi-${k.id}`}>
+          <Box variant="awsui-key-label">{k.label}</Box>
+          {k.status === 'evaluated' && typeof k.value === 'number'
+            ? <Box variant="awsui-value-large">{k.value}</Box>
+            : <StatusIndicator type="stopped">Not evaluated</StatusIndicator>}
+          {k.note && <Box variant="small" display="block" color="text-status-inactive">{k.note}</Box>}
+        </div>
+      ))}
+    </ColumnLayout>
+  </Container>
+);
+
 /**
- * FrameworkDetail component - displays compliance framework reports
- * Requirements: 6.1, 6.2, 6.3, 6.4, 6.5
+ * FrameworkDetail: one compliance framework, control table first, charts collapsed below.
  */
-const FrameworkDetail = ({ data }) => {
-  const { frameworkName } = useParams();
-  
-  // Get framework data
+const FrameworkPage = ({ data, frameworkName }) => {
   const frameworkData = getFrameworkData(data, frameworkName);
-  
-  // Table state
-  const [filteringText, setFilteringText] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [sortingColumn, setSortingColumn] = useState({ sortingField: 'category' });
-  const [sortingDescending, setSortingDescending] = useState(false);
-  const [currentPageIndex, setCurrentPageIndex] = useState(1);
-  const pageSize = 50;
-  
-  // If framework not found
+  const windowWidth = useWindowWidth();
+
+  const { metadata, summary } = frameworkData || {};
+  const label = frameworkLabel(data, frameworkName);
+
+  const rows = useMemo(() => controlsOf(frameworkData), [frameworkData]);
+
+  const summaryStats = useMemo(() => {
+    const [notAssessed = 0, compliant = 0, needAttention = 0] = summary?.mcn || [];
+    return { notAssessed, compliant, needAttention, total: notAssessed + compliant + needAttention };
+  }, [summary]);
+
+  const categoryStats = useMemo(() => Object.entries(summary?.stats || {}).map(([category, v]) => {
+    const [na, compliant, needAttention] = v;
+    const assessed = compliant + needAttention;
+    return {
+      category, na, compliant, needAttention, assessed,
+      total: na + compliant + needAttention,
+      pct: assessed > 0 ? Math.round((compliant / assessed) * 100) : null
+    };
+  }), [summary]);
+
+  const counts = useMemo(() => ({
+    needAttention: rows.filter(r => r.status === -1).length,
+    compliant: rows.filter(r => r.status === 1).length,
+    notAssessed: rows.filter(r => r.status !== 1 && r.status !== -1).length
+  }), [rows]);
+
+  const tabRows = useMemo(() => rows.filter(r => {
+    if (statusFilter === 'needAttention') return r.status === -1;
+    if (statusFilter === 'compliant') return r.status === 1;
+    if (statusFilter === 'notAssessed') return r.status !== 1 && r.status !== -1;
+    return true;
+  }), [rows, statusFilter]);
+
+  const { items, collectionProps, filterProps, paginationProps, filteredItemsCount, actions } = useCollection(tabRows, {
+    filtering: {
+      filteringFunction: (item, text) => {
+        const t = text.toLowerCase();
+        return [controlLabel(item), item.category, ...item.checks.map(c => `${c.service} ${c.check}`),
+          ...item.references.map(r => r.title)].some(s => (s || '').toLowerCase().includes(t));
+      }
+    },
+    sorting: { defaultState: { sortingColumn: { sortingComparator: byId } } },
+    pagination: { pageSize: PAGE_SIZE }
+  });
+
   if (!frameworkData) {
     return (
       <Container>
         <Box textAlign="center" padding={{ vertical: 'xxl' }}>
-          <Box variant="h2" color="text-status-error">
-            Framework Not Found
-          </Box>
+          <Box variant="h2" color="text-status-error">Framework not found</Box>
           <Box variant="p" color="text-status-inactive">
             The framework "{frameworkName}" was not found in this report.
           </Box>
@@ -120,417 +262,116 @@ const FrameworkDetail = ({ data }) => {
     );
   }
 
-  const { metadata, summary, details } = frameworkData;
-  
-  // Calculate summary statistics
-  const summaryStats = useMemo(() => {
-    if (!summary || !summary.mcn) {
-      return { notAvailable: 0, compliant: 0, needAttention: 0, total: 0 };
-    }
-    
-    const [notAvailable, compliant, needAttention] = summary.mcn;
-    return {
-      notAvailable,
-      compliant,
-      needAttention,
-      total: notAvailable + compliant + needAttention
-    };
-  }, [summary]);
-
-  // Prepare pie chart data
-  const pieChartData = useMemo(() => {
-    return [
-      { title: 'Not Available', value: summaryStats.notAvailable, color: '#17a2b8' },
-      { title: 'Compliant', value: summaryStats.compliant, color: '#28a745' },
-      { title: 'Need Attention', value: summaryStats.needAttention, color: '#dc3545' }
-    ].filter(item => item.value > 0);
-  }, [summaryStats]);
-
-  // Prepare bar chart data
-  const barChartData = useMemo(() => {
-    if (!summary || !summary.stats) return [];
-    
-    return Object.entries(summary.stats).map(([category, values]) => ({
-      x: category,
-      y: values[0] + values[1] + values[2], // Total
-      notAvailable: values[0],
-      compliant: values[1],
-      needAttention: values[2]
-    }));
-  }, [summary]);
-
-  // Compliance percentage per category
-  const categoryCompliance = useMemo(() => {
-    if (!summary || !summary.stats) return [];
-    return Object.entries(summary.stats).map(([category, values]) => {
-      const [na, compliant, needAttention] = values;
-      const assessed = compliant + needAttention;
-      const pct = assessed > 0 ? Math.round((compliant / assessed) * 100) : null;
-      return { category, na, compliant, needAttention, total: na + compliant + needAttention, assessed, pct };
-    });
-  }, [summary]);
-
-  // Prepare table data from details array
-  // Details format: [Category, Rule ID, Compliance Status, Description, Reference]
-  const tableItems = useMemo(() => {
-    if (!details || !Array.isArray(details)) return [];
-    
-    return details.map((row, index) => ({
-      id: index,
-      category: row[0] || '',
-      ruleId: row[1] || '',
-      complianceStatus: row[2], // 0 = Not Available, 1 = Compliant, -1 = Need Attention
-      description: row[3] || '',
-      reference: row[4] || ''
-    }));
-  }, [details]);
-
-  // Filter table items
-  const filteredItems = useMemo(() => {
-    let items = tableItems;
-    
-    // Status filter
-    if (statusFilter === 'needAttention') {
-      items = items.filter(item => item.complianceStatus === -1);
-    } else if (statusFilter === 'compliant') {
-      items = items.filter(item => item.complianceStatus === 1);
-    } else if (statusFilter === 'notAvailable') {
-      items = items.filter(item => item.complianceStatus === 0);
-    }
-    
-    // Text filter
-    if (filteringText) {
-      const lowerFilter = filteringText.toLowerCase();
-      items = items.filter(item => 
-        item.category.toLowerCase().includes(lowerFilter) ||
-        item.ruleId.toLowerCase().includes(lowerFilter) ||
-        item.description.toLowerCase().includes(lowerFilter)
-      );
-    }
-    
-    return items;
-  }, [tableItems, filteringText, statusFilter]);
-
-  // Sort table items
-  const sortedItems = useMemo(() => {
-    const items = [...filteredItems];
-    
-    if (!sortingColumn.sortingField) return items;
-    
-    items.sort((a, b) => {
-      let aVal = a[sortingColumn.sortingField];
-      let bVal = b[sortingColumn.sortingField];
-      
-      // Handle compliance status sorting
-      if (sortingColumn.sortingField === 'complianceStatus') {
-        aVal = aVal === 1 ? 2 : aVal === -1 ? 0 : 1; // Sort: Need Attention, Not Available, Compliant
-        bVal = bVal === 1 ? 2 : bVal === -1 ? 0 : 1;
-      }
-      
-      if (typeof aVal === 'string') {
-        return sortingDescending 
-          ? bVal.localeCompare(aVal)
-          : aVal.localeCompare(bVal);
-      }
-      
-      return sortingDescending ? bVal - aVal : aVal - bVal;
-    });
-    
-    return items;
-  }, [filteredItems, sortingColumn, sortingDescending]);
-
-  // Paginate items
-  const paginatedItems = useMemo(() => {
-    const startIndex = (currentPageIndex - 1) * pageSize;
-    return sortedItems.slice(startIndex, startIndex + pageSize);
-  }, [sortedItems, currentPageIndex]);
-
-  // Get compliance status badge
-  const getComplianceBadge = (status) => {
-    if (status === 1) {
-      return <Badge color="green">Compliant</Badge>;
-    } else if (status === -1) {
-      return <Badge color="red">Need Attention</Badge>;
-    } else {
-      return <Badge color="blue">Not Available</Badge>;
-    }
-  };
-
-  // Export to CSV
   const exportToCSV = () => {
-    const headers = ['Category', 'Rule ID', 'Compliance Status', 'Description', 'Reference'];
-    const csvRows = [headers.join(',')];
-    
-    sortedItems.forEach(item => {
-      const status = item.complianceStatus === 1 ? 'Compliant' 
-        : item.complianceStatus === -1 ? 'Need Attention' 
-        : 'Not Available';
-      
-      const row = [
-        `"${item.category.replace(/"/g, '""')}"`,
-        `"${item.ruleId.replace(/"/g, '""')}"`,
-        `"${status}"`,
-        `"${item.description.replace(/<[^>]*>/g, '').replace(/"/g, '""')}"`, // Strip HTML
-        `"${item.reference.replace(/<[^>]*>/g, '').replace(/"/g, '""')}"` // Strip HTML
-      ];
-      csvRows.push(row.join(','));
+    const lines = [['Control', 'Category', 'Status', 'Checks', 'References'].join(',')];
+    [...tabRows].sort(byId).forEach(r => {
+      lines.push([
+        csvCell(controlLabel(r)),
+        csvCell(r.category),
+        csvCell(controlStatus(r.status).label),
+        csvCell(r.checks.map(c => `${c.service ? c.service + '.' : ''}${c.check} (${checkStatus(c.status).label})`).join('; ')),
+        csvCell(r.references.map(x => x.url).join(' '))
+      ].join(','));
     });
-    
-    const csvContent = csvRows.join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    const url = URL.createObjectURL(blob);
-    
-    link.setAttribute('href', url);
-    link.setAttribute('download', `${frameworkName}_compliance.csv`);
-    link.style.visibility = 'hidden';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${label}_compliance.csv`;
+    a.style.visibility = 'hidden';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
   };
 
-  // Table column definitions
+  // Resizable columns keep these widths; References, the last one, takes what is left.
+  // Above 1280 px half of the extra room goes to Mapped checks, so long check names
+  // do not break there while References is wide and empty. The table reads widths
+  // only when it mounts, so it is keyed on checksWidth and redrawn after a window
+  // resize; a column the user dragged goes back to these widths then.
+  const checksWidth = 290 + Math.round(Math.min(300, Math.max(0, (windowWidth - 1280) / 2)));
+
   const columnDefinitions = [
+    {
+      id: 'control',
+      header: 'Control',
+      cell: r => <Box fontWeight="bold">{controlLabel(r)}</Box>,
+      sortingComparator: byId,
+      width: 140,
+      minWidth: 120
+    },
     {
       id: 'category',
       header: 'Category',
-      cell: item => item.category,
+      cell: r => r.category.replace(/\.$/, ''),
       sortingField: 'category',
-      width: 150
+      width: 120,
+      minWidth: 100
     },
     {
-      id: 'ruleId',
-      header: 'Rule ID',
-      cell: item => item.ruleId,
-      sortingField: 'ruleId',
-      width: 120
+      id: 'status',
+      header: 'Status',
+      cell: r => {
+        const s = controlStatus(r.status);
+        return <span style={{ whiteSpace: 'nowrap' }}><StatusIndicator type={s.type}>{s.label}</StatusIndicator></span>;
+      },
+      sortingComparator: (a, b) => (STATUS_RANK[a.status] ?? 1) - (STATUS_RANK[b.status] ?? 1),
+      width: 140,
+      minWidth: 130
     },
     {
-      id: 'complianceStatus',
-      header: 'Compliance Status',
-      cell: item => getComplianceBadge(item.complianceStatus),
-      sortingField: 'complianceStatus',
-      width: 150
+      id: 'checks',
+      header: 'Mapped checks',
+      cell: r => r.checks.length > 0
+        ? <MappedChecks checks={r.checks} data={data} />
+        : (r.legacyHtml ? <LegacyText html={r.legacyHtml} /> : <Box color="text-status-inactive">No mapped check</Box>),
+      width: checksWidth,
+      minWidth: 200
     },
     {
-      id: 'description',
-      header: 'Description',
-      cell: item => <DescriptionRenderer html={item.description} />,
-      width: 400
-    },
-    {
-      id: 'reference',
-      header: 'Reference',
-      cell: item => (
-        <Box>
-          <div dangerouslySetInnerHTML={renderHtml(item.reference)} />
-        </Box>
-      ),
-      width: 200
+      id: 'references',
+      header: 'References',
+      cell: r => <ReferenceList references={r.references} />,
+      width: 220,
+      minWidth: 200
     }
   ];
 
   return (
     <SpaceBetween size="l">
-      <Header 
+      <Header
         variant="h1"
-        description={metadata?.description || 'Framework compliance report'}
+        description={
+          <>
+            {metadata?.description || 'Framework compliance report'}
+            {metadata?._ && <> <Link href={metadata._} external variant="primary">Read more</Link></>}
+          </>
+        }
       >
-        {metadata?.fullname || frameworkName.toUpperCase()}
+        {metadata?.fullname ? `${metadata.fullname} (${label})` : label}
       </Header>
-      
-      {/* Framework metadata */}
-      <Container
-        header={
-          <Header variant="h2">
-            Framework Information
-          </Header>
-        }
-      >
-        <SpaceBetween size="m">
-          <Box>
-            <Box variant="awsui-key-label">Framework</Box>
-            <Box>{metadata?.fullname || frameworkName}</Box>
-          </Box>
-          <Box>
-            <Box variant="awsui-key-label">Short Name</Box>
-            <Box>{metadata?.shortname || frameworkName}</Box>
-          </Box>
-          {metadata?._ && (
-            <Box>
-              <Box variant="awsui-key-label">Reference</Box>
-              <Link href={metadata._} external>
-                Read more
-              </Link>
-            </Box>
-          )}
-        </SpaceBetween>
-      </Container>
 
-      {/* Summary statistics */}
-      <Container
-        header={
-          <Header 
-            variant="h2"
-            description={`Total: ${summaryStats.total} controls`}
-          >
-            Compliance Summary
-          </Header>
-        }
-      >
-        <ColumnLayout columns={3} variant="text-grid">
-          <div>
-            <Box variant="awsui-key-label">Not Available</Box>
-            <Box fontSize="display-l" fontWeight="bold" color="text-status-info">
-              {summaryStats.notAvailable}
-            </Box>
-          </div>
-          <div>
-            <Box variant="awsui-key-label">Compliant</Box>
-            <Box fontSize="display-l" fontWeight="bold" color="text-status-success">
-              {summaryStats.compliant}
-            </Box>
-          </div>
-          <div>
-            <Box variant="awsui-key-label">Need Attention</Box>
-            <Box fontSize="display-l" fontWeight="bold" color="text-status-error">
-              {summaryStats.needAttention}
-            </Box>
-          </div>
-        </ColumnLayout>
-      </Container>
-
-      {/* Pie chart */}
-      <Container
-        header={
-          <Header variant="h2">
-            Compliance Status Distribution
-          </Header>
-        }
-      >
-        <PieChart
-          data={pieChartData}
-          detailPopoverContent={(datum) => [
-            { key: 'Status', value: datum.title },
-            { key: 'Count', value: datum.value },
-            { 
-              key: 'Percentage', 
-              value: `${((datum.value / summaryStats.total) * 100).toFixed(1)}%` 
-            }
-          ]}
-          segmentDescription={(datum, sum) => 
-            `${datum.value} controls, ${((datum.value / sum) * 100).toFixed(1)}%`
-          }
-          ariaLabel="Compliance status distribution"
-          ariaDescription="Pie chart showing the distribution of compliance statuses"
-          hideFilter
-          size="medium"
-          variant="donut"
-          innerMetricDescription="controls"
-          innerMetricValue={summaryStats.total.toString()}
-        />
-      </Container>
-
-      {/* Bar chart */}
-      <Container
-        header={
-          <Header variant="h2">
-            Compliance Breakdown by Category
-          </Header>
-        }
-      >
-        <BarChart
-          series={[
-            {
-              title: 'Not Available',
-              type: 'bar',
-              data: barChartData.map(d => ({ x: d.x, y: d.notAvailable })),
-              color: '#17a2b8'
-            },
-            {
-              title: 'Compliant',
-              type: 'bar',
-              data: barChartData.map(d => ({ x: d.x, y: d.compliant })),
-              color: '#28a745'
-            },
-            {
-              title: 'Need Attention',
-              type: 'bar',
-              data: barChartData.map(d => ({ x: d.x, y: d.needAttention })),
-              color: '#dc3545'
-            }
-          ]}
-          xDomain={barChartData.map(d => d.x)}
-          yDomain={[0, Math.max(...barChartData.map(d => d.y))]}
-          xTitle="Category"
-          yTitle="Number of Controls"
-          ariaLabel="Compliance breakdown by category"
-          ariaDescription="Bar chart showing compliance status breakdown by category"
-          height={300}
-          stackedBars
-          hideFilter
-        />
-      </Container>
-
-      {/* Compliance percentage per category */}
-      {categoryCompliance.length > 0 && (
-        <Container
-          header={
-            <Header
-              variant="h2"
-              description="Percentage based on assessed controls (excludes Not Available)"
-            >
-              Compliance Rate by Category
-            </Header>
-          }
-        >
-          <ColumnLayout columns={2}>
-            {categoryCompliance.map(c => (
-              <ProgressBar
-                key={c.category}
-                value={c.pct ?? 0}
-                label={c.category}
-                description={
-                  <span>
-                    <span style={{color:'#037f0c',fontWeight:600}}>{c.compliant} compliant</span>
-                    {', '}
-                    <span style={{color:'#d91515',fontWeight:600}}>{c.needAttention} need attention</span>
-                    {c.na > 0 && <>{', '}<span style={{color:'#0972d3',fontWeight:600}}>{c.na} not available</span></>}
-                  </span>
-                }
-                status={c.pct === null ? 'error' : 'success'}
-                resultText={c.pct === null ? 'No assessed controls' : `${c.pct}% compliant (${c.compliant}/${c.assessed})`}
-              />
-            ))}
-          </ColumnLayout>
-        </Container>
+      {Array.isArray(frameworkData.kpi) && frameworkData.kpi.length > 0 && (
+        <KpiPanel kpi={frameworkData.kpi} />
       )}
 
-      {/* Compliance details table */}
       <Table
+        key={checksWidth}
+        {...collectionProps}
         columnDefinitions={columnDefinitions}
-        items={paginatedItems}
-        sortingColumn={sortingColumn}
-        sortingDescending={sortingDescending}
-        onSortingChange={({ detail }) => {
-          setSortingColumn({ sortingField: detail.sortingColumn.sortingField });
-          setSortingDescending(detail.isDescending);
-        }}
+        items={items}
+        resizableColumns
+        variant="container"
         header={
           <Header
             variant="h2"
-            counter={`(${sortedItems.length})`}
+            counter={`(${filteredItemsCount ?? tabRows.length})`}
             actions={
-              <Button
-                iconName="download"
-                onClick={exportToCSV}
-                disabled={sortedItems.length === 0}
-              >
+              <Button iconName="download" onClick={exportToCSV} disabled={tabRows.length === 0}>
                 Export to CSV
               </Button>
             }
           >
-            Compliance Details
+            Compliance details
           </Header>
         }
         filter={
@@ -539,49 +380,107 @@ const FrameworkDetail = ({ data }) => {
               activeTabId={statusFilter}
               onChange={({ detail }) => {
                 setStatusFilter(detail.activeTabId);
-                setCurrentPageIndex(1);
+                actions.setCurrentPage(1);
               }}
               tabs={[
-                { id: 'all', label: `All (${tableItems.length})` },
-                { id: 'needAttention', label: `Need Attention (${tableItems.filter(i => i.complianceStatus === -1).length})` },
-                { id: 'compliant', label: `Compliant (${tableItems.filter(i => i.complianceStatus === 1).length})` },
-                { id: 'notAvailable', label: `Not Available (${tableItems.filter(i => i.complianceStatus === 0).length})` },
+                { id: 'all', label: `All (${rows.length})` },
+                { id: 'needAttention', label: `Need attention (${counts.needAttention})` },
+                { id: 'compliant', label: `Compliant (${counts.compliant})` },
+                { id: 'notAssessed', label: `Not assessed (${counts.notAssessed})` }
               ]}
             />
             <TextFilter
-              filteringText={filteringText}
-              filteringPlaceholder="Find controls"
+              {...filterProps}
+              filteringPlaceholder="Find controls, checks or references"
               filteringAriaLabel="Filter controls"
-              onChange={({ detail }) => {
-                setFilteringText(detail.filteringText);
-                setCurrentPageIndex(1);
-              }}
+              countText={filterProps.filteringText ? `${filteredItemsCount ?? 0} matches` : undefined}
             />
           </SpaceBetween>
         }
         pagination={
           <Pagination
-            currentPageIndex={currentPageIndex}
-            pagesCount={Math.ceil(sortedItems.length / pageSize)}
-            onChange={({ detail }) => setCurrentPageIndex(detail.currentPageIndex)}
+            {...paginationProps}
             ariaLabels={{
               nextPageLabel: 'Next page',
               previousPageLabel: 'Previous page',
-              pageLabel: pageNumber => `Page ${pageNumber}`
+              pageLabel: n => `Page ${n}`
             }}
           />
         }
-        empty={
-          <Box textAlign="center" color="inherit">
-            <Box variant="p" color="inherit">
-              No controls found
-            </Box>
-          </Box>
-        }
+        empty={<Box textAlign="center" color="inherit">No controls found</Box>}
         wrapLines
       />
+
+      <ExpandableSection
+        variant="container"
+        headerText="Summary and charts"
+        headerDescription={`${summaryStats.total} controls: ${summaryStats.compliant} compliant, ${summaryStats.needAttention} need attention, ${summaryStats.notAssessed} not assessed`}
+        headerInfo={<NotAssessedHelp />}
+      >
+        <SpaceBetween size="l">
+          <ColumnLayout columns={2}>
+            <PieChart
+              data={[
+                { title: 'Compliant', value: summaryStats.compliant, color: CHART_COLOURS.compliant },
+                { title: 'Need attention', value: summaryStats.needAttention, color: CHART_COLOURS.needAttention },
+                { title: 'Not assessed', value: summaryStats.notAssessed, color: CHART_COLOURS.notAssessed }
+              ].filter(d => d.value > 0)}
+              segmentDescription={(d, sum) => `${d.value} controls, ${((d.value / sum) * 100).toFixed(1)}%`}
+              ariaLabel="Compliance status distribution"
+              hideFilter
+              size="medium"
+              variant="donut"
+              innerMetricDescription="controls"
+              innerMetricValue={String(summaryStats.total)}
+            />
+            <BarChart
+              series={[
+                { title: 'Compliant', type: 'bar', data: categoryStats.map(c => ({ x: c.category, y: c.compliant })), color: CHART_COLOURS.compliant },
+                { title: 'Need attention', type: 'bar', data: categoryStats.map(c => ({ x: c.category, y: c.needAttention })), color: CHART_COLOURS.needAttention },
+                { title: 'Not assessed', type: 'bar', data: categoryStats.map(c => ({ x: c.category, y: c.na })), color: CHART_COLOURS.notAssessed }
+              ]}
+              xDomain={categoryStats.map(c => c.category)}
+              yDomain={[0, Math.max(1, ...categoryStats.map(c => c.total))]}
+              xTitle="Category"
+              yTitle="Controls"
+              ariaLabel="Compliance by category"
+              height={300}
+              stackedBars
+              hideFilter
+            />
+          </ColumnLayout>
+          {categoryStats.length > 0 && (
+            <ColumnLayout columns={2}>
+              {categoryStats.map(c => {
+                const lvl = complianceLevel(c.pct);
+                return c.pct === null ? (
+                  <Box key={c.category}>
+                    <Box variant="awsui-key-label">{c.category}</Box>
+                    <StatusIndicator type="stopped">Not assessed ({c.na} controls)</StatusIndicator>
+                  </Box>
+                ) : (
+                  <ProgressBar
+                    key={c.category}
+                    value={c.pct}
+                    label={c.category}
+                    description={`${c.compliant} compliant, ${c.needAttention} need attention${c.na ? `, ${c.na} not assessed` : ''}`}
+                    additionalInfo={<StatusIndicator type={lvl.type}>{c.pct}% of assessed controls</StatusIndicator>}
+                  />
+                );
+              })}
+            </ColumnLayout>
+          )}
+        </SpaceBetween>
+      </ExpandableSection>
     </SpaceBetween>
   );
+};
+
+// One route serves every framework, so React would keep the tab, filter, sort,
+// page and expanded rows of the last one. The key starts each framework fresh.
+const FrameworkDetail = ({ data }) => {
+  const { frameworkName } = useParams();
+  return <FrameworkPage key={frameworkName} data={data} frameworkName={frameworkName} />;
 };
 
 export default FrameworkDetail;

@@ -24,6 +24,17 @@ TRUST_EKS = {'Version': '2012-10-17', 'Statement': [
      'Action': ['sts:AssumeRole', 'sts:TagSession']}]}
 
 
+def _waitClusterGone(eks, name, tries=120):
+    for _ in range(tries):
+        try:
+            if name not in eks.list_clusters().get('clusters', []):
+                return True
+        except Exception:
+            return False
+        time.sleep(0.5)
+    return False
+
+
 @pytest.fixture
 def cluster(emu, uid, request):
     """Kubernetes version: '1.33' by default, or the value of an indirect parametrize."""
@@ -73,6 +84,10 @@ def cluster(emu, uid, request):
             eks.delete_cluster(name=name)
         except Exception:
             pass
+        # delete_cluster returns while the cluster is still DELETING (about 3 s on
+        # 1.0.1288). Wait until it is gone: the next test's scan lists every
+        # cluster, and describe_cluster on one that vanishes mid-scan fails the scan.
+        _waitClusterGone(eks, name)
         for s in subnets:
             try:
                 ec2.delete_subnet(SubnetId=s)

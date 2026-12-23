@@ -75,7 +75,10 @@
                 "bedrock.bedrockACRuntimeWildcardRole",
                 "stepfunctions.sfnRoleOverprivileged",
                 "cognito.cognitoMfaNotEnforced",
-                "cognito.cognitoAdvancedSecurityNotEnforced"
+                "cognito.cognitoAdvancedSecurityNotEnforced",
+                "bedrock.bedrockAgentRoleShared",
+                "dms.dmsEndpointMongoDbNoAuth",
+                "elasticache.RedisAuthDisabled"
             ],
             "CC6.2 - Manages identification and authentication": [
                 "iam.passwordPolicy",
@@ -83,7 +86,12 @@
                 "cognito.cognitoMfaNotEnforced"
             ],
             "CC6.3 - Manages logical access": [
-                "iam.FullAdminAccess"
+                "iam.FullAdminAccess",
+                "iam.roleBedrockFullAccess",
+                "iam.roleSageMakerFullAccess",
+                "iam.roleAgentCoreFullAccess",
+                "iam.marketplaceSubscribeWildcard",
+                "iam.cloudShellFullAccessAttached"
             ],
             "CC6.4 - Restricts physical access": [],
             "CC6.5 - Manages production changes": [],
@@ -143,7 +151,10 @@
                 "inspector.inspectorFixAvailableNotApplied",
                 "emr.emrOldRelease",
                 "codebuild.cbImageOutdated",
-                "codebuild.cbPrivilegedMode"
+                "codebuild.cbPrivilegedMode",
+                "cloudtrail.cloudtrailThreatPrivilegeEscalation",
+                "cloudtrail.cloudtrailThreatEnumeration",
+                "cloudtrail.cloudtrailThreatLlmJacking"
             ],
             "CC7.3 - Manages business continuity": [
                 "backup.backupPlanNotAssigned",
@@ -184,7 +195,15 @@
                 "opensearch.AvailabilityZones",
                 "rds.Subnets3Az",
                 "rds.MSSQL__EngineHasMultiAZSupport",
-                "rds.Aurora__ClusterSize"
+                "rds.Aurora__ClusterSize",
+                "dms.dmsReplicationInstanceNoMultiAz",
+                "dynamodb.daxSingleAz",
+                "ec2.vpcEndpointSingleAz",
+                "ec2.vpnTunnelDown",
+                "fsx.fsxWindowsSingleAz",
+                "lambda.lambdaVpcSingleAz",
+                "networkfirewall.networkFirewallSingleAz",
+                "redshift.MultiAZDisabled"
             ],
             "A1.3 - Maintains recovery plan": [
                 "backup.backupPlanNotAssigned"
@@ -208,7 +227,14 @@
                 "athena.athenaMinimumEncryptionDisabled",
                 "codebuild.cbNoArtifactEncryption",
                 "codebuild.cbS3LogsNotEncrypted",
-                "codebuild.cbReportGroupExportNotEncrypted"
+                "codebuild.cbReportGroupExportNotEncrypted",
+                "bedrock.bedrockCustomModelNoCMK",
+                "bedrock.bedrockImportedModelNoCMK",
+                "bedrock.bedrockInvocationJobOutputNoCMK",
+                "bedrock.bedrockModelInvocationLogsNotEncrypted",
+                "dynamodb.daxEncryptionAtRestDisabled",
+                "sagemaker.EndpointConfigKmsEncryption",
+                "sagemaker.FeatureGroupOfflineStoreNoCmk"
             ]
         },
         "P1.0 - Privacy": {
@@ -268,7 +294,8 @@
             ],
             "PI1.5 - Maintains integrity during transmission": [
                 "cloudfront.viewerPolicyHttps",
-                "apigateway.PrivateAPI"
+                "apigateway.PrivateAPI",
+                "dynamodb.daxEncryptionInTransitDisabled"
             ]
         }
     }

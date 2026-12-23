@@ -50,3 +50,5 @@ def test_doc_samples_pass_the_validator(heading):
     for name, check in _json_block_after(heading).items():
         ok, message = validate_reporter.validate_remediation(name, check)
         assert ok, message
+        ok, message = validate_reporter.is_valid_category(check['category'])
+        assert ok, message

@@ -15,7 +15,7 @@ from utils.AwsRegionSelector import AwsRegionSelector  # noqa: E402
 
 
 def _selector_calls():
-    with open(os.path.join(REPO, 'main.py'), encoding='utf-8') as f:
+    with open(os.path.join(REPO, 'utils', 'ScanRunner.py'), encoding='utf-8') as f:
         tree = ast.parse(f.read())
     for node in ast.walk(tree):
         if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)

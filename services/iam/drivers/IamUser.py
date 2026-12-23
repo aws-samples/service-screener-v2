@@ -7,6 +7,7 @@ from dateutil.parser import parse
 
 from .IamCommon import IamCommon
 from . import IamPolicyHelpers
+from . import IamProwlerGap as Gap
  
 class IamUser(IamCommon):
     ENUM_NO_INFO = ['not_supported', 'no_information']
@@ -38,6 +39,11 @@ class IamUser(IamCommon):
         self._resourceName = user['user']
         
         self.init()
+
+    def _checkCompromisedKeyQuarantined(self):
+        if self.user['user'] == '<root_account>':
+            return
+        self._evaluateQuarantine('User', self.user['user'])
 
     def _checkHasMFA(self):
         xkey = "rootMfaActive" if self.user['user'] == "<root_account>" else "mfaActive"
@@ -495,3 +501,36 @@ class IamUser(IamCommon):
         else:
             self.results[key] = [-1, 'Active key(s) {}: {}; identity policies: {}'.format(
                 ', '.join(active), boundaryReason or 'no permissions boundary', reason)]
+
+    def _checkBedrockApiKeyOverprivileged(self):
+        """Prowler bedrock_api_key_no_administrative_privileges: a user holding
+        a Bedrock API key (service-specific credential, any status) whose
+        policies (own and group, inline and attached) grant administrator
+        access, an IAM privilege-escalation action, or bedrock:* on all
+        resources."""
+        user = self.user['user']
+        creds = self._bedrockCredentialMap.get(user, [])
+        if user == '<root_account>' or not creds:
+            return
+        key = 'bedrockApiKeyOverprivileged'
+        docs, unreadable = self._userPolicyDocs()
+        if docs is None:
+            self.results[key] = [0, 'Unable to evaluate ({})'.format(', '.join(unreadable))]
+            return
+        parsed = [d for d in (self._parseDoc(x) for x in docs) if d is not None]
+        reasons = []
+        if any(IamPolicyHelpers.isFullAdmin(d) for d in parsed):
+            reasons.append('administrator access')
+        else:
+            esc = IamPolicyHelpers.escalationActions(parsed)
+            if esc:
+                reasons.append('privilege escalation ({})'.format(', '.join(esc)))
+            if any(Gap.allowsFullServiceAccess(d, 'bedrock') for d in parsed):
+                reasons.append('bedrock:* on all resources')
+        ids = ', '.join(c.get('ServiceSpecificCredentialId', '?') for c in creds)
+        if reasons:
+            self.results[key] = [-1, 'Bedrock API key(s) {}: {}'.format(ids, '; '.join(reasons))]
+        elif unreadable:
+            self.results[key] = [0, 'Unable to evaluate (policy not readable: {})'.format(', '.join(unreadable))]
+        else:
+            self.results[key] = [1, 'No administrator, privilege-escalation or full Bedrock access']

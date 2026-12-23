@@ -53,7 +53,7 @@ cd services/emr/simulation
 chmod +x create_test_resources.sh cleanup_test_resources.sh
 
 ./create_test_resources.sh --region ap-southeast-1        # ~8-15 min to WAITING
-cd ../../.. && python3 main.py --regions ap-southeast-1 --services emr --beta 1 --sequential 1
+cd ../../.. && python3 main.py --regions ap-southeast-1 --services emr --sequential 1
 cd services/emr/simulation && ./cleanup_test_resources.sh --force   # terminate PROMPTLY
 ```
 

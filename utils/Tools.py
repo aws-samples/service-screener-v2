@@ -6,7 +6,7 @@ from functools import lru_cache
 from pprint import pprint
 from utils.Config import Config
 from typing import Set, Dict, Union
-from ipaddress import ip_address as IPAddress
+from ipaddress import ip_network as IPNetwork
 from urllib.parse import urlparse
 from functools import lru_cache
 from functools import lru_cache
@@ -55,16 +55,36 @@ def htmlLink(href, text):
         return "<a target='_blank' rel='{}' href='{}'>{}</a>".format(EXTERNAL_LINK_REL, href, text)
     return "<a href='{}'>{}</a>".format(href, text)
 
+def serviceInRegion(client):
+    """False when botocore's endpoint data lists Regions for the client's service
+    and partition, and the client's Region is not one of them (Macie and Detective
+    in ap-southeast-5 today). Reads local data only, no AWS call. True when unsure.
+    shortcut: botocore's Region list can lag a launch; upgrade botocore to pick it up."""
+    try:
+        meta = client.meta
+        known = _availableRegions(meta.service_model.service_name, meta.partition)
+    except Exception:  # nosec B110 - unsure: keep the check, its own call handles errors
+        return True
+    return not known or meta.region_name in known
+
+@lru_cache(maxsize=64)
+def _availableRegions(service, partition):
+    return tuple(boto3.session.Session().get_available_regions(service, partition_name=partition))
+
 @lru_cache(maxsize=1024)
 def checkIsPrivateIp(ipaddr):
+    """True when the whole CIDR (or single IP) is in private space.
+
+    Judges the full range, not just its first address: 192.0.0.0/8 starts at a
+    private address but covers public space, so it is not private.
+    """
     try:
-        ip = ipaddr.split('/')
-        if ip[0] == '0.0.0.0':
+        if ipaddr.split('/')[0] == '0.0.0.0':
             return False
-        
-        return IPAddress(ip[0]).is_private
+
+        return IPNetwork(ipaddr, strict=False).is_private
     except ValueError as e:
-        raise ValueError(f"Invalid IP address format: {ip_addr}") from e
+        raise ValueError(f"Invalid IP address format: {ipaddr}") from e
 
 def aws_parseInstanceFamily(instanceFamily: str, region=None) -> Dict[str, str]:
     if region:

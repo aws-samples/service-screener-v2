@@ -1,0 +1,10 @@
+{
+  "foundation": ["iam", "accessanalyzer", "cloudtrail", "config", "guardduty", "securityhub", "inspector", "kms", "secretsmanager", "acm", "wafv2"],
+  "core": ["ec2", "rds", "s3", "lambda", "dynamodb", "elasticache", "efs", "fsx", "cloudwatch", "route53", "cloudfront", "apigateway", "networkfirewall", "vpclattice"],
+  "containers": ["ecs", "eks", "ecr"],
+  "data": ["athena", "redshift", "glue", "emr", "kinesis", "firehose", "opensearch", "dms", "transfer"],
+  "ai": ["bedrock", "sagemaker"],
+  "serverless": ["lambda", "stepfunctions", "eventbridge", "sns", "sqs", "appsync", "apigateway", "cognito", "verifiedpermissions"],
+  "devops": ["codebuild", "codecommit", "codedeploy", "codepipeline", "codeartifact", "cloudformation", "ssm"],
+  "resilience": ["backup", "drs", "arc", "resiliencehub", "fis", "route53"]
+}

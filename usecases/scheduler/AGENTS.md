@@ -74,9 +74,9 @@ and stops its charge.
 - An AWS account the user names, and credentials that can create IAM roles, S3, DynamoDB,
   Lambda, Batch, EventBridge Scheduler, SNS, ECR, CodeBuild, Step Functions and a VPC. The
   README lists the actions.
-- Python 3.12+, `pip`, Node.js with the AWS CDK CLI (`npm install -g aws-cdk`), AWS CLI v2,
-  `git`. CloudShell has all of them except, on some images, Python 3.12: check
-  `python3 --version` and install 3.12 if it is older. Docker is not needed.
+- Python 3.13+, `pip`, Node.js with the AWS CDK CLI (`npm install -g aws-cdk`), AWS CLI v2,
+  `git`. CloudShell has all of them except, on some images, Python 3.13: check
+  `python3 --version` and install 3.13 (`sudo yum install -y python3.13`) if it is older. Docker is not needed.
 - A clone of this repo whose `HEAD` commit is on public GitHub. CodeBuild clones that commit.
 - A `CDKToolkit` bootstrap stack in the target region, or rights to make one.
 
@@ -140,14 +140,14 @@ export BUCKET_NAME=screener-results
 
 cd usecases/scheduler/src/infra
 pip install -r requirements.txt
-(cd ../lambda/ssv2_resultProcesser && pip install -r requirements.txt -t .)
 cdk synth > /dev/null
 cdk bootstrap                         # only if CDKToolkit is missing in this region
 cdk deploy --require-approval never
 ```
 
-Do not skip the `ssv2_resultProcesser` install. Without it the deploy works, but the result
-Lambda fails on every scan with `No module named 'openpyxl'` and no email is sent.
+`cdk synth` runs `pip` from the venv to put `ssv2_resultProcesser/requirements.txt`
+(openpyxl) into that Lambda's package. It needs network to PyPI, not Docker. If that `pip`
+fails, CDK tries Docker instead, and without Docker the synth stops with the pip error.
 
 Running the repo's tests writes `__pycache__` into the Lambda folders. That changes the
 asset hash, so `cdk diff` shows Lambda updates you did not make. Delete those folders first.
@@ -322,7 +322,8 @@ aws ec2 describe-nat-gateways --filter Name=state,Values=pending,available \
   `aws sts get-caller-identity` and `AWS_REGION` first.
 - Never change VPC Block Public Access or add exclusions to make scans work. Pick the
   network mode instead.
-- The job role has `ReadOnlyAccess`, `s3:PutObject` on the results bucket, `sts:AssumeRole`
+- The job role has `SecurityAudit`, `ViewOnlyAccess`, a managed policy from
+  `docs/iam/ServiceScreenerExtraRead.json`, `s3:PutObject` on the results bucket, `sts:AssumeRole`
   on the `CROSS_ACCOUNT_ROLE_NAMES` roles, `iam:SetSecurityTokenServicePreferences`, and
   create/delete on `ssv2-*` stacks. Keep `CROSS_ACCOUNT_ROLE_NAMES` to the names you use.
 - Both buckets block all public access and require TLS. Do not add a bucket policy or

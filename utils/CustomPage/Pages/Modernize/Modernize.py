@@ -1,326 +1,231 @@
+"""Modernize page model.
+
+Reuses the scan's own findings: no AWS calls. pathways.json maps
+track -> pathway -> (service, check id, suggested target, why). Each pathway
+counts the active (not suppressed) findings rows of its check, the same rows
+the Findings page shows. Pathways with no resources are dropped, and so are
+tracks left with no pathways.
+
+When the scan also has Cost Optimization Hub data (customPage_coh), a pathway
+gets 'savings': the estimated monthly savings of the COH recommendations whose
+resource is one of the pathway's flagged resources. No COH data, no match: no
+'savings' key.
+
+A pathway with 'match' (a list of lower-case words) splits one check by engine:
+it counts the resources whose finding text for that check (the scan's per
+service 'detail', region -> resource -> {check: text}) holds one of the words.
+selfManagedDataStoreOnEc2 names the engine (port name or server package), so
+the managed track maps it to RDS, ElastiCache, OpenSearch and so on without a
+second finding on the same instance.
+
+A 'match' pathway also gets 'confirmed': how many of its resources were found
+in SSM Inventory (the finding text starts with an inventory prefix and names
+the engine before the first ';'). The rest come from security group ports
+only, so the page shows them as Likely.
+"""
 import json
-from utils.Config import Config
+import os
+
 from utils.CustomPage.CustomObject import CustomObject
 
-class Modernize(CustomObject):
-    ResourcesToTrack = {
-        'rds': {
-            'rdsmariadb': {'MoveToGraviton', 'ConsiderAurora'},
-            'rdsmysql': {'MoveToGraviton', 'ConsiderAurora'},
-            'rdsmssql': {'ConsiderOpenSource'},
-            'rdspostgres': {'MoveToGraviton', 'ConsiderAurora'},
-            'rdsmysqlaurora': {},
-            'rdspostgresaurora': {}
-        },
-        'dynamodb': {
-            'dynamodbcommon': {}
-        },
-        'ec2': {
-            'ec2instance': {'WindowsOSOutdated', 'WindowsOSNotLatest', 'MoveToGraviton'}
-        },
-        'eks': {
-            'ekscommon': {}
-        },
-        'lambda': {
-            'lambdacommon': {}
-        }
-    }
-    
-    ModernizePath = [
-        {
-            "Computes": {
-                "EC2": {
-                    "Windows": {
-                        "MSSQL": {
-                            "_MoveToManagedDB": None
-                        },
-                        "OutdatedOS": {
-                            "_UpgradeLatestOS": None
-                        },
-                        "NotLatestOS": {
-                            "_UpgradeLatestOS": None
-                        },
-                        "_MoveToAMD": None,
-                        "_WinMoveToContainer": None
-                    },
-                    "NoneGravitonLinux": {
-                        "_MoveToGraviton": None
-                    },
-                    "Linux":{
-                        "_LinuxMoveToContainer": None
-                    },
-                    "TagsKeyWords": {
-                        "_MoveToManagedServices": None
-                    }
-                },
-                "Lambda": {
-                    "_Modernized": None
-                },
-                "EKS_ECS": {
-                    "_Modernized": None
-                }
-            },
-        },
-        {
-            "Databases": {
-                "RDS": {
-                    "OpenSources": {
-                        "_MoveToAurora": None
-                    },
-                    "Enterprise": {
-                        "_MoveToOpenSourceDB": None
-                    },
-                    "Aurora": {
-                        "_Modernized": None
-                    }
-                },
-                "DynamoDB": None
+PATHWAYS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pathways.json')
+
+
+def loadPathways(path=PATHWAYS_FILE):
+    with open(path, 'r') as f:
+        return json.load(f)
+
+
+def _rowCount(row):
+    # Findings rows are one per resource. The fallback rows built by
+    # Screener.generateBasicCustomPageData are one per check with 'Resources'.
+    n = row.get('Resources', 1)
+    if isinstance(n, bool) or not isinstance(n, int):
+        return 1
+    return n
+
+
+def resourceKey(value):
+    """'EC2::i-1', 'arn:aws:ec2:us-east-1:1:instance/i-1' and 'i-1' all -> 'i-1'."""
+    s = str(value or '').strip()
+    if '::' in s:
+        s = s.rsplit('::', 1)[1]
+    return s.rsplit('/', 1)[-1].rsplit(':', 1)[-1]
+
+
+def _savingsIndex(coh):
+    """{resource key: {recommendation id: monthly savings}} from customPage_coh."""
+    index = {}
+    recs = (coh or {}).get('recommendations') if isinstance(coh, dict) else None
+    for i, rec in enumerate(recs or []):
+        if not isinstance(rec, dict):
+            continue
+        amount = rec.get('monthly_savings', rec.get('estimatedMonthlySavings'))
+        if isinstance(amount, bool) or not isinstance(amount, (int, float)) or amount <= 0:
+            continue
+        recId = str(rec.get('id') or i)
+        resources = rec.get('affected_resources', rec.get('affectedResources')) or []
+        for res in resources if isinstance(resources, list) else []:
+            ids = [res.get('id'), res.get('arn')] if isinstance(res, dict) else [res]
+            for rid in ids:
+                key = resourceKey(rid)
+                if key:
+                    index.setdefault(key, {})[recId] = float(amount)
+    return index
+
+
+def _matchSavings(resources, index):
+    """{recommendation id: monthly savings} for the given resource keys."""
+    matched = {}
+    for key in resources:
+        matched.update(index.get(key, {}))
+    return matched
+
+
+def serviceDetails(apiResultArray):
+    """{service: detail} from the scan results ({'ec2': {'detail': {...}}, ...})."""
+    out = {}
+    for service, data in (apiResultArray or {}).items():
+        if isinstance(data, dict) and isinstance(data.get('detail'), dict):
+            out[str(service).lower()] = data['detail']
+    return out
+
+
+# Finding texts that start with one of these come from SSM Inventory (an
+# installed server package), not from security group ports. Lower case.
+CONFIRMED_PREFIXES = ('confirmed by ssm inventory', 'data store server package(s) installed')
+
+
+def _confirmed(text, words):
+    """True when the lower-cased finding text names one of words as found in
+    SSM Inventory. Port text after the first ';' is not inventory evidence."""
+    return text.startswith(CONFIRMED_PREFIXES) and any(w in text.split(';', 1)[0] for w in words)
+
+
+def _matchedResources(details, service, rule, words):
+    """{(region, resource id): confirmed} for the resources whose finding text
+    for rule holds one of words; confirmed is True when SSM Inventory found it."""
+    hits = {}
+    regions = (details or {}).get(service)
+    for region, resources in (regions.items() if isinstance(regions, dict) else ()):
+        for rid, checks in (resources.items() if isinstance(resources, dict) else ()):
+            if not isinstance(checks, dict) or rule not in checks:
+                continue
+            # The finding text, or {'value': text, 'shortDesc': ...} once the
+            # report has enriched the detail: match the text only.
+            value = checks[rule]
+            text = str(value.get('value', '') if isinstance(value, dict) else value).lower()
+            if any(w in text for w in words):
+                hits[(region, rid)] = _confirmed(text, words)
+    return hits
+
+
+def buildPathways(findings, model=None, coh=None, details=None):
+    """Count flagged resources per pathway.
+
+    findings: rows shaped like customPage_findings.findings
+              ({'service': 'EC2', 'Check': 'EC2Graviton', 'Status': 'New', ...}).
+    coh:      customPage_coh (optional), for estimated monthly savings.
+    details:  {service: detail} (optional, see serviceDetails), for 'match'
+              pathways. Without it those pathways count nothing.
+    Returns {'tracks': [...], 'total': N}; 'total' counts flags, so a resource
+    on two pathways counts twice. Savings never count one recommendation twice
+    within a track, or within the page total.
+    """
+    if model is None:
+        model = loadPathways()
+
+    counts = {}
+    resources = {}
+    for row in findings or []:
+        if not isinstance(row, dict):
+            continue
+        if str(row.get('Status', '')).strip().lower() == 'suppressed':
+            continue
+        service = str(row.get('service', '')).strip().lower()
+        check = row.get('Check')
+        if not service or not check:
+            continue
+        key = (service, str(check))
+        counts[key] = counts.get(key, 0) + _rowCount(row)
+        rid = resourceKey(row.get('ResourceID'))
+        if rid:
+            resources.setdefault(key, set()).add(rid)
+
+    index = _savingsIndex(coh)
+    allSaved = {}
+
+    tracks = []
+    total = 0
+    for track in model.get('tracks', []):
+        pathways = []
+        trackSaved = {}
+        for p in track.get('pathways', []):
+            service = str(p.get('service', '')).lower()
+            rule = p.get('rule')
+            if not service or not rule:
+                continue
+            words = [str(w).lower() for w in p.get('match') or [] if w]
+            if words:
+                hits = _matchedResources(details, service, rule, words)
+                n = len(hits)
+                flagged = {resourceKey(rid) for _, rid in hits}
+                confirmed = sum(hits.values())
+            else:
+                confirmed = None
+                n = counts.get((service, rule), 0)
+                flagged = resources.get((service, rule), ())
+            if n <= 0:
+                continue
+            item = {
+                'id': p.get('id', service + '-' + rule),
+                'name': p.get('name', rule),
+                # Upper-case, like the Findings rows, for the Findings link.
+                'service': service.upper(),
+                'check': rule,
+                'count': n,
+                'target': p.get('target', ''),
+                'why': p.get('why', ''),
             }
+            if p.get('likely'):
+                item['likely'] = True
+            if confirmed is not None:
+                item['confirmed'] = confirmed
+            saved = _matchSavings(flagged, index)
+            if saved:
+                item['savings'] = round(sum(saved.values()), 2)
+                trackSaved.update(saved)
+            pathways.append(item)
+        if not pathways:
+            continue
+        trackTotal = sum(p['count'] for p in pathways)
+        total += trackTotal
+        out = {
+            'id': track.get('id', ''),
+            'name': track.get('name', ''),
+            'description': track.get('description', ''),
+            'count': trackTotal,
+            'pathways': pathways,
         }
-    ]
-    
+        if trackSaved:
+            out['savings'] = round(sum(trackSaved.values()), 2)
+            allSaved.update(trackSaved)
+        tracks.append(out)
+
+    result = {'tracks': tracks, 'total': total}
+    if allSaved:
+        result['savings'] = round(sum(allSaved.values()), 2)
+    return result
+
+
+class Modernize(CustomObject):
+    # Nothing to record per resource: the page reads the findings after the scan.
+    ResourcesToTrack = {}
+
     def __init__(self):
         super().__init__()
-        self.ds = {}
-        self.IndexMap = []
-        self.ConnectMap = []
-        self.RelMapValue = {}
-        # print( json.dumps(self.ModernizePath, indent=2))
-    
-    def getRelValue(self, source, target):
-        prefix = source + "==>" + target
-        
-        res = 0
-        if target[0:1] == '_':
-            kstr = "==>" + target
-            for k, v in self.RelMapValue.items():
-                if kstr in k:
-                    res = res + v 
-            
-            ## to cater those _ which has no number populated        
-            if res == 0:
-                kstr = "==>" + source
-                for k, v in self.RelMapValue.items():
-                    if kstr in k:
-                        res = res + v 
-                        break
-        elif prefix in self.RelMapValue: 
-            res = self.RelMapValue[prefix]            
-        else: 
-            res = 0
-            
-        # print(target, res)
-        return res
-        
-    
-    def indexMapping(self, arr, p = None):
-        for k, ar in arr.items():
-            if not k in self.IndexMap:
-                ## add nodes
-                val = self.d3ResourceCount(k)
-                if val == 0:
-                    continue 
-                
-                if val != '':
-                    val = " ({})".format(str(val))
-                else:
-                    val = self.getRelValue(p, k)
-                    if val == 0:
-                        continue
-                    
-                    val = " ({})".format(str(val))
-                
-                # print('===', val, k)
-                self.d3nodes.append("{}{}".format(k, val))
-                self.IndexMap.append(k)
-            
-            if p:
-                val = self.getRelValue(p, k)
-                
-                # print(val, p, k)
-                pIdx = self.IndexMap.index(p)
-                kIdx = self.IndexMap.index(k)
-                
-                # print(p, pIdx, kIdx, k)
-                
-                self.ConnectMap.append([pIdx, kIdx, val])
-            
-            if isinstance(ar, dict):
-                self.indexMapping(ar, k)
-            
-    def d3LinksSetup(self):
-        links = []
-        for rel in self.ConnectMap:
-            tmp = {}
-            # tmp["source"] = self.d3nodes[rel[0]]
-            # tmp["target"] = self.d3nodes[rel[1]]
-            tmp["source"] = rel[0]
-            tmp["target"] = rel[1]
-            tmp["value"] = rel[2]
-            
-            if rel[2] == 0:
-                continue
-            
-            links.append(tmp)
-            
-        self.d3links = links
-    
-    def d3ResourceCount(self, keyw):
-        comboToSkip = ['EC2==>TagsKeyWords']
-        
-        if keyw[0:1] == '_':
-            return ''
-        
-        kpref = keyw + "==>"
-        ksuff = "==>" + keyw
-        cnt = 0
-        for k, v in self.RelMapValue.items():
-            if k in comboToSkip:
-                continue
-            
-            if kpref in k:
-                cnt = cnt + v
-        
-        if cnt == 0:
-            for k, v in self.RelMapValue.items():
-                if ksuff in k:
-                    cnt = cnt + v
-                
-        return cnt
-    
+
     def build(self):
-        ds = self.dataSets
-        
-        compTotal = 0
-        compWindowsTotal = 0
-        compLinuxTotal = 0
-        compLinuxNonGTotal = 0
-        winNotLatestOS = 0
-        winOutdateOS = 0
-        winMSSQL = 0
-        winToContainer = 0
-        winToAMD = 0
-        compHasTag = 0
-        
-        dbTotal = 0
-        rdsTotal = 0
-        ddbTotal = 0
-        dbOpen = 0
-        dbMSSQL = 0
-        dbOracle = 0
-        dbAurora = 0
-        
-        compute = {}
-        database = {}
-        if 'ec2' in ds:
-            compute['ec2'] = ds['ec2']['ec2instance']
-            for ec2info in compute['ec2']['items']:
-                if 'platform' in ec2info and ec2info['platform'] == 'windows':
-                    compWindowsTotal = compWindowsTotal + 1
-                    if 'SQLServer' in ec2info:
-                        winMSSQL = winMSSQL + 1
-                else:
-                    compLinuxTotal = compLinuxTotal + 1
-                    
-                if 'keyTags' in ec2info:
-                    compHasTag = compHasTag + 1
-            
-            if 'rules' in compute['ec2']:
-                ru = compute['ec2']['rules']
-                if 'EC2Graviton' in ru:
-                    compLinuxNonGTotal = len(ru['EC2Graviton'])
-                
-                if 'WindowsOSOutdated' in ru:
-                    winOutdateOS = len(ru['WindowsOSOutdated'])
-                
-                if 'WindowsOSNotLatest' in ru:
-                    winNotLatestOS = len(ru['WindowsOSNotLatest'])
-                
-                if 'EC2AMD' in ru:
-                    winToAMD = len(ru['EC2AMD'])
-                
-            winToContainer = compWindowsTotal - winOutdateOS - winNotLatestOS - winMSSQL
-                    
-        if 'eks' in ds:
-            compute['container'] = ds['eks']['ekscommon']
-            
-        if 'lambda' in ds:
-            compute['lambda'] = ds['lambda']['lambdacommon']
-        
-        if 'rds' in ds:
-            for engine, rules in self.ResourcesToTrack['rds'].items():
-                # print(engine, engine in ds)
-                if engine in ds['rds']:
-                    database[engine] = ds['rds'][engine]
-            
-            # print(database)
-        ## total compute
-        for comp, detail in compute.items():
-            compTotal = compTotal + detail['total']
-        
-        ## total database
-        for db, detail in database.items():
-            rdsTotal = rdsTotal + detail['total']
-            
-            if db in ['rdsmariadb', 'rdsmysql', 'rdspostgres']:
-                dbOpen = dbOpen + database[db]['total']
-            elif db in ['rdsmssql']:
-                dbMSSQL = dbMSSQL + database[db]['total']
-            elif db in ['rdsoracle']:       ## currently, oracle is not supported in SSv2
-                dbOracle = dbOracle + database[db]['total']
-            elif db in ['rdsmysqlaurora', 'rdspostgresaurora']:
-                if database[db]['total'] > 0:
-                    dbAurora = dbAurora + database[db]['total'] - 1 ## cluster logic. remove it from list
-            else :
-                print('-- Modernize Page: unsupported DB Engine: {}'.format(db))
-            
-            if detail['items']:
-                for dbInfo in detail['items']:
-                    if 'IsCluster' in dbInfo and dbInfo['IsCluster'] == True:
-                        rdsTotal = rdsTotal - 1
-        
-        if 'dynamodb' in ds:
-            ddbTotal = ds['dynamodb']['dynamodbcommon']['total']
-        
-        dbTotal = ddbTotal + rdsTotal
-        
-        resourcesTotal = compTotal + dbTotal    
-        
-        ## Manual Mapping
-        self.RelMapValue['Resources==>Computes'] = compTotal
-        self.RelMapValue['Computes==>EC2'] = 0 if not 'ec2' in compute else compute['ec2']['total']
-        self.RelMapValue['EC2==>Windows'] = compWindowsTotal
-        self.RelMapValue['Windows==>MSSQL'] = winMSSQL
-        self.RelMapValue['Windows==>OutdatedOS'] = winOutdateOS
-        self.RelMapValue['Windows==>NotLatestOS'] = winNotLatestOS
-        self.RelMapValue['Windows==>_WinMoveToContainer'] = winToContainer
-        self.RelMapValue['Windows==>_MoveToAMD'] = winToAMD
-        self.RelMapValue['EC2==>TagsKeyWords'] = compHasTag
-        
-        self.RelMapValue['EC2==>NoneGravitonLinux'] = compLinuxNonGTotal
-        self.RelMapValue['Linux==>_LinuxMoveToContainer'] = self.RelMapValue['EC2==>Linux'] = compLinuxTotal - compLinuxNonGTotal
-        self.RelMapValue['Computes==>Lambda'] = 0 if not 'lambda' in compute else compute['lambda']['total']
-        self.RelMapValue['Computes==>EKS_ECS'] = 0 if not 'container' in compute else compute['container']['total']
-        
-        self.RelMapValue['Resources==>Databases'] = dbTotal
-        self.RelMapValue['Databases==>RDS'] = rdsTotal
-        self.RelMapValue['RDS==>OpenSources'] = dbOpen
-        self.RelMapValue['RDS==>Enterprise'] = dbMSSQL + dbOracle
-        self.RelMapValue['RDS==>Aurora'] = dbAurora
-        self.RelMapValue['Databases==>DynamoDB'] = ddbTotal
-        
-        # print(self.RelMapValue)
-        for va in self.ModernizePath:
-            currentParent = list(va.keys())[0]
-            
-            self.ConnectMap = []
-            self.IndexMap = []
-            self.d3nodes = []
-            self.indexMapping(va)
-            # self.d3NodesSetup()
-            self.d3LinksSetup()
-            
-            self.ds[currentParent] = {
-                'nodes':self.d3nodes, 
-                'links':self.d3links
-            }
+        # The data is built from the findings in OutputGenerator
+        # (buildPathways), once workItem.xlsx exists.
+        return

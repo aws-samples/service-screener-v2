@@ -1,0 +1,2376 @@
+{
+  "guessed": [
+    "codeartifact.describe_repository",
+    "codeartifact.get_domain_permissions_policy",
+    "codeartifact.get_repository_permissions_policy",
+    "codeartifact.list_domains",
+    "codeartifact.list_packages",
+    "codeartifact.list_repositories",
+    "codeartifact.list_repositories_in_domain",
+    "codeartifact.list_tags_for_resource",
+    "glue.get_resource_policy",
+    "iam.list_organizations_features",
+    "s3.get_bucket_default_storage_class",
+    "verifiedpermissions.get_policy_store",
+    "verifiedpermissions.get_schema",
+    "verifiedpermissions.list_policy_stores"
+  ],
+  "map": {
+    "accessanalyzer": {
+      "list_analyzers": [
+        "access-analyzer:ListAnalyzers"
+      ],
+      "list_archive_rules": [
+        "access-analyzer:ListArchiveRules"
+      ],
+      "list_findings": [
+        "access-analyzer:ListFindings"
+      ],
+      "list_findings_v2": [
+        "access-analyzer:ListFindings"
+      ]
+    },
+    "account": {
+      "get_alternate_contact": [
+        "account:GetAlternateContact"
+      ],
+      "list_regions": [
+        "account:ListRegions"
+      ]
+    },
+    "acm": {
+      "describe_certificate": [
+        "acm:DescribeCertificate"
+      ],
+      "list_certificates": [
+        "acm:ListCertificates"
+      ],
+      "list_tags_for_certificate": [
+        "acm:ListTagsForCertificate"
+      ]
+    },
+    "acm-pca": {
+      "describe_certificate_authority": [
+        "acm-pca:DescribeCertificateAuthority"
+      ],
+      "list_certificate_authorities": [
+        "acm-pca:ListCertificateAuthorities"
+      ],
+      "list_tags": [
+        "acm-pca:ListTags"
+      ]
+    },
+    "apigateway": {
+      "get_authorizers": [
+        "apigateway:GET"
+      ],
+      "get_base_path_mappings": [
+        "apigateway:GET"
+      ],
+      "get_domain_names": [
+        "apigateway:GET"
+      ],
+      "get_integration_response": [
+        "apigateway:GET"
+      ],
+      "get_method": [
+        "apigateway:GET"
+      ],
+      "get_request_validators": [
+        "apigateway:GET"
+      ],
+      "get_resources": [
+        "apigateway:GET"
+      ],
+      "get_rest_api": [
+        "apigateway:GET"
+      ],
+      "get_rest_apis": [
+        "apigateway:GET"
+      ],
+      "get_stages": [
+        "apigateway:GET"
+      ],
+      "get_usage_plans": [
+        "apigateway:GET"
+      ]
+    },
+    "apigatewayv2": {
+      "get_apis": [
+        "apigateway:GET"
+      ],
+      "get_domain_names": [
+        "apigateway:GET"
+      ],
+      "get_routes": [
+        "apigateway:GET"
+      ]
+    },
+    "application-autoscaling": {
+      "describe_scalable_targets": [
+        "application-autoscaling:DescribeScalableTargets"
+      ],
+      "describe_scaling_policies": [
+        "application-autoscaling:DescribeScalingPolicies"
+      ]
+    },
+    "application-signals": {
+      "list_service_level_objectives": [
+        "application-signals:ListServiceLevelObjectives"
+      ]
+    },
+    "appsync": {
+      "list_api_keys": [
+        "appsync:ListApiKeys"
+      ],
+      "list_graphql_apis": [
+        "appsync:ListGraphqlApis"
+      ]
+    },
+    "arc-region-switch": {
+      "list_plan_executions": [
+        "arc-region-switch:ListPlanExecutions"
+      ],
+      "list_plans": [
+        "arc-region-switch:ListPlans"
+      ],
+      "list_tags_for_resource": [
+        "arc-region-switch:ListTagsForResource"
+      ]
+    },
+    "athena": {
+      "get_work_group": [
+        "athena:GetWorkGroup"
+      ],
+      "list_tags_for_resource": [
+        "athena:ListTagsForResource"
+      ],
+      "list_work_groups": [
+        "athena:ListWorkGroups"
+      ]
+    },
+    "auditmanager": {
+      "get_account_status": [
+        "auditmanager:GetAccountStatus"
+      ],
+      "list_assessments": [
+        "auditmanager:ListAssessments"
+      ]
+    },
+    "autoscaling": {
+      "describe_auto_scaling_groups": [
+        "autoscaling:DescribeAutoScalingGroups"
+      ],
+      "describe_launch_configurations": [
+        "autoscaling:DescribeLaunchConfigurations"
+      ],
+      "describe_load_balancer_target_groups": [
+        "autoscaling:DescribeLoadBalancerTargetGroups"
+      ],
+      "describe_load_balancers": [
+        "autoscaling:DescribeLoadBalancers"
+      ],
+      "describe_policies": [
+        "autoscaling:DescribePolicies"
+      ]
+    },
+    "backup": {
+      "describe_backup_vault": [
+        "backup:DescribeBackupVault"
+      ],
+      "describe_global_settings": [
+        "backup:DescribeGlobalSettings"
+      ],
+      "describe_region_settings": [
+        "backup:DescribeRegionSettings"
+      ],
+      "get_backup_plan": [
+        "backup:GetBackupPlan"
+      ],
+      "get_backup_selection": [
+        "backup:GetBackupSelection"
+      ],
+      "get_backup_vault_access_policy": [
+        "backup:GetBackupVaultAccessPolicy"
+      ],
+      "get_backup_vault_notifications": [
+        "backup:GetBackupVaultNotifications"
+      ],
+      "list_backup_jobs": [
+        "backup:ListBackupJobs"
+      ],
+      "list_backup_plans": [
+        "backup:ListBackupPlans"
+      ],
+      "list_backup_selections": [
+        "backup:ListBackupSelections"
+      ],
+      "list_backup_vaults": [
+        "backup:ListBackupVaults"
+      ],
+      "list_copy_jobs": [
+        "backup:ListCopyJobs"
+      ],
+      "list_frameworks": [
+        "backup:ListFrameworks"
+      ],
+      "list_protected_resources": [
+        "backup:ListProtectedResources"
+      ],
+      "list_recovery_points_by_backup_vault": [
+        "backup:ListRecoveryPointsByBackupVault"
+      ],
+      "list_recovery_points_by_resource": [
+        "backup:ListRecoveryPointsByResource"
+      ],
+      "list_report_plans": [
+        "backup:ListReportPlans"
+      ],
+      "list_restore_jobs": [
+        "backup:ListRestoreJobs"
+      ],
+      "list_restore_testing_plans": [
+        "backup:ListRestoreTestingPlans"
+      ],
+      "list_restore_testing_selections": [
+        "backup:ListRestoreTestingSelections"
+      ]
+    },
+    "bedrock": {
+      "get_guardrail": [
+        "bedrock:GetGuardrail"
+      ],
+      "get_model_invocation_logging_configuration": [
+        "bedrock:GetModelInvocationLoggingConfiguration"
+      ],
+      "list_custom_models": [
+        "bedrock:ListCustomModels"
+      ],
+      "list_enforced_guardrails_configuration": [
+        "bedrock:ListEnforcedGuardrailsConfiguration"
+      ],
+      "list_guardrails": [
+        "bedrock:ListGuardrails"
+      ],
+      "list_imported_models": [
+        "bedrock:ListImportedModels"
+      ],
+      "list_model_invocation_jobs": [
+        "bedrock:ListModelInvocationJobs"
+      ]
+    },
+    "bedrock-agent": {
+      "get_agent": [
+        "bedrock:GetAgent"
+      ],
+      "get_agent_action_group": [
+        "bedrock:GetAgentActionGroup"
+      ],
+      "get_knowledge_base": [
+        "bedrock:GetKnowledgeBase"
+      ],
+      "list_agent_action_groups": [
+        "bedrock:ListAgentActionGroups"
+      ],
+      "list_agent_versions": [
+        "bedrock:ListAgentVersions"
+      ],
+      "list_agents": [
+        "bedrock:ListAgents"
+      ],
+      "list_data_sources": [
+        "bedrock:ListDataSources"
+      ],
+      "list_ingestion_jobs": [
+        "bedrock:ListIngestionJobs"
+      ],
+      "list_knowledge_bases": [
+        "bedrock:ListKnowledgeBases"
+      ],
+      "list_prompts": [
+        "bedrock:ListPrompts"
+      ]
+    },
+    "bedrock-agentcore-control": {
+      "list_agent_runtimes": [
+        "bedrock-agentcore:ListAgentRuntimes"
+      ],
+      "list_api_key_credential_providers": [
+        "bedrock-agentcore:ListApiKeyCredentialProviders"
+      ],
+      "list_browsers": [
+        "bedrock-agentcore:ListBrowsers"
+      ],
+      "list_code_interpreters": [
+        "bedrock-agentcore:ListCodeInterpreters"
+      ],
+      "list_evaluators": [
+        "bedrock-agentcore:ListEvaluators"
+      ],
+      "list_gateway_targets": [
+        "bedrock-agentcore:ListGatewayTargets"
+      ],
+      "list_gateways": [
+        "bedrock-agentcore:ListGateways"
+      ],
+      "list_memories": [
+        "bedrock-agentcore:ListMemories"
+      ],
+      "list_oauth2_credential_providers": [
+        "bedrock-agentcore:ListOauth2CredentialProviders"
+      ],
+      "list_policy_engines": [
+        "bedrock-agentcore:ListPolicyEngines"
+      ],
+      "list_workload_identities": [
+        "bedrock-agentcore:ListWorkloadIdentities"
+      ]
+    },
+    "budgets": {
+      "describe_budget_actions_for_account": [
+        "budgets:DescribeBudgetActionsForAccount"
+      ],
+      "describe_budgets": [
+        "budgets:ViewBudget"
+      ]
+    },
+    "ce": {
+      "get_cost_and_usage": [
+        "ce:GetCostAndUsage"
+      ],
+      "get_reservation_coverage": [
+        "ce:GetReservationCoverage"
+      ],
+      "get_reservation_purchase_recommendation": [
+        "ce:GetReservationPurchaseRecommendation"
+      ],
+      "get_rightsizing_recommendation": [
+        "ce:GetRightsizingRecommendation"
+      ],
+      "get_savings_plans_coverage": [
+        "ce:GetSavingsPlansCoverage"
+      ],
+      "get_savings_plans_purchase_recommendation": [
+        "ce:GetSavingsPlansPurchaseRecommendation"
+      ],
+      "get_savings_plans_utilization": [
+        "ce:GetSavingsPlansUtilization"
+      ],
+      "list_cost_allocation_tags": [
+        "ce:ListCostAllocationTags"
+      ]
+    },
+    "cloudformation": {
+      "batch_describe_type_configurations": [
+        "cloudformation:BatchDescribeTypeConfigurations"
+      ],
+      "create_stack": [
+        "cloudformation:CreateStack"
+      ],
+      "delete_stack": [
+        "cloudformation:DeleteStack"
+      ],
+      "describe_stack_set": [
+        "cloudformation:DescribeStackSet"
+      ],
+      "describe_stacks": [
+        "cloudformation:DescribeStacks"
+      ],
+      "get_stack_policy": [
+        "cloudformation:GetStackPolicy"
+      ],
+      "list_stack_instances": [
+        "cloudformation:ListStackInstances"
+      ],
+      "list_stack_sets": [
+        "cloudformation:ListStackSets"
+      ],
+      "list_types": [
+        "cloudformation:ListTypes"
+      ]
+    },
+    "cloudfront": {
+      "get_distribution_config": [
+        "cloudfront:GetDistributionConfig"
+      ],
+      "get_response_headers_policy": [
+        "cloudfront:GetResponseHeadersPolicy"
+      ],
+      "list_distributions": [
+        "cloudfront:ListDistributions"
+      ],
+      "list_distributions_by_web_acl_id": [
+        "cloudfront:ListDistributionsByWebACLId"
+      ],
+      "list_tags_for_resource": [
+        "cloudfront:ListTagsForResource"
+      ]
+    },
+    "cloudtrail": {
+      "describe_trails": [
+        "cloudtrail:DescribeTrails"
+      ],
+      "get_channel": [
+        "cloudtrail:GetChannel"
+      ],
+      "get_event_selectors": [
+        "cloudtrail:GetEventSelectors"
+      ],
+      "get_trail": [
+        "cloudtrail:GetTrail"
+      ],
+      "get_trail_status": [
+        "cloudtrail:GetTrailStatus"
+      ],
+      "list_channels": [
+        "cloudtrail:ListChannels"
+      ],
+      "list_tags": [
+        "cloudtrail:ListTags"
+      ],
+      "list_trails": [
+        "cloudtrail:ListTrails"
+      ],
+      "lookup_events": [
+        "cloudtrail:LookupEvents"
+      ]
+    },
+    "cloudwatch": {
+      "describe_alarms": [
+        "cloudwatch:DescribeAlarms"
+      ],
+      "describe_alarms_for_metric": [
+        "cloudwatch:DescribeAlarmsForMetric"
+      ],
+      "describe_anomaly_detectors": [
+        "cloudwatch:DescribeAnomalyDetectors"
+      ],
+      "get_dashboard": [
+        "cloudwatch:GetDashboard"
+      ],
+      "get_metric_data": [
+        "cloudwatch:GetMetricData"
+      ],
+      "get_metric_statistics": [
+        "cloudwatch:GetMetricStatistics"
+      ],
+      "list_dashboards": [
+        "cloudwatch:ListDashboards"
+      ],
+      "list_metrics": [
+        "cloudwatch:ListMetrics"
+      ],
+      "list_tags_for_resource": [
+        "cloudwatch:ListTagsForResource"
+      ]
+    },
+    "codeartifact": {
+      "describe_repository": [
+        "codeartifact:DescribeRepository"
+      ],
+      "get_domain_permissions_policy": [
+        "codeartifact:GetDomainPermissionsPolicy"
+      ],
+      "get_repository_permissions_policy": [
+        "codeartifact:GetRepositoryPermissionsPolicy"
+      ],
+      "list_domains": [
+        "codeartifact:ListDomains"
+      ],
+      "list_packages": [
+        "codeartifact:ListPackages"
+      ],
+      "list_repositories": [
+        "codeartifact:ListRepositories"
+      ],
+      "list_repositories_in_domain": [
+        "codeartifact:ListRepositoriesInDomain"
+      ],
+      "list_tags_for_resource": [
+        "codeartifact:ListTagsForResource"
+      ]
+    },
+    "codebuild": {
+      "batch_get_builds": [
+        "codebuild:BatchGetBuilds"
+      ],
+      "batch_get_projects": [
+        "codebuild:BatchGetProjects"
+      ],
+      "batch_get_report_groups": [
+        "codebuild:BatchGetReportGroups"
+      ],
+      "batch_get_reports": [
+        "codebuild:BatchGetReports"
+      ],
+      "list_builds_for_project": [
+        "codebuild:ListBuildsForProject"
+      ],
+      "list_projects": [
+        "codebuild:ListProjects"
+      ],
+      "list_report_groups": [
+        "codebuild:ListReportGroups"
+      ],
+      "list_reports_for_report_group": [
+        "codebuild:ListReportsForReportGroup"
+      ]
+    },
+    "codecommit": {
+      "batch_get_repositories": [
+        "codecommit:BatchGetRepositories"
+      ],
+      "get_approval_rule_template": [
+        "codecommit:GetApprovalRuleTemplate"
+      ],
+      "list_associated_approval_rule_templates_for_repository": [
+        "codecommit:ListAssociatedApprovalRuleTemplatesForRepository"
+      ],
+      "list_repositories": [
+        "codecommit:ListRepositories"
+      ],
+      "list_tags_for_resource": [
+        "codecommit:ListTagsForResource"
+      ]
+    },
+    "codedeploy": {
+      "batch_get_deployment_groups": [
+        "codedeploy:BatchGetDeploymentGroups"
+      ],
+      "get_deployment_group": [
+        "codedeploy:GetDeploymentGroup"
+      ],
+      "list_applications": [
+        "codedeploy:ListApplications"
+      ],
+      "list_deployment_groups": [
+        "codedeploy:ListDeploymentGroups"
+      ],
+      "list_tags_for_resource": [
+        "codedeploy:ListTagsForResource"
+      ]
+    },
+    "codepipeline": {
+      "get_pipeline": [
+        "codepipeline:GetPipeline"
+      ],
+      "list_pipelines": [
+        "codepipeline:ListPipelines"
+      ],
+      "list_tags_for_resource": [
+        "codepipeline:ListTagsForResource"
+      ]
+    },
+    "codestar-notifications": {
+      "describe_notification_rule": [
+        "codestar-notifications:DescribeNotificationRule"
+      ],
+      "list_notification_rules": [
+        "codestar-notifications:ListNotificationRules"
+      ]
+    },
+    "cognito-identity": {
+      "describe_identity_pool": [
+        "cognito-identity:DescribeIdentityPool"
+      ],
+      "get_identity_pool_roles": [
+        "cognito-identity:GetIdentityPoolRoles"
+      ],
+      "get_principal_tag_attribute_map": [
+        "cognito-identity:GetPrincipalTagAttributeMap"
+      ],
+      "list_identity_pools": [
+        "cognito-identity:ListIdentityPools"
+      ]
+    },
+    "cognito-idp": {
+      "describe_identity_provider": [
+        "cognito-idp:DescribeIdentityProvider"
+      ],
+      "describe_risk_configuration": [
+        "cognito-idp:DescribeRiskConfiguration"
+      ],
+      "describe_user_pool": [
+        "cognito-idp:DescribeUserPool"
+      ],
+      "describe_user_pool_client": [
+        "cognito-idp:DescribeUserPoolClient"
+      ],
+      "get_log_delivery_configuration": [
+        "cognito-idp:GetLogDeliveryConfiguration"
+      ],
+      "list_groups": [
+        "cognito-idp:ListGroups"
+      ],
+      "list_identity_providers": [
+        "cognito-idp:ListIdentityProviders"
+      ],
+      "list_user_pool_clients": [
+        "cognito-idp:ListUserPoolClients"
+      ],
+      "list_user_pools": [
+        "cognito-idp:ListUserPools"
+      ],
+      "list_users": [
+        "cognito-idp:ListUsers"
+      ]
+    },
+    "compute-optimizer": {
+      "describe_recommendation_export_jobs": [
+        "compute-optimizer:DescribeRecommendationExportJobs"
+      ],
+      "get_enrollment_status": [
+        "compute-optimizer:GetEnrollmentStatus"
+      ],
+      "get_recommendation_preferences": [
+        "compute-optimizer:GetRecommendationPreferences"
+      ]
+    },
+    "config": {
+      "describe_compliance_by_config_rule": [
+        "config:DescribeComplianceByConfigRule"
+      ],
+      "describe_config_rules": [
+        "config:DescribeConfigRules"
+      ],
+      "describe_configuration_aggregators": [
+        "config:DescribeConfigurationAggregators"
+      ],
+      "describe_configuration_recorder_status": [
+        "config:DescribeConfigurationRecorderStatus"
+      ],
+      "describe_configuration_recorders": [
+        "config:DescribeConfigurationRecorders"
+      ],
+      "describe_delivery_channels": [
+        "config:DescribeDeliveryChannels"
+      ],
+      "describe_remediation_configurations": [
+        "config:DescribeRemediationConfigurations"
+      ],
+      "describe_retention_configurations": [
+        "config:DescribeRetentionConfigurations"
+      ]
+    },
+    "controltower": {
+      "get_landing_zone": [
+        "controltower:GetLandingZone"
+      ],
+      "list_enabled_baselines": [
+        "controltower:ListEnabledBaselines"
+      ],
+      "list_enabled_controls": [
+        "controltower:ListEnabledControls"
+      ],
+      "list_landing_zones": [
+        "controltower:ListLandingZones"
+      ]
+    },
+    "cost-optimization-hub": {
+      "get_recommendation": [
+        "cost-optimization-hub:GetRecommendation"
+      ],
+      "list_recommendations": [
+        "cost-optimization-hub:ListRecommendations"
+      ]
+    },
+    "cur": {
+      "describe_report_definitions": [
+        "cur:DescribeReportDefinitions"
+      ]
+    },
+    "dax": {
+      "describe_clusters": [
+        "dax:DescribeClusters"
+      ],
+      "list_tags": [
+        "dax:ListTags"
+      ]
+    },
+    "dms": {
+      "describe_endpoints": [
+        "dms:DescribeEndpoints"
+      ],
+      "describe_replication_instances": [
+        "dms:DescribeReplicationInstances"
+      ],
+      "describe_replication_tasks": [
+        "dms:DescribeReplicationTasks"
+      ],
+      "list_tags_for_resource": [
+        "dms:ListTagsForResource"
+      ]
+    },
+    "docdb": {
+      "describe_db_cluster_parameters": [
+        "rds:DescribeDBClusterParameters"
+      ],
+      "describe_db_cluster_snapshots": [
+        "rds:DescribeDBClusterSnapshots"
+      ]
+    },
+    "drs": {
+      "describe_jobs": [
+        "drs:DescribeJobs"
+      ],
+      "describe_source_servers": [
+        "drs:DescribeSourceServers"
+      ]
+    },
+    "dynamodb": {
+      "describe_continuous_backups": [
+        "dynamodb:DescribeContinuousBackups"
+      ],
+      "describe_endpoints": [
+        "dynamodb:DescribeEndpoints"
+      ],
+      "describe_global_table": [
+        "dynamodb:DescribeGlobalTable"
+      ],
+      "describe_table": [
+        "dynamodb:DescribeTable"
+      ],
+      "describe_time_to_live": [
+        "dynamodb:DescribeTimeToLive"
+      ],
+      "get_resource_policy": [
+        "dynamodb:GetResourcePolicy"
+      ],
+      "list_global_tables": [
+        "dynamodb:ListGlobalTables"
+      ],
+      "list_tables": [
+        "dynamodb:ListTables"
+      ],
+      "list_tags_of_resource": [
+        "dynamodb:ListTagsOfResource"
+      ]
+    },
+    "ec2": {
+      "describe_account_attributes": [
+        "ec2:DescribeAccountAttributes"
+      ],
+      "describe_addresses": [
+        "ec2:DescribeAddresses"
+      ],
+      "describe_client_vpn_endpoints": [
+        "ec2:DescribeClientVpnEndpoints"
+      ],
+      "describe_fast_snapshot_restores": [
+        "ec2:DescribeFastSnapshotRestores"
+      ],
+      "describe_flow_logs": [
+        "ec2:DescribeFlowLogs"
+      ],
+      "describe_iam_instance_profile_associations": [
+        "ec2:DescribeIamInstanceProfileAssociations"
+      ],
+      "describe_image_attribute": [
+        "ec2:DescribeImageAttribute"
+      ],
+      "describe_images": [
+        "ec2:DescribeImages"
+      ],
+      "describe_instance_attribute": [
+        "ec2:DescribeInstanceAttribute"
+      ],
+      "describe_instance_type_offerings": [
+        "ec2:DescribeInstanceTypeOfferings"
+      ],
+      "describe_instance_types": [
+        "ec2:DescribeInstanceTypes"
+      ],
+      "describe_instances": [
+        "ec2:DescribeInstances"
+      ],
+      "describe_internet_gateways": [
+        "ec2:DescribeInternetGateways"
+      ],
+      "describe_key_pairs": [
+        "ec2:DescribeKeyPairs"
+      ],
+      "describe_launch_template_versions": [
+        "ec2:DescribeLaunchTemplateVersions"
+      ],
+      "describe_launch_templates": [
+        "ec2:DescribeLaunchTemplates"
+      ],
+      "describe_nat_gateways": [
+        "ec2:DescribeNatGateways"
+      ],
+      "describe_network_acls": [
+        "ec2:DescribeNetworkAcls"
+      ],
+      "describe_network_interfaces": [
+        "ec2:DescribeNetworkInterfaces"
+      ],
+      "describe_route_tables": [
+        "ec2:DescribeRouteTables"
+      ],
+      "describe_security_groups": [
+        "ec2:DescribeSecurityGroups"
+      ],
+      "describe_snapshot_attribute": [
+        "ec2:DescribeSnapshotAttribute"
+      ],
+      "describe_snapshot_tier_status": [
+        "ec2:DescribeSnapshotTierStatus"
+      ],
+      "describe_snapshots": [
+        "ec2:DescribeSnapshots"
+      ],
+      "describe_subnets": [
+        "ec2:DescribeSubnets"
+      ],
+      "describe_transit_gateway_attachments": [
+        "ec2:DescribeTransitGatewayAttachments"
+      ],
+      "describe_transit_gateways": [
+        "ec2:DescribeTransitGateways"
+      ],
+      "describe_volumes": [
+        "ec2:DescribeVolumes"
+      ],
+      "describe_vpc_endpoint_service_configurations": [
+        "ec2:DescribeVpcEndpointServiceConfigurations"
+      ],
+      "describe_vpc_endpoint_service_permissions": [
+        "ec2:DescribeVpcEndpointServicePermissions"
+      ],
+      "describe_vpc_endpoint_services": [
+        "ec2:DescribeVpcEndpointServices"
+      ],
+      "describe_vpc_endpoints": [
+        "ec2:DescribeVpcEndpoints"
+      ],
+      "describe_vpc_peering_connections": [
+        "ec2:DescribeVpcPeeringConnections"
+      ],
+      "describe_vpcs": [
+        "ec2:DescribeVpcs"
+      ],
+      "describe_vpn_connections": [
+        "ec2:DescribeVpnConnections"
+      ],
+      "get_allowed_images_settings": [
+        "ec2:GetAllowedImagesSettings"
+      ],
+      "get_ebs_encryption_by_default": [
+        "ec2:GetEbsEncryptionByDefault"
+      ],
+      "get_image_block_public_access_state": [
+        "ec2:GetImageBlockPublicAccessState"
+      ],
+      "get_instance_metadata_defaults": [
+        "ec2:GetInstanceMetadataDefaults"
+      ],
+      "get_snapshot_block_public_access_state": [
+        "ec2:GetSnapshotBlockPublicAccessState"
+      ],
+      "search_transit_gateway_routes": [
+        "ec2:SearchTransitGatewayRoutes"
+      ]
+    },
+    "ecr": {
+      "describe_images": [
+        "ecr:DescribeImages"
+      ],
+      "describe_pull_through_cache_rules": [
+        "ecr:DescribePullThroughCacheRules"
+      ],
+      "describe_registry": [
+        "ecr:DescribeRegistry"
+      ],
+      "describe_repositories": [
+        "ecr:DescribeRepositories"
+      ],
+      "get_lifecycle_policy": [
+        "ecr:GetLifecyclePolicy"
+      ],
+      "get_registry_scanning_configuration": [
+        "ecr:GetRegistryScanningConfiguration"
+      ],
+      "get_repository_policy": [
+        "ecr:GetRepositoryPolicy"
+      ],
+      "get_signing_configuration": [
+        "ecr:GetSigningConfiguration"
+      ],
+      "list_tags_for_resource": [
+        "ecr:ListTagsForResource"
+      ]
+    },
+    "ecs": {
+      "describe_clusters": [
+        "ecs:DescribeClusters"
+      ],
+      "describe_container_instances": [
+        "ecs:DescribeContainerInstances"
+      ],
+      "describe_services": [
+        "ecs:DescribeServices"
+      ],
+      "describe_task_definition": [
+        "ecs:DescribeTaskDefinition"
+      ],
+      "describe_task_sets": [
+        "ecs:DescribeTaskSets"
+      ],
+      "list_account_settings": [
+        "ecs:ListAccountSettings"
+      ],
+      "list_clusters": [
+        "ecs:ListClusters"
+      ],
+      "list_container_instances": [
+        "ecs:ListContainerInstances"
+      ],
+      "list_services": [
+        "ecs:ListServices"
+      ],
+      "list_task_definition_families": [
+        "ecs:ListTaskDefinitionFamilies"
+      ],
+      "list_task_definitions": [
+        "ecs:ListTaskDefinitions"
+      ]
+    },
+    "efs": {
+      "describe_access_points": [
+        "elasticfilesystem:DescribeAccessPoints"
+      ],
+      "describe_backup_policy": [
+        "elasticfilesystem:DescribeBackupPolicy"
+      ],
+      "describe_file_system_policy": [
+        "elasticfilesystem:DescribeFileSystemPolicy"
+      ],
+      "describe_file_systems": [
+        "elasticfilesystem:DescribeFileSystems"
+      ],
+      "describe_lifecycle_configuration": [
+        "elasticfilesystem:DescribeLifecycleConfiguration"
+      ],
+      "describe_mount_targets": [
+        "elasticfilesystem:DescribeMountTargets"
+      ],
+      "describe_replication_configurations": [
+        "elasticfilesystem:DescribeReplicationConfigurations"
+      ]
+    },
+    "eks": {
+      "describe_addon": [
+        "eks:DescribeAddon"
+      ],
+      "describe_addon_versions": [
+        "eks:DescribeAddonVersions"
+      ],
+      "describe_cluster": [
+        "eks:DescribeCluster"
+      ],
+      "describe_nodegroup": [
+        "eks:DescribeNodegroup"
+      ],
+      "list_addons": [
+        "eks:ListAddons"
+      ],
+      "list_clusters": [
+        "eks:ListClusters"
+      ],
+      "list_nodegroups": [
+        "eks:ListNodegroups"
+      ],
+      "list_pod_identity_associations": [
+        "eks:ListPodIdentityAssociations"
+      ],
+      "list_tags_for_resource": [
+        "eks:ListTagsForResource"
+      ]
+    },
+    "elasticache": {
+      "describe_cache_clusters": [
+        "elasticache:DescribeCacheClusters"
+      ],
+      "describe_cache_engine_versions": [
+        "elasticache:DescribeCacheEngineVersions"
+      ],
+      "describe_cache_parameters": [
+        "elasticache:DescribeCacheParameters"
+      ],
+      "describe_cache_subnet_groups": [
+        "elasticache:DescribeCacheSubnetGroups"
+      ],
+      "describe_global_replication_groups": [
+        "elasticache:DescribeGlobalReplicationGroups"
+      ],
+      "describe_replication_groups": [
+        "elasticache:DescribeReplicationGroups"
+      ],
+      "describe_reserved_cache_nodes_offerings": [
+        "elasticache:DescribeReservedCacheNodesOfferings"
+      ],
+      "describe_serverless_caches": [
+        "elasticache:DescribeServerlessCaches"
+      ],
+      "describe_snapshots": [
+        "elasticache:DescribeSnapshots"
+      ],
+      "list_tags_for_resource": [
+        "elasticache:ListTagsForResource"
+      ]
+    },
+    "elasticbeanstalk": {
+      "describe_environments": [
+        "elasticbeanstalk:DescribeEnvironments"
+      ]
+    },
+    "elb": {
+      "describe_load_balancer_attributes": [
+        "elasticloadbalancing:DescribeLoadBalancerAttributes"
+      ],
+      "describe_load_balancer_policies": [
+        "elasticloadbalancing:DescribeLoadBalancerPolicies"
+      ],
+      "describe_load_balancers": [
+        "elasticloadbalancing:DescribeLoadBalancers"
+      ],
+      "describe_tags": [
+        "elasticloadbalancing:DescribeTags"
+      ]
+    },
+    "elbv2": {
+      "describe_listener_certificates": [
+        "elasticloadbalancing:DescribeListenerCertificates"
+      ],
+      "describe_listeners": [
+        "elasticloadbalancing:DescribeListeners"
+      ],
+      "describe_load_balancer_attributes": [
+        "elasticloadbalancing:DescribeLoadBalancerAttributes"
+      ],
+      "describe_load_balancers": [
+        "elasticloadbalancing:DescribeLoadBalancers"
+      ],
+      "describe_ssl_policies": [
+        "elasticloadbalancing:DescribeSSLPolicies"
+      ],
+      "describe_tags": [
+        "elasticloadbalancing:DescribeTags"
+      ],
+      "describe_target_groups": [
+        "elasticloadbalancing:DescribeTargetGroups"
+      ],
+      "describe_target_health": [
+        "elasticloadbalancing:DescribeTargetHealth"
+      ],
+      "describe_trust_stores": [
+        "elasticloadbalancing:DescribeTrustStores"
+      ]
+    },
+    "emr": {
+      "describe_cluster": [
+        "elasticmapreduce:DescribeCluster"
+      ],
+      "describe_security_configuration": [
+        "elasticmapreduce:DescribeSecurityConfiguration"
+      ],
+      "get_block_public_access_configuration": [
+        "elasticmapreduce:GetBlockPublicAccessConfiguration"
+      ],
+      "list_clusters": [
+        "elasticmapreduce:ListClusters"
+      ],
+      "list_instances": [
+        "elasticmapreduce:ListInstances"
+      ]
+    },
+    "events": {
+      "describe_event_bus": [
+        "events:DescribeEventBus"
+      ],
+      "list_api_destinations": [
+        "events:ListApiDestinations"
+      ],
+      "list_archives": [
+        "events:ListArchives"
+      ],
+      "list_connections": [
+        "events:ListConnections"
+      ],
+      "list_endpoints": [
+        "events:ListEndpoints"
+      ],
+      "list_event_buses": [
+        "events:ListEventBuses"
+      ],
+      "list_rules": [
+        "events:ListRules"
+      ],
+      "list_tags_for_resource": [
+        "events:ListTagsForResource"
+      ],
+      "list_targets_by_rule": [
+        "events:ListTargetsByRule"
+      ]
+    },
+    "firehose": {
+      "describe_delivery_stream": [
+        "firehose:DescribeDeliveryStream"
+      ],
+      "list_delivery_streams": [
+        "firehose:ListDeliveryStreams"
+      ],
+      "list_tags_for_delivery_stream": [
+        "firehose:ListTagsForDeliveryStream"
+      ]
+    },
+    "fis": {
+      "list_experiment_templates": [
+        "fis:ListExperimentTemplates"
+      ],
+      "list_experiments": [
+        "fis:ListExperiments"
+      ]
+    },
+    "fms": {
+      "get_admin_account": [
+        "fms:GetAdminAccount"
+      ],
+      "get_admin_scope": [
+        "fms:GetAdminScope"
+      ],
+      "list_compliance_status": [
+        "fms:ListComplianceStatus"
+      ],
+      "list_policies": [
+        "fms:ListPolicies"
+      ]
+    },
+    "fsx": {
+      "describe_file_systems": [
+        "fsx:DescribeFileSystems"
+      ]
+    },
+    "glacier": {
+      "get_vault_access_policy": [
+        "glacier:GetVaultAccessPolicy"
+      ],
+      "list_vaults": [
+        "glacier:ListVaults"
+      ]
+    },
+    "glue": {
+      "get_connections": [
+        "glue:GetConnections"
+      ],
+      "get_crawlers": [
+        "glue:GetCrawlers"
+      ],
+      "get_data_catalog_encryption_settings": [
+        "glue:GetDataCatalogEncryptionSettings"
+      ],
+      "get_dev_endpoints": [
+        "glue:GetDevEndpoints"
+      ],
+      "get_jobs": [
+        "glue:GetJobs"
+      ],
+      "get_ml_transforms": [
+        "glue:GetMLTransforms"
+      ],
+      "get_resource_policy": [
+        "glue:GetResourcePolicy"
+      ],
+      "get_security_configuration": [
+        "glue:GetSecurityConfiguration"
+      ],
+      "get_tags": [
+        "glue:GetTags"
+      ]
+    },
+    "guardduty": {
+      "describe_organization_configuration": [
+        "guardduty:DescribeOrganizationConfiguration"
+      ],
+      "get_administrator_account": [
+        "guardduty:GetAdministratorAccount"
+      ],
+      "get_detector": [
+        "guardduty:GetDetector"
+      ],
+      "get_findings": [
+        "guardduty:GetFindings"
+      ],
+      "get_malware_protection_plan": [
+        "guardduty:GetMalwareProtectionPlan"
+      ],
+      "get_malware_scan_settings": [
+        "guardduty:GetMalwareScanSettings"
+      ],
+      "get_remaining_free_trial_days": [
+        "guardduty:GetRemainingFreeTrialDays"
+      ],
+      "get_usage_statistics": [
+        "guardduty:GetUsageStatistics"
+      ],
+      "list_detectors": [
+        "guardduty:ListDetectors"
+      ],
+      "list_findings": [
+        "guardduty:ListFindings"
+      ],
+      "list_members": [
+        "guardduty:ListMembers"
+      ]
+    },
+    "health": {
+      "describe_affected_accounts_for_organization": [
+        "health:DescribeAffectedAccountsForOrganization"
+      ],
+      "describe_events": [
+        "health:DescribeEvents"
+      ],
+      "describe_events_for_organization": [
+        "health:DescribeEventsForOrganization"
+      ],
+      "describe_health_service_status_for_organization": [
+        "health:DescribeHealthServiceStatusForOrganization"
+      ]
+    },
+    "iam": {
+      "generate_credential_report": [
+        "iam:GenerateCredentialReport"
+      ],
+      "get_account_authorization_details": [
+        "iam:GetAccountAuthorizationDetails"
+      ],
+      "get_account_password_policy": [
+        "iam:GetAccountPasswordPolicy"
+      ],
+      "get_account_summary": [
+        "iam:GetAccountSummary"
+      ],
+      "get_credential_report": [
+        "iam:GetCredentialReport"
+      ],
+      "get_group": [
+        "iam:GetGroup"
+      ],
+      "get_group_policy": [
+        "iam:GetGroupPolicy"
+      ],
+      "get_policy": [
+        "iam:GetPolicy"
+      ],
+      "get_policy_version": [
+        "iam:GetPolicyVersion"
+      ],
+      "get_role": [
+        "iam:GetRole"
+      ],
+      "get_role_policy": [
+        "iam:GetRolePolicy"
+      ],
+      "get_user": [
+        "iam:GetUser"
+      ],
+      "get_user_policy": [
+        "iam:GetUserPolicy"
+      ],
+      "list_attached_group_policies": [
+        "iam:ListAttachedGroupPolicies"
+      ],
+      "list_attached_role_policies": [
+        "iam:ListAttachedRolePolicies"
+      ],
+      "list_attached_user_policies": [
+        "iam:ListAttachedUserPolicies"
+      ],
+      "list_entities_for_policy": [
+        "iam:ListEntitiesForPolicy"
+      ],
+      "list_group_policies": [
+        "iam:ListGroupPolicies"
+      ],
+      "list_groups": [
+        "iam:ListGroups"
+      ],
+      "list_groups_for_user": [
+        "iam:ListGroupsForUser"
+      ],
+      "list_open_id_connect_providers": [
+        "iam:ListOpenIDConnectProviders"
+      ],
+      "list_organizations_features": [
+        "iam:ListOrganizationsFeatures"
+      ],
+      "list_policies": [
+        "iam:ListPolicies"
+      ],
+      "list_role_policies": [
+        "iam:ListRolePolicies"
+      ],
+      "list_role_tags": [
+        "iam:ListRoleTags"
+      ],
+      "list_roles": [
+        "iam:ListRoles"
+      ],
+      "list_saml_providers": [
+        "iam:ListSAMLProviders"
+      ],
+      "list_server_certificates": [
+        "iam:ListServerCertificates"
+      ],
+      "list_service_specific_credentials": [
+        "iam:ListServiceSpecificCredentials"
+      ],
+      "list_user_policies": [
+        "iam:ListUserPolicies"
+      ],
+      "list_user_tags": [
+        "iam:ListUserTags"
+      ],
+      "list_users": [
+        "iam:ListUsers"
+      ],
+      "list_virtual_mfa_devices": [
+        "iam:ListVirtualMFADevices"
+      ],
+      "set_security_token_service_preferences": [
+        "iam:SetSecurityTokenServicePreferences"
+      ],
+      "simulate_principal_policy": [
+        "iam:SimulatePrincipalPolicy"
+      ]
+    },
+    "identitystore": {
+      "list_users": [
+        "identitystore:ListUsers"
+      ]
+    },
+    "imagebuilder": {
+      "list_image_pipelines": [
+        "imagebuilder:ListImagePipelines"
+      ]
+    },
+    "inspector2": {
+      "batch_get_account_status": [
+        "inspector2:BatchGetAccountStatus"
+      ],
+      "describe_organization_configuration": [
+        "inspector2:DescribeOrganizationConfiguration"
+      ],
+      "list_coverage_statistics": [
+        "inspector2:ListCoverageStatistics"
+      ],
+      "list_filters": [
+        "inspector2:ListFilters"
+      ],
+      "list_finding_aggregations": [
+        "inspector2:ListFindingAggregations"
+      ],
+      "list_findings": [
+        "inspector2:ListFindings"
+      ],
+      "list_members": [
+        "inspector2:ListMembers"
+      ]
+    },
+    "kinesis": {
+      "describe_limits": [
+        "kinesis:DescribeLimits"
+      ],
+      "describe_stream_summary": [
+        "kinesis:DescribeStreamSummary"
+      ],
+      "get_resource_policy": [
+        "kinesis:GetResourcePolicy"
+      ],
+      "list_stream_consumers": [
+        "kinesis:ListStreamConsumers"
+      ],
+      "list_streams": [
+        "kinesis:ListStreams"
+      ],
+      "list_tags_for_stream": [
+        "kinesis:ListTagsForStream"
+      ]
+    },
+    "kms": {
+      "describe_custom_key_stores": [
+        "kms:DescribeCustomKeyStores"
+      ],
+      "describe_key": [
+        "kms:DescribeKey"
+      ],
+      "get_key_policy": [
+        "kms:GetKeyPolicy"
+      ],
+      "get_key_rotation_status": [
+        "kms:GetKeyRotationStatus"
+      ],
+      "list_aliases": [
+        "kms:ListAliases"
+      ],
+      "list_grants": [
+        "kms:ListGrants"
+      ],
+      "list_key_rotations": [
+        "kms:ListKeyRotations"
+      ],
+      "list_keys": [
+        "kms:ListKeys"
+      ],
+      "list_resource_tags": [
+        "kms:ListResourceTags"
+      ]
+    },
+    "lakeformation": {
+      "describe_lake_formation_identity_center_configuration": [
+        "lakeformation:DescribeLakeFormationIdentityCenterConfiguration"
+      ]
+    },
+    "lambda": {
+      "get_code_signing_config": [
+        "lambda:GetCodeSigningConfig"
+      ],
+      "get_function_code_signing_config": [
+        "lambda:GetFunctionCodeSigningConfig"
+      ],
+      "get_function_concurrency": [
+        "lambda:GetFunctionConcurrency"
+      ],
+      "get_function_configuration": [
+        "lambda:GetFunctionConfiguration"
+      ],
+      "get_function_event_invoke_config": [
+        "lambda:GetFunctionEventInvokeConfig"
+      ],
+      "get_policy": [
+        "lambda:GetPolicy"
+      ],
+      "list_code_signing_configs": [
+        "lambda:ListCodeSigningConfigs"
+      ],
+      "list_event_source_mappings": [
+        "lambda:ListEventSourceMappings"
+      ],
+      "list_function_url_configs": [
+        "lambda:ListFunctionUrlConfigs"
+      ],
+      "list_functions": [
+        "lambda:ListFunctions"
+      ],
+      "list_tags": [
+        "lambda:ListTags"
+      ]
+    },
+    "logs": {
+      "describe_account_policies": [
+        "logs:DescribeAccountPolicies"
+      ],
+      "describe_log_groups": [
+        "logs:DescribeLogGroups"
+      ],
+      "describe_metric_filters": [
+        "logs:DescribeMetricFilters"
+      ],
+      "describe_queries": [
+        "logs:DescribeQueries"
+      ],
+      "describe_resource_policies": [
+        "logs:DescribeResourcePolicies"
+      ],
+      "get_query_results": [
+        "logs:GetQueryResults"
+      ],
+      "list_log_anomaly_detectors": [
+        "logs:ListLogAnomalyDetectors"
+      ],
+      "list_tags_log_group": [
+        "logs:ListTagsLogGroup"
+      ],
+      "start_query": [
+        "logs:StartQuery"
+      ]
+    },
+    "macie2": {
+      "describe_buckets": [
+        "macie2:DescribeBuckets"
+      ],
+      "describe_organization_configuration": [
+        "macie2:DescribeOrganizationConfiguration"
+      ],
+      "get_automated_discovery_configuration": [
+        "macie2:GetAutomatedDiscoveryConfiguration"
+      ],
+      "get_finding_statistics": [
+        "macie2:GetFindingStatistics"
+      ],
+      "get_macie_session": [
+        "macie2:GetMacieSession"
+      ],
+      "list_findings": [
+        "macie2:ListFindings"
+      ]
+    },
+    "neptune": {
+      "describe_db_cluster_parameters": [
+        "rds:DescribeDBClusterParameters"
+      ],
+      "describe_db_cluster_snapshots": [
+        "rds:DescribeDBClusterSnapshots"
+      ],
+      "describe_db_parameters": [
+        "rds:DescribeDBParameters"
+      ]
+    },
+    "network-firewall": {
+      "describe_firewall": [
+        "network-firewall:DescribeFirewall"
+      ],
+      "describe_firewall_policy": [
+        "network-firewall:DescribeFirewallPolicy"
+      ],
+      "describe_logging_configuration": [
+        "network-firewall:DescribeLoggingConfiguration"
+      ],
+      "list_firewalls": [
+        "network-firewall:ListFirewalls"
+      ]
+    },
+    "oam": {
+      "get_sink_policy": [
+        "oam:GetSinkPolicy"
+      ],
+      "list_links": [
+        "oam:ListLinks"
+      ],
+      "list_sinks": [
+        "oam:ListSinks"
+      ]
+    },
+    "observabilityadmin": {
+      "get_centralization_rule_for_organization": [
+        "observabilityadmin:GetCentralizationRuleForOrganization"
+      ],
+      "get_telemetry_evaluation_status": [
+        "observabilityadmin:GetTelemetryEvaluationStatus"
+      ],
+      "get_telemetry_evaluation_status_for_organization": [
+        "observabilityadmin:GetTelemetryEvaluationStatusForOrganization"
+      ],
+      "list_centralization_rules_for_organization": [
+        "observabilityadmin:ListCentralizationRulesForOrganization"
+      ],
+      "list_telemetry_rules": [
+        "observabilityadmin:ListTelemetryRules"
+      ],
+      "list_telemetry_rules_for_organization": [
+        "observabilityadmin:ListTelemetryRulesForOrganization"
+      ]
+    },
+    "opensearch": {
+      "describe_domain": [
+        "es:DescribeDomain"
+      ],
+      "describe_domain_config": [
+        "es:DescribeDomainConfig"
+      ],
+      "list_domain_names": [
+        "es:ListDomainNames"
+      ],
+      "list_instance_type_details": [
+        "es:ListInstanceTypeDetails"
+      ],
+      "list_tags": [
+        "es:ListTags"
+      ],
+      "list_versions": [
+        "es:ListVersions"
+      ]
+    },
+    "organizations": {
+      "describe_organization": [
+        "organizations:DescribeOrganization"
+      ],
+      "describe_policy": [
+        "organizations:DescribePolicy"
+      ],
+      "list_accounts": [
+        "organizations:ListAccounts"
+      ],
+      "list_accounts_for_parent": [
+        "organizations:ListAccountsForParent"
+      ],
+      "list_aws_service_access_for_organization": [
+        "organizations:ListAWSServiceAccessForOrganization"
+      ],
+      "list_delegated_administrators": [
+        "organizations:ListDelegatedAdministrators"
+      ],
+      "list_delegated_services_for_account": [
+        "organizations:ListDelegatedServicesForAccount"
+      ],
+      "list_organizational_units_for_parent": [
+        "organizations:ListOrganizationalUnitsForParent"
+      ],
+      "list_policies": [
+        "organizations:ListPolicies"
+      ],
+      "list_roots": [
+        "organizations:ListRoots"
+      ],
+      "list_tags_for_resource": [
+        "organizations:ListTagsForResource"
+      ],
+      "list_targets_for_policy": [
+        "organizations:ListTargetsForPolicy"
+      ]
+    },
+    "ram": {
+      "get_resource_share_associations": [
+        "ram:GetResourceShareAssociations"
+      ],
+      "get_resource_shares": [
+        "ram:GetResourceShares"
+      ]
+    },
+    "rbin": {
+      "get_rule": [
+        "rbin:GetRule"
+      ],
+      "list_rules": [
+        "rbin:ListRules"
+      ]
+    },
+    "rds": {
+      "describe_certificates": [
+        "rds:DescribeCertificates"
+      ],
+      "describe_db_cluster_parameters": [
+        "rds:DescribeDBClusterParameters"
+      ],
+      "describe_db_cluster_snapshot_attributes": [
+        "rds:DescribeDBClusterSnapshotAttributes"
+      ],
+      "describe_db_cluster_snapshots": [
+        "rds:DescribeDBClusterSnapshots"
+      ],
+      "describe_db_clusters": [
+        "rds:DescribeDBClusters"
+      ],
+      "describe_db_engine_versions": [
+        "rds:DescribeDBEngineVersions"
+      ],
+      "describe_db_instance_automated_backups": [
+        "rds:DescribeDBInstanceAutomatedBackups"
+      ],
+      "describe_db_instances": [
+        "rds:DescribeDBInstances"
+      ],
+      "describe_db_major_engine_versions": [
+        "rds:DescribeDBMajorEngineVersions"
+      ],
+      "describe_db_parameters": [
+        "rds:DescribeDBParameters"
+      ],
+      "describe_db_recommendations": [
+        "rds:DescribeDBRecommendations"
+      ],
+      "describe_db_snapshot_attributes": [
+        "rds:DescribeDBSnapshotAttributes"
+      ],
+      "describe_db_snapshots": [
+        "rds:DescribeDBSnapshots"
+      ],
+      "describe_event_subscriptions": [
+        "rds:DescribeEventSubscriptions"
+      ],
+      "describe_events": [
+        "rds:DescribeEvents"
+      ],
+      "describe_global_clusters": [
+        "rds:DescribeGlobalClusters"
+      ],
+      "describe_option_groups": [
+        "rds:DescribeOptionGroups"
+      ],
+      "describe_orderable_db_instance_options": [
+        "rds:DescribeOrderableDBInstanceOptions"
+      ]
+    },
+    "redshift": {
+      "describe_cluster_parameters": [
+        "redshift:DescribeClusterParameters"
+      ],
+      "describe_clusters": [
+        "redshift:DescribeClusters"
+      ],
+      "describe_event_subscriptions": [
+        "redshift:DescribeEventSubscriptions"
+      ],
+      "describe_events": [
+        "redshift:DescribeEvents"
+      ],
+      "describe_logging_status": [
+        "redshift:DescribeLoggingStatus"
+      ],
+      "describe_tags": [
+        "redshift:DescribeTags"
+      ],
+      "list_recommendations": [
+        "redshift:ListRecommendations"
+      ]
+    },
+    "resiliencehub": {
+      "describe_app": [
+        "resiliencehub:DescribeApp"
+      ],
+      "list_app_assessments": [
+        "resiliencehub:ListAppAssessments"
+      ],
+      "list_apps": [
+        "resiliencehub:ListApps"
+      ],
+      "list_resiliency_policies": [
+        "resiliencehub:ListResiliencyPolicies"
+      ]
+    },
+    "resource-explorer-2": {
+      "get_index": [
+        "resource-explorer-2:GetIndex"
+      ],
+      "list_indexes": [
+        "resource-explorer-2:ListIndexes"
+      ]
+    },
+    "resourcegroupstaggingapi": {
+      "get_resources": [
+        "tag:GetResources"
+      ],
+      "get_tag_keys": [
+        "tag:GetTagKeys"
+      ],
+      "get_tag_values": [
+        "tag:GetTagValues"
+      ]
+    },
+    "rolesanywhere": {
+      "list_crls": [
+        "rolesanywhere:ListCrls"
+      ],
+      "list_profiles": [
+        "rolesanywhere:ListProfiles"
+      ],
+      "list_trust_anchors": [
+        "rolesanywhere:ListTrustAnchors"
+      ]
+    },
+    "route53": {
+      "get_dnssec": [
+        "route53:GetDNSSEC"
+      ],
+      "get_hosted_zone": [
+        "route53:GetHostedZone"
+      ],
+      "list_health_checks": [
+        "route53:ListHealthChecks"
+      ],
+      "list_hosted_zones": [
+        "route53:ListHostedZones"
+      ],
+      "list_query_logging_configs": [
+        "route53:ListQueryLoggingConfigs"
+      ],
+      "list_resource_record_sets": [
+        "route53:ListResourceRecordSets"
+      ]
+    },
+    "route53-recovery-control-config": {
+      "list_clusters": [
+        "route53-recovery-control-config:ListClusters"
+      ]
+    },
+    "route53domains": {
+      "get_domain_detail": [
+        "route53domains:GetDomainDetail"
+      ],
+      "list_domains": [
+        "route53domains:ListDomains"
+      ]
+    },
+    "route53resolver": {
+      "list_firewall_domain_lists": [
+        "route53resolver:ListFirewallDomainLists"
+      ],
+      "list_firewall_rule_group_associations": [
+        "route53resolver:ListFirewallRuleGroupAssociations"
+      ],
+      "list_firewall_rules": [
+        "route53resolver:ListFirewallRules"
+      ],
+      "list_resolver_dnssec_configs": [
+        "route53resolver:ListResolverDnssecConfigs"
+      ],
+      "list_resolver_query_log_config_associations": [
+        "route53resolver:ListResolverQueryLogConfigAssociations"
+      ],
+      "list_resolver_query_log_configs": [
+        "route53resolver:ListResolverQueryLogConfigs"
+      ]
+    },
+    "s3": {
+      "get_bucket_accelerate_configuration": [
+        "s3:GetAccelerateConfiguration"
+      ],
+      "get_bucket_acl": [
+        "s3:GetBucketAcl"
+      ],
+      "get_bucket_default_storage_class": [
+        "s3:GetBucketDefaultStorageClass"
+      ],
+      "get_bucket_encryption": [
+        "s3:GetEncryptionConfiguration"
+      ],
+      "get_bucket_lifecycle": [
+        "s3:GetLifecycleConfiguration"
+      ],
+      "get_bucket_lifecycle_configuration": [
+        "s3:GetLifecycleConfiguration"
+      ],
+      "get_bucket_location": [
+        "s3:GetBucketLocation"
+      ],
+      "get_bucket_logging": [
+        "s3:GetBucketLogging"
+      ],
+      "get_bucket_notification_configuration": [
+        "s3:GetBucketNotification"
+      ],
+      "get_bucket_ownership_controls": [
+        "s3:GetBucketOwnershipControls"
+      ],
+      "get_bucket_policy": [
+        "s3:GetBucketPolicy"
+      ],
+      "get_bucket_replication": [
+        "s3:GetReplicationConfiguration"
+      ],
+      "get_bucket_tagging": [
+        "s3:GetBucketTagging"
+      ],
+      "get_bucket_versioning": [
+        "s3:GetBucketVersioning"
+      ],
+      "get_object_lock_configuration": [
+        "s3:GetBucketObjectLockConfiguration"
+      ],
+      "get_public_access_block": [
+        "s3:GetBucketPublicAccessBlock"
+      ],
+      "head_bucket": [
+        "s3:ListBucket"
+      ],
+      "list_bucket_metrics_configurations": [
+        "s3:GetMetricsConfiguration"
+      ],
+      "list_buckets": [
+        "s3:ListAllMyBuckets"
+      ],
+      "list_objects_v2": [
+        "s3:GetObjectAcl",
+        "s3:ListBucket"
+      ]
+    },
+    "s3control": {
+      "get_access_grants_instance": [
+        "s3:GetAccessGrantsInstance"
+      ],
+      "get_access_point": [
+        "s3:GetAccessPoint"
+      ],
+      "get_access_point_policy_status": [
+        "s3:GetAccessPointPolicyStatus"
+      ],
+      "get_public_access_block": [
+        "s3:GetBucketPublicAccessBlock"
+      ],
+      "list_access_points": [
+        "s3:ListAccessPoints"
+      ],
+      "list_multi_region_access_points": [
+        "s3:ListMultiRegionAccessPoints"
+      ],
+      "list_storage_lens_configurations": [
+        "s3:ListStorageLensConfigurations"
+      ]
+    },
+    "sagemaker": {
+      "describe_domain": [
+        "sagemaker:DescribeDomain"
+      ],
+      "describe_endpoint": [
+        "sagemaker:DescribeEndpoint"
+      ],
+      "describe_endpoint_config": [
+        "sagemaker:DescribeEndpointConfig"
+      ],
+      "describe_feature_group": [
+        "sagemaker:DescribeFeatureGroup"
+      ],
+      "describe_hyper_parameter_tuning_job": [
+        "sagemaker:DescribeHyperParameterTuningJob"
+      ],
+      "describe_model": [
+        "sagemaker:DescribeModel"
+      ],
+      "describe_notebook_instance": [
+        "sagemaker:DescribeNotebookInstance"
+      ],
+      "describe_notebook_instance_lifecycle_config": [
+        "sagemaker:DescribeNotebookInstanceLifecycleConfig"
+      ],
+      "describe_processing_job": [
+        "sagemaker:DescribeProcessingJob"
+      ],
+      "describe_training_job": [
+        "sagemaker:DescribeTrainingJob"
+      ],
+      "list_domains": [
+        "sagemaker:ListDomains"
+      ],
+      "list_endpoint_configs": [
+        "sagemaker:ListEndpointConfigs"
+      ],
+      "list_endpoints": [
+        "sagemaker:ListEndpoints"
+      ],
+      "list_feature_groups": [
+        "sagemaker:ListFeatureGroups"
+      ],
+      "list_hyper_parameter_tuning_jobs": [
+        "sagemaker:ListHyperParameterTuningJobs"
+      ],
+      "list_model_package_groups": [
+        "sagemaker:ListModelPackageGroups"
+      ],
+      "list_model_packages": [
+        "sagemaker:ListModelPackages"
+      ],
+      "list_models": [
+        "sagemaker:ListModels"
+      ],
+      "list_monitoring_schedules": [
+        "sagemaker:ListMonitoringSchedules"
+      ],
+      "list_notebook_instances": [
+        "sagemaker:ListNotebookInstances"
+      ],
+      "list_processing_jobs": [
+        "sagemaker:ListProcessingJobs"
+      ],
+      "list_tags": [
+        "sagemaker:ListTags"
+      ],
+      "list_training_jobs": [
+        "sagemaker:ListTrainingJobs"
+      ]
+    },
+    "schemas": {
+      "list_discoverers": [
+        "schemas:ListDiscoverers"
+      ]
+    },
+    "secretsmanager": {
+      "describe_secret": [
+        "secretsmanager:DescribeSecret"
+      ],
+      "get_resource_policy": [
+        "secretsmanager:GetResourcePolicy"
+      ],
+      "list_secrets": [
+        "secretsmanager:ListSecrets"
+      ]
+    },
+    "security-ir": {
+      "get_membership": [
+        "security-ir:GetMembership"
+      ],
+      "list_memberships": [
+        "security-ir:ListMemberships"
+      ]
+    },
+    "securityhub": {
+      "describe_hub": [
+        "securityhub:DescribeHub"
+      ],
+      "describe_organization_configuration": [
+        "securityhub:DescribeOrganizationConfiguration"
+      ],
+      "describe_security_hub_v2": [
+        "securityhub:DescribeSecurityHubV2"
+      ],
+      "describe_standards_controls": [
+        "securityhub:DescribeStandardsControls"
+      ],
+      "get_administrator_account": [
+        "securityhub:GetAdministratorAccount"
+      ],
+      "get_enabled_standards": [
+        "securityhub:GetEnabledStandards"
+      ],
+      "get_finding_aggregator": [
+        "securityhub:GetFindingAggregator"
+      ],
+      "get_finding_statistics_v2": [
+        "securityhub:GetAdhocInsightResults"
+      ],
+      "get_findings": [
+        "securityhub:GetFindings"
+      ],
+      "list_automation_rules": [
+        "securityhub:ListAutomationRules"
+      ],
+      "list_configuration_policy_associations": [
+        "securityhub:ListConfigurationPolicyAssociations"
+      ],
+      "list_enabled_products_for_import": [
+        "securityhub:ListEnabledProductsForImport"
+      ],
+      "list_finding_aggregators": [
+        "securityhub:ListFindingAggregators"
+      ]
+    },
+    "service-quotas": {
+      "get_aws_default_service_quota": [
+        "servicequotas:GetAWSDefaultServiceQuota"
+      ],
+      "get_service_quota": [
+        "servicequotas:GetServiceQuota"
+      ],
+      "list_service_quotas": [
+        "servicequotas:ListServiceQuotas"
+      ]
+    },
+    "shield": {
+      "describe_emergency_contact_settings": [
+        "shield:DescribeEmergencyContactSettings"
+      ],
+      "describe_protection": [
+        "shield:DescribeProtection"
+      ],
+      "describe_subscription": [
+        "shield:DescribeSubscription"
+      ],
+      "get_subscription_state": [
+        "shield:GetSubscriptionState"
+      ],
+      "list_protections": [
+        "shield:ListProtections"
+      ]
+    },
+    "signer": {
+      "get_signing_profile": [
+        "signer:GetSigningProfile"
+      ],
+      "list_signing_profiles": [
+        "signer:ListSigningProfiles"
+      ]
+    },
+    "sns": {
+      "get_data_protection_policy": [
+        "sns:GetDataProtectionPolicy"
+      ],
+      "get_platform_application_attributes": [
+        "sns:GetPlatformApplicationAttributes"
+      ],
+      "get_sms_attributes": [
+        "sns:GetSMSAttributes"
+      ],
+      "get_subscription_attributes": [
+        "sns:GetSubscriptionAttributes"
+      ],
+      "get_topic_attributes": [
+        "sns:GetTopicAttributes"
+      ],
+      "list_platform_applications": [
+        "sns:ListPlatformApplications"
+      ],
+      "list_subscriptions_by_topic": [
+        "sns:ListSubscriptionsByTopic"
+      ],
+      "list_tags_for_resource": [
+        "sns:ListTagsForResource"
+      ],
+      "list_topics": [
+        "sns:ListTopics"
+      ]
+    },
+    "sqs": {
+      "get_queue_attributes": [
+        "sqs:GetQueueAttributes"
+      ],
+      "get_queue_url": [
+        "sqs:GetQueueUrl"
+      ],
+      "list_queue_tags": [
+        "sqs:ListQueueTags"
+      ],
+      "list_queues": [
+        "sqs:ListQueues"
+      ]
+    },
+    "ssm": {
+      "describe_association": [
+        "ssm:DescribeAssociation"
+      ],
+      "describe_document_permission": [
+        "ssm:DescribeDocumentPermission"
+      ],
+      "describe_instance_information": [
+        "ssm:DescribeInstanceInformation"
+      ],
+      "describe_instance_patch_states": [
+        "ssm:DescribeInstancePatchStates"
+      ],
+      "describe_maintenance_window_tasks": [
+        "ssm:DescribeMaintenanceWindowTasks"
+      ],
+      "describe_maintenance_windows": [
+        "ssm:DescribeMaintenanceWindows"
+      ],
+      "describe_parameters": [
+        "ssm:DescribeParameters"
+      ],
+      "get_document": [
+        "ssm:GetDocument"
+      ],
+      "get_maintenance_window_task": [
+        "ssm:GetMaintenanceWindowTask"
+      ],
+      "get_parameter": [
+        "ssm:GetParameter"
+      ],
+      "get_parameters_by_path": [
+        "ssm:GetParametersByPath"
+      ],
+      "get_service_setting": [
+        "ssm:GetServiceSetting"
+      ],
+      "list_associations": [
+        "ssm:ListAssociations"
+      ],
+      "list_documents": [
+        "ssm:ListDocuments"
+      ],
+      "list_inventory_entries": [
+        "ssm:ListInventoryEntries"
+      ],
+      "list_tags_for_resource": [
+        "ssm:ListTagsForResource"
+      ]
+    },
+    "ssm-quicksetup": {
+      "list_configuration_managers": [
+        "ssm-quicksetup:ListConfigurationManagers"
+      ]
+    },
+    "sso-admin": {
+      "describe_permission_set": [
+        "sso:DescribePermissionSet"
+      ],
+      "get_inline_policy_for_permission_set": [
+        "sso:GetInlinePolicyForPermissionSet"
+      ],
+      "list_account_assignments": [
+        "sso:ListAccountAssignments"
+      ],
+      "list_accounts_for_provisioned_permission_set": [
+        "sso:ListAccountsForProvisionedPermissionSet"
+      ],
+      "list_application_providers": [
+        "sso:ListApplicationProviders"
+      ],
+      "list_applications": [
+        "sso:ListApplications"
+      ],
+      "list_instances": [
+        "sso:ListInstances"
+      ],
+      "list_managed_policies_in_permission_set": [
+        "sso:ListManagedPoliciesInPermissionSet"
+      ],
+      "list_permission_sets": [
+        "sso:ListPermissionSets"
+      ],
+      "list_trusted_token_issuers": [
+        "sso:ListTrustedTokenIssuers"
+      ]
+    },
+    "stepfunctions": {
+      "describe_state_machine": [
+        "states:DescribeStateMachine"
+      ],
+      "list_executions": [
+        "states:ListExecutions"
+      ],
+      "list_state_machines": [
+        "states:ListStateMachines"
+      ],
+      "list_tags_for_resource": [
+        "states:ListTagsForResource"
+      ],
+      "validate_state_machine_definition": [
+        "states:ValidateStateMachineDefinition"
+      ]
+    },
+    "sts": {
+      "assume_role": [
+        "sts:AssumeRole"
+      ],
+      "get_caller_identity": [
+        "sts:GetCallerIdentity"
+      ]
+    },
+    "support": {
+      "describe_severity_levels": [
+        "support:DescribeSeverityLevels"
+      ]
+    },
+    "transfer": {
+      "describe_server": [
+        "transfer:DescribeServer"
+      ],
+      "list_servers": [
+        "transfer:ListServers"
+      ]
+    },
+    "trustedadvisor": {
+      "get_recommendation": [
+        "trustedadvisor:GetRecommendation"
+      ],
+      "list_recommendations": [
+        "trustedadvisor:ListRecommendations"
+      ]
+    },
+    "verifiedpermissions": {
+      "get_policy_store": [
+        "verifiedpermissions:GetPolicyStore"
+      ],
+      "get_schema": [
+        "verifiedpermissions:GetSchema"
+      ],
+      "list_policy_stores": [
+        "verifiedpermissions:ListPolicyStores"
+      ]
+    },
+    "vpc-lattice": {
+      "get_auth_policy": [
+        "vpc-lattice:GetAuthPolicy"
+      ],
+      "get_service": [
+        "vpc-lattice:GetService"
+      ],
+      "get_service_network": [
+        "vpc-lattice:GetServiceNetwork"
+      ],
+      "list_access_log_subscriptions": [
+        "vpc-lattice:ListAccessLogSubscriptions"
+      ],
+      "list_service_network_service_associations": [
+        "vpc-lattice:ListServiceNetworkServiceAssociations"
+      ],
+      "list_service_networks": [
+        "vpc-lattice:ListServiceNetworks"
+      ],
+      "list_services": [
+        "vpc-lattice:ListServices"
+      ],
+      "list_tags_for_resource": [
+        "vpc-lattice:ListTagsForResource"
+      ]
+    },
+    "wafv2": {
+      "describe_managed_rule_group": [
+        "wafv2:DescribeManagedRuleGroup"
+      ],
+      "get_ip_set": [
+        "wafv2:GetIPSet"
+      ],
+      "get_logging_configuration": [
+        "wafv2:GetLoggingConfiguration"
+      ],
+      "get_regex_pattern_set": [
+        "wafv2:GetRegexPatternSet"
+      ],
+      "get_rule_group": [
+        "wafv2:GetRuleGroup"
+      ],
+      "get_web_acl": [
+        "wafv2:GetWebACL"
+      ],
+      "get_web_acl_for_resource": [
+        "wafv2:GetWebACLForResource"
+      ],
+      "list_available_managed_rule_group_versions": [
+        "wafv2:ListAvailableManagedRuleGroupVersions"
+      ],
+      "list_ip_sets": [
+        "wafv2:ListIPSets"
+      ],
+      "list_regex_pattern_sets": [
+        "wafv2:ListRegexPatternSets"
+      ],
+      "list_resources_for_web_acl": [
+        "wafv2:ListResourcesForWebACL"
+      ],
+      "list_rule_groups": [
+        "wafv2:ListRuleGroups"
+      ],
+      "list_tags_for_resource": [
+        "wafv2:ListTagsForResource"
+      ],
+      "list_web_acls": [
+        "wafv2:ListWebACLs"
+      ]
+    },
+    "wellarchitected": {
+      "create_milestone": [
+        "wellarchitected:CreateMilestone"
+      ],
+      "create_workload": [
+        "wellarchitected:CreateWorkload"
+      ],
+      "get_answer": [
+        "wellarchitected:GetAnswer"
+      ],
+      "get_lens_review": [
+        "wellarchitected:GetLensReview"
+      ],
+      "get_lens_review_report": [
+        "wellarchitected:GetLensReviewReport"
+      ],
+      "list_answers": [
+        "wellarchitected:ListAnswers"
+      ],
+      "list_milestones": [
+        "wellarchitected:ListMilestones"
+      ],
+      "list_workloads": [
+        "wellarchitected:ListWorkloads"
+      ],
+      "update_answer": [
+        "wellarchitected:UpdateAnswer"
+      ]
+    },
+    "xray": {
+      "get_sampling_rules": [
+        "xray:GetSamplingRules"
+      ]
+    }
+  },
+  "retrieved": "2026-12-23",
+  "source": "https://servicereference.us-east-1.amazonaws.com/"
+}

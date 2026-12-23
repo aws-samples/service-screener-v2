@@ -119,7 +119,8 @@
                 "securityhub.shubNotEnabled",
                 "securityhub.shubNoStandardsEnabled",
                 "securityhub.shubCISStandardDisabled",
-                "securityhub.shubAutoEnableControlsDisabled"
+                "securityhub.shubAutoEnableControlsDisabled",
+                "config.configRecorderNotServiceLinkedRole"
             ]
         },
         "EC2.": {
@@ -169,7 +170,9 @@
             "16": [
                 "iam.passwordPolicyReuse"
             ],
-            "18": [],
+            "18": [
+                "iam.noSupportRole"
+            ],
             "22": [
                 "iam.consoleLastAccess45",
                 "iam.consoleLastAccess90",

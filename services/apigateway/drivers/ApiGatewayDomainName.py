@@ -30,3 +30,14 @@ class ApiGatewayDomainName(Evaluator):
             self.results['MinTLSVersion'] = [-1, securityPolicy]
 
         return
+
+    def _checkPostQuantumTLS(self):
+        ## Prowler: apigateway_domain_name_pqc_tls_enabled. Prowler allows three
+        ## *_PQ_2025_09 policies; every policy AWS names with a '_PQ_' part
+        ## (FIPS and Ext2 variants included) negotiates hybrid post-quantum key
+        ## exchange, so match on that part instead of a fixed list.
+        securityPolicy = self.domainName.get('securityPolicy') or '<none>'
+        if '_PQ_' in securityPolicy:
+            self.results['PostQuantumTLS'] = [1, securityPolicy]
+        else:
+            self.results['PostQuantumTLS'] = [-1, securityPolicy]

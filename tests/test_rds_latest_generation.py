@@ -97,3 +97,26 @@ def test_latest_generation_same_for_every_hash_seed():
     got = json.loads(seen.pop())
     assert got == {'db.m5.large': [-1, 'db.m5.large'], 'db.m6g.large': [-1, 'db.m6g.large'],
                    'db.m7g.large': None}
+
+
+@pytest.mark.parametrize('code, want', [
+    ('InvalidParameterCombination', [-1, '**DEPRECIATED**db.m5.large']),
+    ('AccessDenied', [-1, '_ERROR_']),
+])
+def test_orderable_read_error_keeps_deprecated_verdict(code, want, monkeypatch):
+    # The '**DEPRECIATED**' result used to be overwritten by '_ERROR_' on the next line.
+    import botocore.exceptions
+    real = _rds
+
+    def failing(orderable):
+        rds = real(orderable)
+        rds.describe_orderable_db_instance_options.side_effect = botocore.exceptions.ClientError(
+            {'Error': {'Code': code, 'Message': 'x'}}, 'DescribeOrderableDBInstanceOptions')
+        return rds
+    monkeypatch.setattr(sys.modules[__name__], '_rds', failing)
+    assert _run('db.m5.large', ORDERABLE, monkeypatch) == want
+
+
+def test_family_not_in_orderable_list_does_not_raise(monkeypatch):
+    # db.x2g is not offered for this engine version: used to raise KeyError 'x'.
+    assert _run('db.x2g.large', ORDERABLE, monkeypatch) is None

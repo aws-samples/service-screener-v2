@@ -3,7 +3,8 @@ import boto3
 
 from utils.Config import Config
 from services.Evaluator import Evaluator
-from services.cloudtrail.drivers.CloudtrailHelper import selectorCoverage, errCode, trailStatus, trailEventSelectors
+from services.cloudtrail.drivers.CloudtrailHelper import selectorCoverage, errCode, trailStatus, trailEventSelectors, \
+    ownedBucketNames
 
 class CloudtrailCommon(Evaluator):
     def __init__(self, trail, ctClient, snsClient, s3Client):
@@ -142,6 +143,66 @@ class CloudtrailCommon(Evaluator):
             except botocore.exceptions.ClientError as e:
                 if e.response['Error']['Code'] ==  'NoSuchLifecycleConfiguration':
                     self.results['EnableTrailS3BucketLifecycle'] = [-1, 'Off']
+
+    ## Evidence retention: 3 years, in COMPLIANCE mode (no one, root included,
+    ## can shorten it). 3 x 365 days; Years and Days are the two S3 forms.
+    EVIDENCE_RETENTION_DAYS = 3 * 365
+
+    def _checkTrailBucketObjectLock(self):
+        """trailBucketObjectLockWeak: the trail's S3 bucket (same account only)
+        should keep log files under S3 Object Lock in COMPLIANCE mode with a
+        default retention of at least 3 years. Reads the bucket's Object Lock
+        configuration only (no objects)."""
+        key = 'trailBucketObjectLockWeak'
+        bucket = self.trailInfo.get('S3BucketName')
+        if not bucket:
+            return
+
+        owned, code = ownedBucketNames(self.s3Client)
+        if owned is None:
+            self.results[key] = [0, 'Unable to evaluate bucket {} ({})'.format(bucket, code)]
+            return
+        if bucket not in owned:
+            self.results[key] = [0, 'Bucket {} is in another account; check its Object Lock there'.format(bucket)]
+            return
+
+        try:
+            resp = self._bucketRead('get_object_lock_configuration', bucket)
+        except botocore.exceptions.ClientError as e:
+            c = errCode(e)
+            if c == 'ObjectLockConfigurationNotFoundError':
+                self.results[key] = [-1, 'Bucket {}: Object Lock is off'.format(bucket)]
+            else:
+                self.results[key] = [0, 'Unable to evaluate bucket {} ({})'.format(bucket, c)]
+            return
+
+        cfg = resp.get('ObjectLockConfiguration') or {}
+        if cfg.get('ObjectLockEnabled') != 'Enabled':
+            self.results[key] = [-1, 'Bucket {}: Object Lock is off'.format(bucket)]
+            return
+
+        ret = (cfg.get('Rule') or {}).get('DefaultRetention') or {}
+        if not ret:
+            self.results[key] = [-1, 'Bucket {}: Object Lock is on but has no default retention, '
+                                     'so new log files are not locked'.format(bucket)]
+            return
+
+        mode = ret.get('Mode')
+        if ret.get('Years') is not None:
+            days, period = ret['Years'] * 365, '{} year(s)'.format(ret['Years'])
+        else:
+            days = ret.get('Days') or 0
+            period = '{} day(s)'.format(days)
+
+        weak = []
+        if mode != 'COMPLIANCE':
+            weak.append('mode is {} (users with s3:BypassGovernanceRetention can delete logs)'.format(mode))
+        if days < self.EVIDENCE_RETENTION_DAYS:
+            weak.append('default retention {} is under 3 years'.format(period))
+        if weak:
+            self.results[key] = [-1, 'Bucket {}: {}'.format(bucket, '; '.join(weak))]
+        else:
+            self.results[key] = [1, 'Bucket {}: COMPLIANCE mode, {}'.format(bucket, period)]
 
     def _checkKMSPolicySourceArn(self):
         """

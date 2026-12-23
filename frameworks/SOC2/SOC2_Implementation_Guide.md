@@ -19,13 +19,13 @@ This guide provides step-by-step instructions for implementing the SOC2 framewor
 ### Step 1: Run the SOC2 Framework Assessment
 
 ```bash
-screener --regions YOUR_REGION --beta 1 --frameworks SOC2
+screener --regions YOUR_REGION --frameworks SOC2
 ```
 
 For multiple regions:
 
 ```bash
-screener --regions us-east-1,us-west-2 --beta 1 --frameworks SOC2
+screener --regions us-east-1,us-west-2 --frameworks SOC2
 ```
 
 ### Step 2: Review the Assessment Results

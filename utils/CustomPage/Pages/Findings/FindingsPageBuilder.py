@@ -1,6 +1,7 @@
 import json
 import os
 from html import escape
+from services.PageBuilder import escapeFindingValue
 from utils.CustomPage.CustomPageBuilder import CustomPageBuilder
 from utils.Config import Config
 import openpyxl
@@ -86,6 +87,9 @@ class FindingsPageBuilder(CustomPageBuilder):
             tableHTMLList.append("<th>" + escape(str(title)) + "</th>")
         tableHTMLList.append("</tr></thead>")
         
+        # Sheet column of ResourceID; columnTitles starts with the added 'Service'.
+        resourceCol = columnTitles.index('ResourceID') if 'ResourceID' in columnTitles else None
+
         tableHTMLList.append("<tbody>")
         for sheetName in wb.sheetnames:
             if sheetName not in self.SHEETS_TO_SKIP:
@@ -105,7 +109,10 @@ class FindingsPageBuilder(CustomPageBuilder):
                     
                     tableHTMLList.append("<tr><td>" + escape(str(sheetName)) + "</td>")
                     for j in range (1, ws.max_column + 1):
-                        tableHTMLList.append("<td>" + escape(str(ws.cell(row=i, column=j).value)) + "</td>")
+                        value = ws.cell(row=i, column=j).value
+                        # ResourceID: a bare <b> (the IAM root user) stays bold, not text.
+                        cell = escapeFindingValue(value) if j == resourceCol else escape(str(value))
+                        tableHTMLList.append("<td>" + cell + "</td>")
                     tableHTMLList.append("</tr>")
         
         tableHTMLList.append("</tbody></table>")

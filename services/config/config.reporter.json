@@ -34,7 +34,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/config/latest/developerguide/select-resources.html"
 	},
 	"configDeliveryChannelMissing": {
-		"category": "OS",
+		"category": "O",
 		"^description": "{$COUNT} region(s) have no AWS Config delivery channel. The delivery channel is what writes configuration snapshots and configuration history to an S3 bucket; without it the configuration recorder cannot be started at all, and there is no durable, exportable copy of the configuration history outside the AWS Config console for auditors or for long-term retention.",
 		"shortDesc": "Create an AWS Config delivery channel to an S3 bucket",
 		"criticality": "H",
@@ -85,7 +85,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/config/latest/developerguide/manage-delivery-channel.html"
 	},
 	"configRecorderLastStatusFailed": {
-		"category": "RS",
+		"category": "R",
 		"^description": "{$COUNT} region(s) have a configuration recorder whose lastStatus is FAILURE. The recorder is configured but is not successfully delivering, so the configuration history is incomplete or stale even though AWS Config appears enabled. The usual causes are an IAM service role that has lost permission, a delivery-channel S3 bucket that was deleted or whose bucket policy no longer allows config.amazonaws.com, or a KMS key that the role can no longer use. Read lastErrorCode and lastErrorMessage from describe-configuration-recorder-status to identify which.",
 		"shortDesc": "Fix the failing AWS Config recorder delivery",
 		"criticality": "H",
@@ -136,7 +136,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/config/latest/developerguide/remediation.html"
 	},
 	"configNoRetentionPolicy": {
-		"category": "CO",
+		"category": "C",
 		"^description": "{$COUNT} region(s) have no AWS Config retention configuration, so configuration item history is kept for the AWS default period rather than a period you have chosen deliberately. Setting a retention configuration makes the retention window explicit and auditable: shorten it to reduce storage cost where a long history has no value, or lengthen it (up to 2557 days, about 7 years) where an audit or regulatory obligation requires it. AWS Config supports one retention configuration per account per region.",
 		"shortDesc": "Set an explicit AWS Config retention period",
 		"criticality": "L",
@@ -168,7 +168,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/config/latest/developerguide/aggregate-data.html"
 	},
 	"configNoRemediationActions": {
-		"category": "OS",
+		"category": "O",
 		"^description": "{$COUNT} region(s) have AWS Config rules reporting NON_COMPLIANT with no remediation configuration attached to those rules. Attaching an SSM Automation document to a rule lets AWS Config correct the drift itself, either automatically or on approval, which closes the loop between detection and correction and removes the manual step that findings usually die at. Rules that are currently compliant are not reported by this check.",
 		"shortDesc": "Attach remediation actions to failing AWS Config rules",
 		"criticality": "L",
@@ -252,5 +252,22 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/config/latest/developerguide/setup-autoremediation.html"
+	},
+	"configRecorderNotServiceLinkedRole": {
+		"category": "S",
+		"^description": "The AWS Config recorder in {$COUNT} region(s) uses a custom IAM role instead of the AWSServiceRoleForConfig service-linked role. A custom role can drift, lose permissions or be edited by other users, which silently stops resource recording. The service-linked role is managed by AWS Config and always has the permissions it needs.",
+		"shortDesc": "Use AWSServiceRoleForConfig for the recorder",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"ref": [
+			"[Using service-linked roles for AWS Config]<https://docs.aws.amazon.com/config/latest/developerguide/using-service-linked-roles.html>",
+			"[Security Hub control Config.1]<https://docs.aws.amazon.com/securityhub/latest/userguide/config-controls.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/config/latest/developerguide/using-service-linked-roles.html"
 	}
 }

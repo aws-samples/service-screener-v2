@@ -66,7 +66,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/eks/latest/userguide/enable-kms.html"
 	},
 	"eksClusterLogging": {
-		"category": "OS",
+		"category": "O",
 		"^description": "EKS cluster logging: {$COUNT} of your clusters have disabled control plane logging. Enable control plane logging for better monitoring.",
 		"shortDesc": "EKS cluster logging disabled",
 		"criticality": "L",
@@ -379,5 +379,54 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/eks/latest/userguide/create-managed-node-group.html"
+	},
+	"eksDeletionProtectionDisabled": {
+		"category": "R",
+		"^description": "{$COUNT} EKS cluster(s) have deletion protection turned off. One DeleteCluster call removes the control plane and everything running on it. Turn on deletion protection for clusters you cannot lose.",
+		"shortDesc": "Turn on EKS deletion protection",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"ref": [
+			"[Protect EKS clusters from accidental deletion]<https://docs.aws.amazon.com/eks/latest/userguide/deletion-protection.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/eks/latest/userguide/deletion-protection.html"
+	},
+	"eksNoClusterSecurityGroup": {
+		"category": "S",
+		"^description": "{$COUNT} EKS cluster(s) have no cluster security group. The cluster security group controls traffic between the control plane and the nodes; without it there is no network boundary EKS manages for the cluster. Recreate the cluster or attach a security group that allows only the required traffic.",
+		"shortDesc": "Use an EKS cluster security group",
+		"criticality": "H",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[View Amazon EKS security group requirements for clusters]<https://docs.aws.amazon.com/eks/latest/userguide/sec-group-reqs.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/eks/latest/userguide/sec-group-reqs.html"
+	},
+	"eksVpcCniNetworkPolicyDisabled": {
+		"category": "S",
+		"^description": "{$COUNT} EKS cluster(s) run the managed Amazon VPC CNI add-on with enableNetworkPolicy set to false. Kubernetes NetworkPolicy objects then have no effect, and every pod can reach every other pod. Set enableNetworkPolicy to true in the add-on configuration. Ignore this if Calico, Cilium or a self-managed CNI enforces network policies.",
+		"shortDesc": "Turn on VPC CNI network policy",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[Limit pod traffic with Kubernetes network policies]<https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html>",
+			"[Restrict pod network traffic with Kubernetes network policies]<https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy-configure.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy-configure.html"
 	}
 }

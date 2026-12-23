@@ -267,5 +267,22 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/privateca/latest/userguide/ca-hierarchy.html"
+	},
+	"pcaCaNotPqcKeyAlgorithm": {
+		"category": "S",
+		"^description": "[FIPS / Post-quantum] {$COUNT} AWS Private CA certificate authority(ies) use an RSA, EC or SM2 key algorithm instead of a post-quantum ML-DSA algorithm. Signatures made with these keys could be forged by a future quantum computer. Plan new CAs with ML_DSA_44, ML_DSA_65 or ML_DSA_87 once your clients support them. Only matters where FIPS or post-quantum cryptography is required (for example FedRAMP or a crypto policy); otherwise treat it as informational.",
+		"shortDesc": "FIPS/PQ: Plan post-quantum (ML-DSA) private CAs",
+		"criticality": "L",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"needFullTest": 1,
+		"ref": [
+			"[AWS Private CA terms and concepts]<https://docs.aws.amazon.com/privateca/latest/userguide/PcaTerms.html>",
+			"[Post-quantum cryptography at AWS]<https://aws.amazon.com/security/post-quantum-cryptography/>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/privateca/latest/userguide/create-CA.html"
 	}
 }

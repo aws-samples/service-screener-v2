@@ -2,6 +2,7 @@ import boto3
 import botocore
 
 from services.Evaluator import Evaluator
+from services.ec2.drivers.Ec2UserDataScan import decodeUserData, findSecrets
 
 
 class NotebookDriver(Evaluator):
@@ -157,3 +158,50 @@ class NotebookDriver(Evaluator):
             print(f"Error checking lifecycle config for notebook {notebookName}: {e}")
             self.results['NotebookLifecycleConfigAttached'] = [0, f'Error: {str(e)}']
 
+
+    def _lifecycleScriptSecrets(self, configName):
+        """{'OnCreate': [labels], 'OnStart': [labels]} for one lifecycle
+        config, read once per scan (several notebooks can share it). The
+        decoded scripts are scanned in memory and dropped here: only the
+        pattern labels are cached and returned, never script text."""
+        def fetch():
+            resp = self.sagemakerClient.describe_notebook_instance_lifecycle_config(
+                NotebookInstanceLifecycleConfigName=configName)
+            out = {}
+            for hook in ('OnCreate', 'OnStart'):
+                labels = []
+                for item in resp.get(hook) or []:
+                    for label in findSecrets(decodeUserData(item.get('Content'))):
+                        if label not in labels:
+                            labels.append(label)
+                if labels:
+                    out[hook] = labels
+            del resp
+            return out
+        region = self.sagemakerClient.meta.region_name
+        return self._sharedMemo(('sagemaker.lifecycleConfigSecrets', region, configName), fetch)
+
+    def _checkNotebookLifecycleConfigSecrets(self):
+        """
+        Prowler sagemaker_notebook_instance_no_secrets: credentials in the
+        OnCreate / OnStart scripts of the attached lifecycle configuration.
+        Lifecycle scripts are base64 like EC2 user data, so they go through
+        the same decodeUserData + findSecrets scan. Only the hook and the kind
+        of credential are reported, never script text.
+
+        Reporter JSON key: NotebookLifecycleConfigSecrets
+        """
+        key = 'NotebookLifecycleConfigSecrets'
+        configName = self.notebook.get('NotebookInstanceLifecycleConfigName')
+        if not configName:
+            return
+        try:
+            found = self._lifecycleScriptSecrets(configName)
+        except botocore.exceptions.ClientError as e:
+            self.results[key] = [0, f"Unable to evaluate ({e.response.get('Error', {}).get('Code', 'ClientError')})"]
+            return
+        if found:
+            parts = [f"{hook} ({', '.join(labels)})" for hook, labels in found.items()]
+            self.results[key] = [-1, f"Lifecycle config {configName} scripts contain: " + '; '.join(parts) + ' (values masked)']
+        else:
+            self.results[key] = [1, f'No credential patterns in lifecycle config {configName}']

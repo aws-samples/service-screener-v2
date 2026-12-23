@@ -49,7 +49,8 @@
                 "ecr.ecrRepoPublicAccess",
                 "emr.emrPubliclyAccessible",
                 "emr.emrBlockPublicAccessDisabled",
-                "codebuild.cbProjectVisibilityPublic"
+                "codebuild.cbProjectVisibilityPublic",
+                "s3.S3MultiRegionAccessPointBPA"
             ],
             "P2.2": [
                 "ec2.EBSSnapshot",
@@ -93,7 +94,14 @@
                 "codebuild.cbNoArtifactEncryption",
                 "codebuild.cbS3LogsNotEncrypted",
                 "codebuild.cbReportGroupExportNotEncrypted",
-                "codebuild.cbEncryptionDefaultKey"
+                "codebuild.cbEncryptionDefaultKey",
+                "bedrock.bedrockCustomModelNoCMK",
+                "bedrock.bedrockImportedModelNoCMK",
+                "bedrock.bedrockInvocationJobOutputNoCMK",
+                "bedrock.bedrockModelInvocationLogsNotEncrypted",
+                "dynamodb.daxEncryptionAtRestDisabled",
+                "sagemaker.EndpointConfigKmsEncryption",
+                "sagemaker.FeatureGroupOfflineStoreNoCmk"
             ],
             "P2.4": [
                 "s3.MacieToEnable",
@@ -110,7 +118,8 @@
                 "cloudfront.viewerPolicyHttps",
                 "eventbridge.ebApiDestinationHttpEndpoint",
                 "emr.emrEncryptionInTransitDisabled",
-                "codebuild.cbInsecureSSL"
+                "codebuild.cbInsecureSSL",
+                "dynamodb.daxEncryptionInTransitDisabled"
             ]
         },
         "Infrastructure Protection and Visibility": {
@@ -119,7 +128,8 @@
                 "ec2.SGSensitivePortOpenToAll",
                 "ec2.SGAllTCPOpen",
                 "ec2.SGAllUDPOpen",
-                "ec2.SGAllPortOpen"
+                "ec2.SGAllPortOpen",
+                "ec2.ec2EnclaveHostVsockExposed"
             ],
             "P3.2": [
                 "cloudfront.WAFAssociation",
@@ -162,7 +172,8 @@
                 "appsync.appsyncCloudWatchLogsNotEnabled",
                 "cloudformation.cfnDriftDetected",
                 "cloudformation.cfnDriftNeverChecked",
-                "cloudformation.cfnStackPolicyMissing"
+                "cloudformation.cfnStackPolicyMissing",
+                "bedrock.bedrockModelInvocationLoggingNoText"
             ],
             "P4.2": [
                 "guardduty.UsageStat",

@@ -280,5 +280,38 @@
 		"remediation": null,
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistValuesGeneral.html#DownloadDistValuesPriceClass"
+	},
+	"cloudfrontNoPqcTls": {
+		"category": "S",
+		"^description": "[FIPS / Post-quantum] {$COUNT} CloudFront distribution(s) do not use the TLSv1.3_2025 viewer security policy, so viewer connections may not use post-quantum key exchange (X25519MLKEM768). Traffic recorded today could be decrypted by a future quantum computer. Distributions on the default *.cloudfront.net certificate are fixed at TLSv1 and need a custom certificate first. Only matters where FIPS or post-quantum cryptography is required (for example FedRAMP or a crypto policy); otherwise treat it as informational.",
+		"shortDesc": "FIPS/PQ: Use a TLS 1.3 post-quantum viewer policy",
+		"criticality": "L",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[Supported protocols and ciphers between viewers and CloudFront]<https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/secure-connections-supported-viewer-protocols-ciphers.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/secure-connections-supported-viewer-protocols-ciphers.html"
+	},
+	"cloudfrontSecurityHeadersMissing": {
+		"category": "S",
+		"^description": "{$COUNT} CloudFront distribution(s) have at least one cache behavior without a response headers policy that sets Strict-Transport-Security, X-Content-Type-Options and X-Frame-Options. Browsers then may downgrade to HTTP, guess content types or render the site inside another page (clickjacking). Attach a policy such as the AWS managed SecurityHeadersPolicy to every cache behavior.",
+		"shortDesc": "Add security headers to CloudFront responses",
+		"criticality": "M",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 1,
+		"ref": [
+			"[Use managed response headers policies]<https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/using-managed-response-headers-policies.html>",
+			"[Understand response headers policies]<https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/understanding-response-headers-policies.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/modifying-response-headers.html"
 	}
 }

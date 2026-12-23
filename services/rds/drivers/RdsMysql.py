@@ -62,6 +62,13 @@ class RdsMysql(RdsCommon):
         if not cb in ('False', 'off', 0):
             self.results['MYSQL__innodb_change_buffering'] = [-1, "Configured: {}, Recommended: {}".format(cb, 0)]
             
-        of = int(self.dbParams.get('innodb_open_files', 0))
-        if of < 65:
+        # aws-samples#218: dbParams holds only values set in the parameter group.
+        # Unset means the engine default (MySQL -1 = auto-sized, at least 300;
+        # MariaDB 2000), and RDS also allows -1 or a {formula}. None of these is
+        # low, so only a whole number from 0 to 64 is flagged.
+        try:
+            of = int(str(self.dbParams.get('innodb_open_files', '')).strip())
+        except ValueError:
+            of = None
+        if of is not None and 0 <= of < 65:
             self.results['MYSQL__innodb_open_files'] = [-1, "Configured: {}, Recommended: {}".format(of, 65)]

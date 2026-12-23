@@ -5,8 +5,10 @@ from utils import PolicyPrincipal
 from .IamCommon import IamCommon
 from . import IamPolicyHelpers
 import botocore
+from utils.Tools import _warn
 
 from .IamTrust import crossAccountTrusts, isAdminLevelDocument, parseDocument
+from . import IamProwlerGap as Gap
 
 class IamRole(IamCommon):
     MAXSESSIONDURATION = 3600
@@ -53,6 +55,9 @@ class IamRole(IamCommon):
         if self._roleLastUsedCache is not None:
             self._roleLastUsedCache[roleName] = roleLastUsed
         
+    def _checkCompromisedKeyQuarantined(self):
+        self._evaluateQuarantine('Role', self.role['RoleName'])
+
     def _checkRoleOldAge(self):
         now = datetime.datetime.today().date()
         
@@ -189,7 +194,11 @@ class IamRole(IamCommon):
                 doc = self._policyDocumentMap.get(p.get('PolicyArn'))
                 if doc is None:
                     pol = self._iamPolicy(p['PolicyArn'])['Policy']
-                    doc = self._iamPolicyVersion(p['PolicyArn'], pol['DefaultVersionId'])['PolicyVersion']['Document']
+                    doc = (self._iamPolicyVersion(p['PolicyArn'], pol['DefaultVersionId']).get('PolicyVersion') or {}).get('Document')
+                # A version with no Document (seen on the AWS Emulator) is skipped, as in IamCommon.
+                if not doc:
+                    _warn('IAM policy {} has no Document, skipped'.format(p['PolicyArn']))
+                    continue
                 if isAdminLevelDocument(parseDocument(doc)):
                     found.append(p['PolicyName'])
             if inline is None:
@@ -226,3 +235,130 @@ class IamRole(IamCommon):
             self.results[key] = [1, 'Admin-level role is not trusted by accounts outside the organization']
         else:
             self.results[key] = [1, 'No AdministratorAccess, *:* or iam:* permissions']
+
+    # ------------------------------------------------------------------ #
+    # Prowler gap (lane L3): trust scoping and broad AWS-managed policies.
+    # Data comes from get_account_authorization_details (already fetched);
+    # the list_* / get_* fallbacks are the reads _checkRolePolicy uses.
+    # ------------------------------------------------------------------ #
+    def _attachedPolicies(self):
+        attached = self.role.get('AttachedManagedPolicies')
+        if attached is None:
+            attached = []
+            for page in self._pages(self.iamClient, 'list_attached_role_policies', RoleName=self.role['RoleName']):
+                attached.extend(page.get('AttachedPolicies', []))
+        return attached
+
+    def _hasAwsManaged(self, names):
+        try:
+            attached = self._attachedPolicies()
+        except botocore.exceptions.ClientError as e:
+            return None, e.response['Error']['Code']
+        found = sorted({p.get('PolicyArn', '').rsplit('/', 1)[-1] for p in attached
+                        if Gap.isAwsManagedArn(p.get('PolicyArn')) and p.get('PolicyArn', '').rsplit('/', 1)[-1] in names})
+        return found, None
+
+    def _rolePolicyDocs(self):
+        """(docs, unresolved) for the role's attached and inline policies."""
+        docs, unresolved = [], []
+        try:
+            for p in self._attachedPolicies():
+                arn = p.get('PolicyArn')
+                doc = self._policyDocumentMap.get(arn)
+                if doc is None:
+                    try:
+                        pol = self._iamPolicy(arn)['Policy']
+                        doc = self._iamPolicyVersion(arn, pol['DefaultVersionId'])['PolicyVersion']['Document']
+                    except (botocore.exceptions.ClientError, KeyError):
+                        unresolved.append(p.get('PolicyName') or arn)
+                        continue
+                docs.append(doc)
+            inline = self.role.get('RolePolicyList')
+            if inline is None:
+                inline = []
+                for page in self._pages(self.iamClient, 'list_role_policies', RoleName=self.role['RoleName']):
+                    for name in page.get('PolicyNames', []):
+                        inline.append({'PolicyName': name,
+                                       'PolicyDocument': self._inlinePolicy('role', self.role['RoleName'], name)['PolicyDocument']})
+            docs.extend(p.get('PolicyDocument') for p in inline)
+        except botocore.exceptions.ClientError as e:
+            unresolved.append(e.response['Error']['Code'])
+        return docs, unresolved
+
+    def _isServiceRole(self):
+        return Gap.isServiceRole(self._trustPolicy())
+
+    def _checkRoleConfusedDeputy(self):
+        """Prowler iam_role_cross_service_confused_deputy_prevention: a
+        service role trusting an AWS service principal without a condition
+        on the calling account / source (aws:SourceAccount, aws:SourceArn,
+        aws:SourceOrgID ...). Only principals in
+        Gap.SOURCE_KEY_TRUST_SERVICES are judged (services whose docs show the
+        keys in a role trust policy); Lambda / EC2 roles are not reported.
+        Secrets Manager and EKS are exempt (they only act in the role's own
+        account). Service-linked roles are not scanned."""
+        if not self._isServiceRole() or not Gap.hasScopableServiceTrust(self._trustPolicy()):
+            return
+        found = Gap.confusedDeputyStatements(self._trustPolicy())
+        if found:
+            self.results['roleConfusedDeputy'] = [-1, 'Service principal(s) without aws:SourceAccount / aws:SourceArn condition: ' + ', '.join(found)]
+        else:
+            self.results['roleConfusedDeputy'] = [1, 'Service trust restricted by a source condition']
+
+    def _checkRoleServiceTrustSourceNotScoped(self):
+        """Prowler iam_role_service_trust_restricts_source_to_account: a
+        service-principal trust statement that has a condition, but no
+        condition pins aws:SourceAccount to an account ID, aws:SourceArn to
+        an ARN with an account, or aws:SourceOrgID / aws:SourceOrgPaths."""
+        status = Gap.serviceTrustSourceScope(self._trustPolicy())
+        key = 'roleServiceTrustSourceNotScoped'
+        if status is None:
+            return
+        if status == 'manual':
+            self.results[key] = [0, 'Trust policy uses NotAction in an Allow statement; review manually']
+        elif status == 'fail':
+            self.results[key] = [-1, 'Service principal trust does not pin aws:SourceAccount / aws:SourceArn (with account) / aws:SourceOrgID']
+        elif status == 'pass-org':
+            self.results[key] = [1, 'Service principal trust pinned to an organization (any account in it)']
+        else:
+            self.results[key] = [1, 'Service principal trust pinned to specific account(s)']
+
+    def _awsManagedRule(self, key, names, skipServiceRole):
+        if skipServiceRole and self._isServiceRole():
+            return
+        found, err = self._hasAwsManaged(names)
+        if err:
+            self.results[key] = [0, 'Unable to evaluate ({})'.format(err)]
+        elif found:
+            self.results[key] = [-1, ', '.join(found)]
+        else:
+            self.results[key] = [1, 'Not attached']
+
+    def _checkRoleBedrockFullAccess(self):
+        """Prowler bedrock_full_access_policy_attached (service roles skipped)."""
+        self._awsManagedRule('roleBedrockFullAccess', ('AmazonBedrockFullAccess',), True)
+
+    def _checkRoleSageMakerFullAccess(self):
+        """Prowler sagemaker_full_access_policy_attached (only service-linked
+        roles are skipped: SageMaker execution roles are in scope)."""
+        self._awsManagedRule('roleSageMakerFullAccess', ('AmazonSageMakerFullAccess',), False)
+
+    def _checkRoleAgentCoreFullAccess(self):
+        """Prowler bedrockagentcore_full_access_policy_attached (service roles skipped)."""
+        self._awsManagedRule('roleAgentCoreFullAccess', ('BedrockAgentCoreFullAccess', 'AgentRegistryFullAccess'), True)
+
+    def _checkRoleAgentCorePaymentNoSeparation(self):
+        """Prowler bedrockagentcore_payments_process_payment_role_separation:
+        one role allows both CreatePaymentSession and ProcessPayment. Service
+        roles and roles granting neither action get no result."""
+        if self._isServiceRole():
+            return
+        docs, unresolved = self._rolePolicyDocs()
+        granted = Gap.grantedPaymentActions(docs)
+        both = len(granted) == len(Gap.PAYMENT_ACTIONS)
+        if not granted or (unresolved and not both):
+            return
+        if both:
+            self.results['roleAgentCorePaymentNoSeparation'] = [-1, 'Allows both ' + ' and '.join(Gap.PAYMENT_ACTIONS)]
+        else:
+            self.results['roleAgentCorePaymentNoSeparation'] = [1, 'Allows only ' + granted[0]]

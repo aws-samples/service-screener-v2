@@ -52,21 +52,31 @@ def test_ec2_imds_defaults(emu):
             ec2.modify_instance_metadata_defaults(HttpTokens='optional')
 
         def fix():
-            ec2.modify_instance_metadata_defaults(HttpTokens='required', HttpPutResponseHopLimit=2)
+            ec2.modify_instance_metadata_defaults(HttpTokens='required', HttpPutResponseHopLimit=2,
+                                                  HttpTokensEnforced='enabled')
 
         assertFlagFixCycle(emu, 'ec2', 'ec2ImdsDefaultNotRequired', REGIONAL, misconfigure, fix)
+
+        # required but not enforced is flagged, and the message says so
+        ec2.modify_instance_metadata_defaults(HttpTokensEnforced='disabled')
+        res = runCheck(emu, 'ec2', 'ec2ImdsDefaultNotRequired', REGIONAL)
+        assert list(res.statuses().values()) == [-1]
+        assert 'tokens not enforced' in json.dumps(res.results)
+        ec2.modify_instance_metadata_defaults(HttpTokensEnforced='enabled')
 
         # required but hop limit > 2 is still flagged
         ec2.modify_instance_metadata_defaults(HttpTokens='required', HttpPutResponseHopLimit=5)
         assert list(runCheck(emu, 'ec2', 'ec2ImdsDefaultNotRequired', REGIONAL).statuses().values()) == [-1]
 
         # no account default at all (the AWS default) is flagged
-        ec2.modify_instance_metadata_defaults(HttpTokens='no-preference', HttpPutResponseHopLimit=-1)
+        ec2.modify_instance_metadata_defaults(HttpTokens='no-preference', HttpPutResponseHopLimit=-1,
+                                              HttpTokensEnforced='disabled')
         assert list(runCheck(emu, 'ec2', 'ec2ImdsDefaultNotRequired', REGIONAL).statuses().values()) == [-1]
     finally:
         ec2.modify_instance_metadata_defaults(
             HttpTokens=original.get('HttpTokens', 'no-preference'),
-            HttpPutResponseHopLimit=original.get('HttpPutResponseHopLimit', -1))
+            HttpPutResponseHopLimit=original.get('HttpPutResponseHopLimit', -1),
+            HttpTokensEnforced=original.get('HttpTokensEnforced', 'disabled'))
 
 
 def test_ec2_snapshot_block_public_access(emu):
@@ -1052,6 +1062,15 @@ def test_vpc_peering_full_route(emu):
     va, vb = _peerVpcs(ec2, '10.211.0.0/16', '10.212.0.0/16')
     pcx = ec2.create_vpc_peering_connection(VpcId=va, PeerVpcId=vb)['VpcPeeringConnection']['VpcPeeringConnectionId']
     ec2.accept_vpc_peering_connection(VpcPeeringConnectionId=pcx)
+    # Like AWS, emulator 1.0.1288 keeps an accepted peering 'provisioning' for a
+    # moment; routes to it are 'blackhole' (ignored by the check) until it is active.
+    for _ in range(30):
+        if ec2.describe_vpc_peering_connections(VpcPeeringConnectionIds=[pcx])[
+                'VpcPeeringConnections'][0]['Status']['Code'] == 'active':
+            break
+        time.sleep(1)
+    else:
+        pytest.fail(f'{pcx} did not become active')
     rt = _mainRouteTable(ec2, va)
     try:
         def misconfigure():

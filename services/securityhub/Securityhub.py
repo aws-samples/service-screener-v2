@@ -20,7 +20,13 @@ class Securityhub(Service):
       - list_enabled_products_for_import   (integrations)
 
     Called lazily by the driver, only when the matching check runs:
-      - describe_security_hub_v2           (securityHubV2NotEnabled)
+      - describe_security_hub_v2           (securityHubV2NotEnabled,
+                                            shubOpenCriticalExposures)
+      - get_finding_statistics_v2          (shubOpenCriticalExposures; counts
+                                            per severity only, no finding bodies)
+      - describe_organization_configuration,
+        list_configuration_policy_associations
+                                           (shubNotCentrallyConfigured)
       - describe_standards_controls        (shubControlsDisabledNoReason)
       - list_automation_rules, events.list_rules, events.list_targets_by_rule,
         get_administrator_account, get_finding_aggregator

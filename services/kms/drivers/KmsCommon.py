@@ -183,6 +183,19 @@ class KmsCommon(Evaluator):
             self.results['DisabledKey'] = [-1, None]
             
             
+    def _checkMultiRegionKey(self):
+        """Prowler kms_cmk_not_multi_region: an enabled customer managed key
+        that is multi-Region (its key material is shared with replica keys in
+        other Regions, so one policy mistake reaches every replica)."""
+        if self.kms.get('KeyManager') != 'CUSTOMER' or self.kms.get('KeyState') != 'Enabled':
+            return
+        if self.kms.get('MultiRegion') is True:
+            mrc = self.kms.get('MultiRegionConfiguration') or {}
+            role = mrc.get('MultiRegionKeyType') or 'multi-Region'
+            self.results['kmsCmkMultiRegion'] = [-1, f'{role} key']
+        else:
+            self.results['kmsCmkMultiRegion'] = [1, 'Single-Region key']
+
     def _checkGrantPermissions(self):
         """Check grant permissions for security issues (Tier 1 + Tier 2)"""
         try:

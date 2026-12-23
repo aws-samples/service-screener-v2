@@ -10,7 +10,7 @@ and query the findings by service, pillar or severity.
 ## Prerequisites
 
 - Service Screener installed in a venv (see the root `AGENTS.md`).
-- Python 3.12 or newer.
+- Python 3.13 or newer.
 - `mcp` 1.x, from `usecases/mcp/mcp_server/requirements.txt` (`mcp>=1.28.0,<2`). The
   server uses the 1.x decorator API (`@app.list_tools()`); `mcp` 2.x removed it and the
   server fails at import.
@@ -91,8 +91,8 @@ EOF
 python "${TMPDIR:-/tmp}/ssv2-mcp-check.py"
 ```
 
-Expect `tools: 14`, then JSON with `"total": 14` and a `frameworks` list that starts with
-`"AAIL"`. The list also counts `helper`, which is a shared folder, not a framework (13 real
+Expect `tools: 14`, then JSON with `"total": 15` and a `frameworks` list that starts with
+`"AAIL"`. The list also counts `helper`, which is a shared folder, not a framework (14 real
 frameworks). `McpError: Connection closed` means the server could not start: run
 `python usecases/mcp/mcp_server/server.py` by hand to see the error. An `AttributeError`
 about `list_tools` means `mcp` 2.x is installed.

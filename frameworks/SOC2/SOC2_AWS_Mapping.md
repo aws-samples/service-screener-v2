@@ -15,13 +15,13 @@ This document provides a detailed mapping between SOC2 Trust Service Criteria (T
 To use the SOC2 framework with Service Screener:
 
 ```bash
-screener --regions YOUR_REGION --beta 1 --frameworks SOC2
+screener --regions YOUR_REGION --frameworks SOC2
 ```
 
 For example, to run in the us-east-1 region:
 
 ```bash
-screener --regions us-east-1 --beta 1 --frameworks SOC2
+screener --regions us-east-1 --frameworks SOC2
 ```
 
 ## SOC2 Trust Service Criteria to AWS Service Mapping

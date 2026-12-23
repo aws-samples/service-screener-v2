@@ -19,7 +19,7 @@ class Ec2SecGroup(Evaluator):
             },
             'MSSQL': {
                 'protocol': 'tcp',
-                'port': [1433]
+                'port': [1433, 1434]
             },
             'MySQL': {
                 'protocol': 'tcp',
@@ -31,7 +31,7 @@ class Ec2SecGroup(Evaluator):
             },
             'Oracle DB': {
                 'protocol': 'tcp',
-                'port': [1521]
+                'port': [1521, 2483, 2484]
             },
             'PostgreSQL': {
                 'protocol': 'tcp',
@@ -52,6 +52,48 @@ class Ec2SecGroup(Evaluator):
             'SSH': {
                 'protocol': 'tcp',
                 'port': [22]
+            },
+            # Ports below follow Prowler's ec2_securitygroup_allow_ingress_from_internet_to_tcp_port_*
+            # and ec2_instance_port_*_exposed_to_internet checks (TCP only, as in Prowler).
+            'Redis': {
+                'protocol': 'tcp',
+                'port': [6379]
+            },
+            'Memcached': {
+                'protocol': 'tcp',
+                'port': [11211]
+            },
+            'Elasticsearch/Kibana': {
+                'protocol': 'tcp',
+                'port': [9200, 9300, 5601]
+            },
+            'Kafka': {
+                'protocol': 'tcp',
+                'port': [9092]
+            },
+            'Cassandra': {
+                'protocol': 'tcp',
+                'port': [7000, 7001, 7199, 8888, 9042, 9160]
+            },
+            'Telnet': {
+                'protocol': 'tcp',
+                'port': [23]
+            },
+            'FTP': {
+                'protocol': 'tcp',
+                'port': [20, 21]
+            },
+            'CIFS/SMB': {
+                'protocol': 'tcp',
+                'port': [139, 445]
+            },
+            'LDAP': {
+                'protocol': 'tcp',
+                'port': [389, 636]
+            },
+            'Kerberos': {
+                'protocol': 'tcp',
+                'port': [88, 464, 749, 750]
             }
         }
         
@@ -156,11 +198,66 @@ class Ec2SecGroup(Evaluator):
     def _checkSensitivePortOpenToAll(self):
         ruleName = 'SGSensitivePortOpenToAll'
         portList = self.SENSITIVE_PORT
-        
-        for port in portList.values():
+
+        hits, openTo = [], ''
+        for name, port in portList.items():
             self.checkPortOpenToAll(self.secGroup, ruleName, port['protocol'], port['port'])
-            
+            if ruleName in self.results:
+                hits.append(name)
+                openTo = self.results.pop(ruleName)[1]
+
+        if hits:
+            what = 'All sensitive ports' if len(hits) == len(portList) else ', '.join(hits)
+            self.results[ruleName] = [-1, f"{what} open to {openTo}"]
         return
+
+    def _checkSgFromLaunchWizard(self):
+        """Prowler ec2_securitygroup_from_launch_wizard: groups named launch-wizard-N
+        are created by the console launch wizard and usually allow SSH/RDP from 0.0.0.0/0."""
+        key = 'sgFromLaunchWizard'
+        name = self.secGroup.get('GroupName') or ''
+        if 'launch-wizard' in name:
+            self.results[key] = [-1, name]
+        else:
+            self.results[key] = [1, name]
+
+    def _checkSgIngressFromPublicIp(self):
+        """Prowler ec2_securitygroup_allow_ingress_from_internet_to_any_port_from_ip:
+        an ingress rule (any port) from a specific public CIDR (is_global, not
+        0.0.0.0/0 or ::/0). Groups that already fail SGAllPortOpenToAll and unused
+        default groups are skipped, as in Prowler.
+        shortcut: prefix-list entries are not expanded (needs GetManagedPrefixListEntries);
+        add when prefix lists are read elsewhere."""
+        key = 'sgIngressFromPublicIp'
+        group = self.secGroup
+        if group.get('inUsed') == 'False':
+            return
+        perms = group.get('IpPermissions', []) or []
+        for perm in perms:
+            if str(perm.get('IpProtocol')) == '-1' and (
+                    any(r.get('CidrIp') == '0.0.0.0/0' for r in perm.get('IpRanges', []) or [])
+                    or any(r.get('CidrIpv6') == '::/0' for r in perm.get('Ipv6Ranges', []) or [])):
+                self.results[key] = [0, 'All traffic open to the internet (see SGAllPortOpenToAll)']
+                return
+        found = []
+        for perm in perms:
+            cidrs = [r.get('CidrIp') for r in perm.get('IpRanges', []) or []] + \
+                    [r.get('CidrIpv6') for r in perm.get('Ipv6Ranges', []) or []]
+            for cidr in cidrs:
+                if cidr in ('0.0.0.0/0', '::/0'):
+                    continue
+                try:
+                    net = ipaddress.ip_network(cidr, strict=False)
+                except (ValueError, TypeError):
+                    continue
+                if net.is_global:
+                    found.append(cidr)
+        if found:
+            uniq = sorted(set(found))
+            shown = ', '.join(uniq[:5]) + (f" (+{len(uniq) - 5} more)" if len(uniq) > 5 else '')
+            self.results[key] = [-1, f"Ingress from public IP range(s): {shown}"]
+        else:
+            self.results[key] = [1, 'No ingress from specific public IPs']
     
     def _checkTCPAllPortOpen(self):
         ruleName = 'SGAllTCPOpen'

@@ -6,12 +6,18 @@ import threading
 from utils.Config import Config
 from services.Evaluator import Evaluator
 from services.cloudtrail.drivers.CloudtrailHelper import selectorCoverage, ownedBucketNames, errCode, accountIdFromArn, \
-    trailStatus, trailEventSelectors
+    trailStatus, trailEventSelectors, _matchesValue
+from services.cloudtrail.drivers import CloudtrailThreatHelper as threat
 
 class CloudtrailAccount(Evaluator):
-    def __init__(self, ctClient, sizeofTrail, s3Client=None, cfgClient=None, orgClient=None):
+    def __init__(self, ctClient, sizeofTrail, s3Client=None, cfgClient=None, orgClient=None,
+                 lookupClient=None, agentcoreClient=None):
         super().__init__()
         self.ctClient = ctClient
+        ## CloudTrail client with no retries for the threat-detection sampling,
+        ## so a throttled LookupEvents ends the sample at once.
+        self.lookupClient = lookupClient or ctClient
+        self.agentcoreClient = agentcoreClient
         self.sizeofTrail = sizeofTrail
         self.s3Client = s3Client
         self.cfgClient = cfgClient
@@ -530,3 +536,88 @@ class CloudtrailAccount(Evaluator):
             self.results[key] = [0, 'No console write calls in the {} most recent write events (sample only)'.format(seen)]
         else:
             self.results[key] = [1, 'No console write calls in the last {} days ({} write events)'.format(self.CONSOLE_LOOKBACK_DAYS, seen)]
+
+    ## ---- Prowler threat detection (bounded LookupEvents sample) ---------
+
+    def _threatSample(self):
+        """One shared, capped LookupEvents sample for the three threat checks."""
+        now = datetime.datetime.now(datetime.timezone.utc)
+
+        def sample():
+            ## Scan-wide budget, shared by all Regions (Cloudtrail.advise resets it per account).
+            spent = Config.get('CloudTrail_threatSpent', 0.0) or 0.0
+            out = threat.sampleEvents(self.lookupClient, now, budget=threat.GLOBAL_BUDGET_SECONDS - spent)
+            Config.set('CloudTrail_threatSpent', spent + out.get('elapsed', 0.0))
+            return out
+        return self._memo('threatSample', sample)
+
+    def _threatResult(self, key, name):
+        try:
+            sample = self._threatSample()
+        except Exception as e:
+            self.results[key] = [0, 'Unable to evaluate ({})'.format(errCode(e))]
+            return
+        scanner = (Config.get('stsInfo', {}) or {}).get('Arn')
+        self.results[key] = threat.evaluateThreat(sample, name, scanner)
+
+    def _checkThreatPrivilegeEscalation(self):
+        self._threatResult('cloudtrailThreatPrivilegeEscalation', 'privesc')
+
+    def _checkThreatEnumeration(self):
+        self._threatResult('cloudtrailThreatEnumeration', 'enumeration')
+
+    def _checkThreatLlmJacking(self):
+        self._threatResult('cloudtrailThreatLlmJacking', 'llm')
+
+    ## ---- Prowler cloudtrail_agentcore_data_events_enabled ----------------
+
+    def _checkAgentCoreDataEvents(self):
+        """FAIL when this Region runs an Amazon Bedrock AgentCore resource kind and
+        no logging trail selects all data events of its type. Regions without
+        AgentCore resources get no result (as in Prowler)."""
+        key = 'cloudtrailAgentCoreDataEventsMissing'
+        if self.agentcoreClient is None:
+            return
+        inventory = threat.agentcoreInventory(self.agentcoreClient)
+        required = [(label, types) for label, types, present in inventory if present is True]
+        unknownInv = ['{} ({})'.format(label, present) for label, types, present in inventory
+                      if isinstance(present, str)]
+        if not required and not unknownInv:
+            return
+        trails, code = self._regionTrails()
+        if trails is None:
+            self.results[key] = [0, 'Unable to evaluate ({})'.format(code)]
+            return
+        covered, partial, unknownTrails = set(), set(), []
+        for t in trails:
+            if t['logging'] is not True:
+                if t['logging'] is None:
+                    unknownTrails.append(t['trail'].get('Name') or t['trail'].get('TrailARN'))
+                continue
+            arn = t['trail'].get('TrailARN')
+            try:
+                sel = trailEventSelectors(self, self.ctClient, arn)
+            except Exception:
+                unknownTrails.append(t['trail'].get('Name') or arn)
+                continue
+            c, p = threat.agentcoreCoverage(sel, _matchesValue)
+            covered |= c
+            partial |= p
+        missing = [(label, types) for label, types in required if not set(types) & covered]
+        if missing:
+            narrowed = [label for label, types in missing if set(types) & partial]
+            if narrowed or unknownTrails:
+                why = []
+                if narrowed:
+                    why.append('narrowed selectors for ' + ', '.join(narrowed))
+                if unknownTrails:
+                    why.append('unreadable trail(s) ' + ', '.join(unknownTrails))
+                self.results[key] = [0, 'Unable to confirm AgentCore data event logging ({})'.format('; '.join(why))]
+            else:
+                self.results[key] = [-1, 'No logging trail selects data events for AgentCore {} in this Region'.format(
+                    ', '.join(label for label, _ in missing))]
+        elif unknownInv:
+            self.results[key] = [0, 'Unable to list AgentCore {}'.format(', '.join(unknownInv))]
+        else:
+            self.results[key] = [1, 'Trails log data events for AgentCore {}'.format(
+                ', '.join(label for label, _ in required))]

@@ -336,9 +336,12 @@ cat "$OUTPUT_FILE" | sed 's/^/  /'
 echo ""
 echo "Next steps:"
 echo "  1. sleep 30   # IAM propagation, cluster stabilise"
-echo "  2. cd ../../.. && python3 main.py --regions $REGION --services ecs --beta 1 --sequential 1"
+echo "  2. cd ../../.. && python3 main.py --regions $REGION --services ecs --sequential 1"
 echo "  3. cd services/ecs/simulation && ./cleanup_test_resources.sh"
 echo ""
 echo -e "${CYAN}Manifest saved to: ${OUTPUT_FILE}${NC}"
 
 rm -f "$SEED_TMP"/${PREFIX}-trust.json "$SEED_TMP"/${PREFIX}-wild.json "$SEED_TMP"/${PREFIX}-td.json
+
+# Prowler-gap seeds (optional: SKIPs what the emulator lacks, never fails this script)
+bash "$(dirname "${BASH_SOURCE[0]}")/prowler_gap_seeds.sh" || echo "SKIP prowler-gap seeds (rc=$?)"

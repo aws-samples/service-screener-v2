@@ -306,5 +306,38 @@
         "remediation": null,
         "remediation_risk": null,
         "remediation_doc": "https://docs.aws.amazon.com/codebuild/latest/userguide/test-reporting.html"
+    },
+    "cbUserControlledBuildspec": {
+        "category": "S",
+        "^description": "{$COUNT} CodeBuild project(s) read their buildspec file from the source repository. Anyone who can push a branch or open a pull request that triggers a build can change the build commands and run them with the project's service role. Define the buildspec in the project, or store it where only trusted people can change it.",
+        "shortDesc": "Do not use a user-controlled buildspec",
+        "criticality": "M",
+        "downtime": 0,
+        "slowness": 0,
+        "additionalCost": 0,
+        "needFullTest": 1,
+        "ref": [
+            "[Build specification reference for CodeBuild]<https://docs.aws.amazon.com/codebuild/latest/userguide/build-spec-ref.html>",
+            "[Security best practices for CodeBuild]<https://docs.aws.amazon.com/codebuild/latest/userguide/security-best-practices.html>"
+        ],
+        "remediation": null,
+        "remediation_risk": null,
+        "remediation_doc": "https://docs.aws.amazon.com/codebuild/latest/userguide/build-spec-ref.html"
+    },
+    "cbProjectNotBuilt90Days": {
+        "category": "O",
+        "^description": "{$COUNT} CodeBuild project(s) have not been built in the last 90 days, or never. Unused projects keep a service role, source credentials and webhooks that can still be used. Delete projects you no longer need.",
+        "shortDesc": "Remove unused CodeBuild projects",
+        "criticality": "M",
+        "downtime": 0,
+        "slowness": 0,
+        "additionalCost": 0,
+        "needFullTest": 0,
+        "ref": [
+            "[Delete build projects in AWS CodeBuild]<https://docs.aws.amazon.com/codebuild/latest/userguide/delete-project.html>"
+        ],
+        "remediation": null,
+        "remediation_risk": null,
+        "remediation_doc": "https://docs.aws.amazon.com/codebuild/latest/userguide/delete-project.html"
     }
 }

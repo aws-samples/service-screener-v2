@@ -120,16 +120,10 @@ class CheckResult:
 
 class CheckRunner:
     @staticmethod
-    def _serviceClass(service):
-        folder = service + '_' if service in Config.KEYWORD_SERVICES else service
-        className = service.title()
-        return getattr(importlib.import_module(f'services.{folder}.{className}'), className)
-
-    @staticmethod
-    def _methodNames(serviceObj):
+    def _methodNames(serviceClass):
         """All _check* method names across the drivers imported by the service module."""
         names = set()
-        mod = importlib.import_module(type(serviceObj).__module__)
+        mod = importlib.import_module(serviceClass.__module__)
         for obj in vars(mod).values():
             if isinstance(obj, type):
                 names |= {m[6:].lower() for m in dir(obj) if m.startswith('_check')}
@@ -171,14 +165,13 @@ class CheckRunner:
             Config.set('stsInfo', session.client('sts').get_caller_identity())
             Config.set('scanned_' + service, {'resources': 0, 'rules': 0, 'exceptions': 0, 'timespent': 0})
 
-            reg = 'us-east-1' if service in Config.GLOBAL_SERVICES else region
-            from services.Cloudwatch import Cloudwatch
-            Config.set('CWClient', Cloudwatch(reg).getClient())
-            Config.set(Config.getDriversClassPrefix(service), reg)
-
-            serv = CheckRunner._serviceClass(service)(reg)
-            if check and check.lower() in CheckRunner._methodNames(serv):
-                serv.setRules(check)
+            # The full scan's per-region setup, so a check runs here as it does there.
+            from Screener import Screener
+            scanAs = 'GLOBAL' if service in Config.GLOBAL_SERVICES else region
+            reg = Screener.scanRegion(scanAs)
+            methods = CheckRunner._methodNames(Screener.getServiceModuleDynamically(service))
+            isMethod = bool(check) and check.lower() in methods
+            serv = Screener.prepareServiceRegion(service, scanAs, [], check if isMethod else None)
 
             resp = serv.advise() or {}
             results = {}
@@ -188,7 +181,7 @@ class CheckRunner:
                 res = obj.get('results', {}) if isinstance(obj, dict) else {}
                 if check:
                     res = {k: v for k, v in res.items() if k.lower() == check.lower()} or \
-                          (res if check.lower() in CheckRunner._methodNames(serv) else {})
+                          (res if isMethod else {})
                 results[str(rid)] = res
 
             del serv, resp

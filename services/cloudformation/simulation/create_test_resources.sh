@@ -86,4 +86,7 @@ else
 fi
 rm -f "$SEED_TMP/${PREFIX}-cfn-template.json"
 echo ""; echo -e "${GREEN}=== Creation Complete ===${NC}"
-echo "  cd ../../.. && python3 main.py --regions $REGION --services cloudformation --beta 1 --sequential 1"
+echo "  cd ../../.. && python3 main.py --regions $REGION --services cloudformation --sequential 1"
+
+# Prowler-gap seeds (optional: SKIPs what the emulator lacks, never fails this script)
+bash "$(dirname "${BASH_SOURCE[0]}")/prowler_gap_seeds.sh" || echo "SKIP prowler-gap seeds (rc=$?)"

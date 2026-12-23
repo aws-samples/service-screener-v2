@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { HashRouter, Routes, Route } from 'react-router';
+import { HashRouter, Routes, Route, useLocation } from 'react-router';
 import AppLayout from '@cloudscape-design/components/app-layout';
+import BreadcrumbGroup from '@cloudscape-design/components/breadcrumb-group';
 import Alert from '@cloudscape-design/components/alert';
 import Spinner from '@cloudscape-design/components/spinner';
 import Box from '@cloudscape-design/components/box';
@@ -14,6 +15,7 @@ import ServiceDetail from './components/ServiceDetail';
 import FrameworkDetail from './components/FrameworkDetail';
 import FrameworkOverview from './components/FrameworkOverview';
 import CustomPage from './components/CustomPage';
+import FindingsByCheckPage from './components/FindingsByCheckPage';
 import GuardDutyDetail from './components/GuardDutyDetail';
 import SuppressionModal from './components/SuppressionModal';
 import SkipToContent from './components/SkipToContent';
@@ -27,8 +29,68 @@ import {
   getServices, 
   getFrameworks,
   getCustomPages,
-  hasSuppressions 
+  hasSuppressions
 } from './utils/dataLoader';
+import { formatServiceName } from './utils/formatters';
+import { frameworkLabel } from './utils/frameworks';
+
+const HOME = { text: 'Dashboard', href: '#/' };
+const FRAMEWORKS = { text: 'Frameworks', href: '#/framework/overview' };
+
+/**
+ * Breadcrumb items for a route; null on pages that get none (Dashboard, custom pages).
+ * @param {string} pathname - Router path, e.g. "/service/ec2"
+ * @param {Object} data - Report data, for framework short names
+ */
+export const breadcrumbsFor = (pathname, data) => {
+  const [, kind, name] = pathname.split('/');
+  if (kind === 'service' && name) {
+    return [HOME, { text: formatServiceName(name), href: `#/service/${name}` }];
+  }
+  if (kind === 'framework' && name === 'overview') {
+    return [HOME, FRAMEWORKS];
+  }
+  if (kind === 'framework' && name) {
+    return [HOME, FRAMEWORKS, { text: frameworkLabel(data, name), href: `#/framework/${name}` }];
+  }
+  return null;
+};
+
+// Cloudscape's mobile breakpoint: below it AppLayout shows navigation as an overlay.
+const DESKTOP = '(min-width: 688px)';
+
+/**
+ * Side navigation open state. Open on desktop, closed on mobile, and opened
+ * again when the window grows back to desktop width: left uncontrolled,
+ * AppLayout closes it below the breakpoint and never reopens it.
+ */
+export const useDesktopNavigation = () => {
+  const mq = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(DESKTOP) : null;
+  const [open, setOpen] = useState(mq ? mq.matches : true);
+  useEffect(() => {
+    if (!mq) return undefined;
+    const onChange = (e) => setOpen(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, [mq?.media]); // eslint-disable-line react-hooks/exhaustive-deps
+  return [open, setOpen];
+};
+
+// A new page starts at the top. Without this a short page opened from a
+// scrolled long one keeps the old scroll, so the top navigation is out of view.
+const ScrollToTop = () => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+};
+
+const Breadcrumbs = ({ data }) => {
+  const { pathname } = useLocation();
+  const items = breadcrumbsFor(pathname, data);
+  return items ? <BreadcrumbGroup items={items} ariaLabel="Breadcrumbs" /> : null;
+};
 
 /**
  * Main App component
@@ -44,6 +106,7 @@ function App() {
   const [frameworks, setFrameworks] = useState([]);
   const [customPages, setCustomPages] = useState([]);
   const [showSuppressionModal, setShowSuppressionModal] = useState(false);
+  const [navigationOpen, setNavigationOpen] = useDesktopNavigation();
   
   // Load data on mount
   useEffect(() => {
@@ -140,15 +203,24 @@ function App() {
     <ErrorBoundary>
       <HashRouter>
         <SkipToContent />
-        <ServiceScreenerTopNav 
-          accountId={accountId}
-          availableAccounts={availableAccounts}
-          onAccountSwitch={switchAccount}
-          hasSuppressions={hasSuppressions(data)}
-          onSuppressionClick={handleSuppressionClick}
-        />
+        <ScrollToTop />
+        {/* Sticky, and named in headerSelector, so AppLayout places its
+            navigation below it instead of over it. */}
+        <div id="h" style={{ position: 'sticky', top: 0, zIndex: 1002 }}>
+          <ServiceScreenerTopNav 
+            accountId={accountId}
+            availableAccounts={availableAccounts}
+            onAccountSwitch={switchAccount}
+            hasSuppressions={hasSuppressions(data)}
+            onSuppressionClick={handleSuppressionClick}
+          />
+        </div>
         
         <AppLayout
+          headerSelector="#h"
+          navigationOpen={navigationOpen}
+          onNavigationChange={({ detail }) => setNavigationOpen(detail.open)}
+          breadcrumbs={<Breadcrumbs data={data} />}
           navigation={
             <ServiceScreenerSideNav 
               services={services}
@@ -175,6 +247,7 @@ function App() {
                 <Route path="/service/:serviceName" element={<ServiceDetail data={data} />} />
                 <Route path="/framework/overview" element={<FrameworkOverview data={data} frameworks={frameworks} />} />
                 <Route path="/framework/:frameworkName" element={<FrameworkDetail data={data} />} />
+                <Route path="/findings-by-check" element={<FindingsByCheckPage data={data} />} />
                 <Route path="/page/:pageName" element={<CustomPage data={data} />} />
               </Routes>
             </div>

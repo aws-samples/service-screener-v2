@@ -5,6 +5,7 @@ import constants as _C
 from utils.Config import Config
 from utils.Tools import _warn
 from frameworks.Framework import Framework
+from services.PageBuilder import escapeFindingValue
 from frameworks.WAFS2027.WATools2027 import WATools2027, normalizeTitle
 
 # Per-check outcome, derived from the full scan results (api-raw.json).
@@ -77,7 +78,6 @@ class WAFS2027(Framework):
 
     def __init__(self, data):
         super().__init__(data)
-        self.isBeta = Config.get('beta', False)
         self.reportFilename = None
         self.WATools = None
         # questionId -> {"selected": [choiceId], "failed": [note]}
@@ -342,7 +342,8 @@ class WAFS2027(Framework):
             if o == CHECK_FAIL:
                 tmp = ['<ul>']
                 for _reg, _affected in v['r'].items():
-                    tmp.append("<li><b>[" + escape(str(_reg)) + "]</b>" + ", ".join(escape(str(r)) for r in _affected) + "</li>")
+                    # escapeFindingValue: a bare <b> (the IAM root user) stays bold, not text.
+                    tmp.append("<li><b>[" + escape(str(_reg)) + "]</b>" + ", ".join(escapeFindingValue(r) for r in _affected) + "</li>")
                 tmp.append("</ul>")
                 c = "<dt class='text-danger'><i class='fas fa-times'></i> [{}] - {}</dt>{}</dd>".format(
                     v['c'], v['d'], "".join(tmp))
@@ -369,6 +370,10 @@ class WAFS2027(Framework):
         else:
             comp = 0
         return ["".join(checks), "<br>".join(links), comp]
+
+    def checkStatus(self, packed, serv, check):
+        # One of the CHECK_* outcomes above.
+        return packed.get('o') or CHECK_NOT_RUN
 
     # ------------------------------------------------------------------ #
     @staticmethod

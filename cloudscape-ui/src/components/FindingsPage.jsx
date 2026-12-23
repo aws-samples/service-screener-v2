@@ -15,6 +15,9 @@ import Button from '@cloudscape-design/components/button';
 import CopyToClipboard from '@cloudscape-design/components/copy-to-clipboard';
 
 import { getRemediationForRow } from '../utils/formatters';
+import { CATEGORY_STYLES, CATEGORY_STYLE_OTHER } from '../utils/constants';
+import { resourceText } from '../utils/htmlDecoder';
+import { getSeverity } from '../utils/severity';
 
 /**
  * FindingsPage component
@@ -41,6 +44,7 @@ const FindingsPage = ({ data }) => {
     const type = searchParams.get('type');
     const severity = searchParams.get('severity');
     const service = searchParams.get('service');
+    const check = searchParams.get('check');
     
     const tokens = [];
     if (type) {
@@ -51,6 +55,10 @@ const FindingsPage = ({ data }) => {
     }
     if (service) {
       tokens.push({ propertyKey: 'service', value: service, operator: ':' });
+    }
+    if (check) {
+      // Exact match: one check id can be a prefix of another.
+      tokens.push({ propertyKey: 'Check', value: check, operator: '=' });
     }
     
     if (tokens.length > 0) {
@@ -109,7 +117,7 @@ const FindingsPage = ({ data }) => {
       header: 'Resource ID',
       cell: item => (
         <Box fontSize="body-s" color="text-body-secondary">
-          {item.ResourceID || '-'}
+          {resourceText(item.ResourceID) || '-'}
         </Box>
       ),
       sortingField: 'ResourceID',
@@ -119,7 +127,7 @@ const FindingsPage = ({ data }) => {
       id: 'severity',
       header: 'Severity',
       cell: item => (
-        <Badge color={getSeverityColor(item.Severity)}>
+        <Badge color={getSeverity(item.Severity).badge}>
           {item.Severity || '-'}
         </Badge>
       ),
@@ -158,7 +166,7 @@ const FindingsPage = ({ data }) => {
               {preview}
             </code>
             <CopyToClipboard
-              copyButtonAriaLabel={`Copy CLI command for ${item.ResourceID || item.Check}`}
+              copyButtonAriaLabel={`Copy CLI command for ${resourceText(item.ResourceID) || item.Check}`}
               copySuccessText="Command copied"
               copyErrorText="Failed to copy command"
               textToCopy={remediation.command}
@@ -259,9 +267,8 @@ const FindingsPage = ({ data }) => {
       
       // Handle severity sorting with custom order
       if (sortingColumn.sortingField === 'Severity') {
-        const severityOrder = { 'High': 4, 'Medium': 3, 'Low': 2, 'Informational': 1 };
-        const aOrder = severityOrder[aValue] || 0;
-        const bOrder = severityOrder[bValue] || 0;
+        const aOrder = getSeverity(aValue).rank;
+        const bOrder = getSeverity(bValue).rank;
         return isDescending ? bOrder - aOrder : aOrder - bOrder;
       }
       
@@ -433,39 +440,25 @@ const FindingsPage = ({ data }) => {
 };
 
 // Helper functions
-const getSeverityColor = (severity) => {
-  switch (severity?.toLowerCase()) {
-    case 'high':
-      return 'red';
-    case 'medium':
-      return 'blue';
-    case 'low':
-      return 'green';
-    case 'informational':
-      return 'grey';
-    default:
-      return 'grey';
-  }
-};
-
+// Same colours as the pillar tags elsewhere (utils/constants.js).
 const getTypeStyle = (type) => {
   switch (type?.toLowerCase()) {
     case 'security':
-      return { backgroundColor: '#d13212', color: 'white' }; // Red
+      return CATEGORY_STYLES.S;
     case 'cost optimization':
     case 'cost ops':
-      return { backgroundColor: '#0073bb', color: 'white' }; // Blue
+      return CATEGORY_STYLES.C;
     case 'performance efficiency':
     case 'performance':
-      return { backgroundColor: '#1d8102', color: 'white' }; // Green
+      return CATEGORY_STYLES.P;
     case 'reliability':
-      return { backgroundColor: '#f012be', color: 'white' }; // Magenta/Pink
+      return CATEGORY_STYLES.R;
     case 'operational excellence':
     case 'operation excellence':
     case 'ops excellence':
-      return { backgroundColor: '#ff851b', color: 'white' }; // Orange
+      return CATEGORY_STYLES.O;
     default:
-      return { backgroundColor: '#545b64', color: 'white' }; // Grey
+      return CATEGORY_STYLE_OTHER;
   }
 };
 

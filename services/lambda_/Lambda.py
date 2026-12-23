@@ -19,6 +19,10 @@ class Lambda(Service):
         self.lambda_client = ssBoto.client("lambda", config=self.bConfig)
         self.iam_client = ssBoto.client("iam", config=self.bConfig)
         self.signer_client = ssBoto.client("signer", config=self.bConfig)
+        # lambdaVpcSingleAz (ec2:DescribeSubnets) and
+        # lambdaInvokeNotLoggedByCloudTrail (cloudtrail:DescribeTrails, GetEventSelectors)
+        self.ec2_client = ssBoto.client("ec2", config=self.bConfig)
+        self.cloudtrail_client = ssBoto.client("cloudtrail", config=self.bConfig)
         self.tags = []
 
     def get_resources(self):
@@ -76,7 +80,8 @@ class Lambda(Service):
                 # cls = getattr(module, driver)
                 _pi('Lambda', lambda_function['FunctionName'])
                 # obj = cls(lambda_function, self.lambda_client, self.iam_client, role_count)
-                obj = LambdaCommon(lambda_function, self.lambda_client, self.iam_client, role_count, self.bConfig)
+                obj = LambdaCommon(lambda_function, self.lambda_client, self.iam_client, role_count, self.bConfig,
+                                   ec2_client=self.ec2_client, cloudtrail_client=self.cloudtrail_client)
                 obj.run(self.__class__)
                 objs[f"Lambda::{lambda_function['FunctionName']}"] = obj.getInfo()
             except (ImportError, AttributeError):

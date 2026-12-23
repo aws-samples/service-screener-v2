@@ -324,6 +324,59 @@ def test_imds_endpoint_disabled_passes():
         assert _run(Ec2Regional(ec2), '_checkEc2ImdsDefaultNotRequired')['ec2ImdsDefaultNotRequired'][0] == 1
 
 
+def _imds(accountLevel):
+    ec2 = _client('ec2')
+    with Stubber(ec2) as st:
+        st.add_response('get_instance_metadata_defaults', {'AccountLevel': accountLevel})
+        return _run(Ec2Regional(ec2), '_checkEc2ImdsDefaultNotRequired')['ec2ImdsDefaultNotRequired']
+
+
+def test_imds_required_and_enforced_passes():
+    res = _imds({'HttpTokens': 'required', 'HttpTokensEnforced': 'enabled', 'HttpPutResponseHopLimit': 2,
+                 'ManagedBy': 'account'})
+    assert res == [1, 'HttpTokens=required, HttpTokensEnforced=enabled, HttpPutResponseHopLimit=2 (managed by account)']
+
+
+@pytest.mark.parametrize('enforced', ['disabled', None])
+def test_imds_required_but_not_enforced_flagged(enforced):
+    acct = {'HttpTokens': 'required'}
+    if enforced:
+        acct['HttpTokensEnforced'] = enforced
+    status, msg = _imds(acct)
+    assert status == -1
+    assert msg == f"tokens not enforced: HttpTokensEnforced={enforced or 'not set'} (a launch can still choose IMDSv1)"
+
+
+def test_imds_not_required_but_enforced_flagged():
+    status, msg = _imds({'HttpTokens': 'optional', 'HttpTokensEnforced': 'enabled'})
+    assert status == -1
+    assert msg == 'defaults do not require tokens: HttpTokens=optional'
+
+
+def test_imds_neither_required_nor_enforced_names_both():
+    status, msg = _imds({'HttpTokensEnforced': 'disabled', 'ManagedBy': 'declarative-policy'})
+    assert status == -1
+    assert msg.startswith('defaults do not require tokens: HttpTokens=not set')
+    assert '; tokens not enforced: HttpTokensEnforced=disabled' in msg
+    assert msg.endswith('(managed by declarative-policy)')
+
+
+def test_imds_managed_by_beside_account_level_is_read():
+    # The user guide prints ManagedBy beside AccountLevel; botocore models it inside.
+    # Stubber validates against the model, so replace the call on the client.
+    ec2 = _client('ec2')
+    ec2.get_instance_metadata_defaults = lambda: {
+        'AccountLevel': {'HttpTokens': 'required', 'HttpTokensEnforced': 'enabled'},
+        'ManagedBy': 'declarative-policy'}
+    res = _run(Ec2Regional(ec2), '_checkEc2ImdsDefaultNotRequired')['ec2ImdsDefaultNotRequired']
+    assert res == [1, 'HttpTokens=required, HttpTokensEnforced=enabled (managed by declarative-policy)']
+
+
+def test_imds_enforced_but_hop_limit_too_high_flagged():
+    assert _imds({'HttpTokens': 'required', 'HttpTokensEnforced': 'enabled', 'HttpPutResponseHopLimit': 5}) == \
+        [-1, 'HttpPutResponseHopLimit=5 (>2)']
+
+
 # --------------------------------------------------------------------------- #
 # elbTlsPolicyOutdated / elbAccessLogsDisabled - real-AWS shapes the emulator lacks
 # --------------------------------------------------------------------------- #

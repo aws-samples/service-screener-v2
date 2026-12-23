@@ -1,6 +1,7 @@
 import boto3
 import botocore
 
+from utils.Config import Config
 from services.Evaluator import Evaluator
 from services.ec2.drivers.Ec2EbsSnapshot import selfOwnedSnapshots
 
@@ -245,7 +246,10 @@ class Ec2Regional(Evaluator):
 
     def _checkEc2ImdsDefaultNotRequired(self):
         """Account-level IMDS defaults for new launches should require IMDSv2
-        (HttpTokens=required) with a hop limit no greater than 2."""
+        (HttpTokens=required) with a hop limit no greater than 2, and IMDSv2
+        should be enforced (HttpTokensEnforced=enabled) so a launch that asks
+        for IMDSv1 is refused. ManagedBy says whether a declarative policy
+        sets these values."""
         key = 'ec2ImdsDefaultNotRequired'
         try:
             resp = self.ec2Client.get_instance_metadata_defaults()
@@ -257,21 +261,29 @@ class Ec2Regional(Evaluator):
         tokens = acct.get('HttpTokens')
         endpoint = acct.get('HttpEndpoint')
         hopLimit = acct.get('HttpPutResponseHopLimit')
+        enforced = acct.get('HttpTokensEnforced')
+        ## botocore and the API reference put ManagedBy inside AccountLevel; the
+        ## user guide's example prints it beside AccountLevel, so read both.
+        managedBy = acct.get('ManagedBy') or resp.get('ManagedBy')
+        suffix = f" (managed by {managedBy})" if managedBy else ''
 
         if endpoint == 'disabled':
-            self.results[key] = [1, 'Instance metadata endpoint disabled by default']
+            self.results[key] = [1, f"Instance metadata endpoint disabled by default{suffix}"]
             return
 
         issues = []
         if tokens != 'required':
-            issues.append(f"HttpTokens={tokens if tokens else 'not set (IMDSv1 allowed unless AMI/launch requires IMDSv2)'}")
+            issues.append(f"defaults do not require tokens: HttpTokens={tokens if tokens else 'not set (IMDSv1 allowed unless AMI/launch requires IMDSv2)'}")
+        if enforced != 'enabled':
+            issues.append(f"tokens not enforced: HttpTokensEnforced={enforced or 'not set'} (a launch can still choose IMDSv1)")
         if isinstance(hopLimit, int) and hopLimit > 2:
             issues.append(f"HttpPutResponseHopLimit={hopLimit} (>2)")
 
         if issues:
-            self.results[key] = [-1, '; '.join(issues)]
+            self.results[key] = [-1, '; '.join(issues) + suffix]
         else:
-            self.results[key] = [1, f"HttpTokens=required{', HttpPutResponseHopLimit=' + str(hopLimit) if hopLimit else ''}"]
+            hop = f", HttpPutResponseHopLimit={hopLimit}" if hopLimit else ''
+            self.results[key] = [1, f"HttpTokens=required, HttpTokensEnforced=enabled{hop}{suffix}"]
 
     def _checkEc2SnapshotBlockPublicAccessOff(self):
         """EBS snapshot Block Public Access should be 'block-all-sharing'.
@@ -376,3 +388,104 @@ class Ec2Regional(Evaluator):
             self.results[key] = [0, '; '.join(warns)]
         else:
             self.results[key] = [1, 'Locked region-level Recycle Bin rule for: ' + ', '.join(ok)]
+
+    @staticmethod
+    def _listIds(items):
+        return ', '.join(items[:5]) + (f" (+{len(items) - 5} more)" if len(items) > 5 else '')
+
+    def _checkTgwAutoAcceptSharedAttachments(self):
+        """Prowler ec2_transitgateway_auto_accept_vpc_attachments (FSBP EC2.23):
+        a transit gateway owned by this account should not auto-accept attachment
+        requests from accounts it is shared with. Transit gateways shared into this
+        account are skipped (only the owner can change the option)."""
+        key = 'tgwAutoAcceptSharedAttachments'
+        selfAccount = (Config.get('stsInfo', {}) or {}).get('Account')
+        try:
+            tgws = []
+            for page in self.ec2Client.get_paginator('describe_transit_gateways').paginate():
+                tgws.extend(page.get('TransitGateways', []))
+        except Exception as e:
+            self.results[key] = [0, f"Unable to evaluate ({self._errCode(e)})"]
+            return
+        owned = [t for t in tgws if t.get('State') not in ('deleting', 'deleted')
+                 and (not selfAccount or not t.get('OwnerId') or t.get('OwnerId') == selfAccount)]
+        if not owned:
+            return
+        bad = [t['TransitGatewayId'] for t in owned
+               if (t.get('Options') or {}).get('AutoAcceptSharedAttachments') == 'enable']
+        if bad:
+            self.results[key] = [-1, f"Auto-accept shared attachments enabled: {self._listIds(bad)}"]
+        else:
+            self.results[key] = [1, f"{len(owned)} transit gateway(s) do not auto-accept shared attachments"]
+
+    def _checkClientVpnConnectionLoggingDisabled(self):
+        """Prowler ec2_client_vpn_endpoint_connection_logging_enabled (FSBP EC2.51):
+        Client VPN endpoints should log client connections to CloudWatch Logs."""
+        key = 'clientVpnConnectionLoggingDisabled'
+        try:
+            endpoints = []
+            for page in self.ec2Client.get_paginator('describe_client_vpn_endpoints').paginate():
+                endpoints.extend(page.get('ClientVpnEndpoints', []))
+        except Exception as e:
+            self.results[key] = [0, f"Unable to evaluate ({self._errCode(e)})"]
+            return
+        live = [ep for ep in endpoints if (ep.get('Status') or {}).get('Code') not in ('deleting', 'deleted')]
+        if not live:
+            return
+        bad = [ep['ClientVpnEndpointId'] for ep in live
+               if not (ep.get('ConnectionLogOptions') or {}).get('Enabled')]
+        if bad:
+            self.results[key] = [-1, f"Client connection logging disabled: {self._listIds(bad)}"]
+        else:
+            self.results[key] = [1, f"{len(live)} Client VPN endpoint(s) log client connections"]
+
+    def _checkVpcEndpointServiceOpenPrincipal(self):
+        """Prowler vpc_endpoint_services_allowed_principals_trust_boundaries: an
+        endpoint service (PrivateLink) of this account that allows principal '*'
+        lets any AWS account request a connection. Prowler also fails any account
+        outside its trusted_account_ids setting; SSv2 has no such setting, so other
+        accounts are reported as INFO for review."""
+        key = 'vpcEndpointServiceOpenPrincipal'
+        selfAccount = (Config.get('stsInfo', {}) or {}).get('Account')
+        try:
+            services = []
+            for page in self.ec2Client.get_paginator('describe_vpc_endpoint_service_configurations').paginate():
+                services.extend(page.get('ServiceConfigurations', []))
+        except Exception as e:
+            self.results[key] = [0, f"Unable to evaluate ({self._errCode(e)})"]
+            return
+        services = [s for s in services if s.get('ServiceState') not in ('Deleting', 'Deleted', 'Failed')]
+        if not services:
+            return
+        wildcard, external, errors = [], [], []
+        for svc in services:
+            sid = svc.get('ServiceId')
+            try:
+                principals = []
+                for page in self.ec2Client.get_paginator('describe_vpc_endpoint_service_permissions').paginate(ServiceId=sid):
+                    principals.extend(p.get('Principal') for p in page.get('AllowedPrincipals', []))
+            except Exception as e:
+                errors.append(f"{sid} ({self._errCode(e)})")
+                continue
+            for principal in principals:
+                if principal == '*':
+                    wildcard.append(sid)
+                    break
+            else:
+                accounts = set()
+                for principal in principals:
+                    parts = str(principal).split(':')
+                    acct = parts[4] if len(parts) > 4 else str(principal)
+                    if acct.isdigit() and acct != selfAccount:
+                        accounts.add(acct)
+                if accounts:
+                    external.append(f"{sid} -> {', '.join(sorted(accounts))}")
+        errNote = f"; unable to read permissions of {self._listIds(errors)}" if errors else ''
+        if wildcard:
+            self.results[key] = [-1, f"Any AWS account (principal '*') allowed on: {self._listIds(wildcard)}{errNote}"]
+        elif errors:
+            self.results[key] = [0, f"Unable to evaluate{errNote}"]
+        elif external:
+            self.results[key] = [0, f"Other accounts allowed (review they are trusted): {'; '.join(external[:5])}"]
+        else:
+            self.results[key] = [1, f"{len(services)} endpoint service(s) allow no external principals"]

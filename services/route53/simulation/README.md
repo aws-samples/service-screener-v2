@@ -64,7 +64,7 @@ chmod +x create_test_resources.sh cleanup_test_resources.sh
 
 # Scan
 cd ../../..
-python3 main.py --regions ap-southeast-1 --services route53 --beta 1 --sequential 1
+python3 main.py --regions ap-southeast-1 --services route53 --sequential 1
 
 # Cleanup (uses most-recent manifest by default)
 cd services/route53/simulation

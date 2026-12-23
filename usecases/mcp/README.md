@@ -14,7 +14,7 @@ Unlike security-only scanners, Service Screener MCP provides **deterministic fin
 | **Protocol** | MCP 2024-11-05 |
 | **Tools** | 14 (13 read-only, 1 write) |
 | **Auth** | AWS credentials (inherited from environment) |
-| **Dependencies** | Python 3.12+, `mcp>=1.28.0,<2` (mcp 2.x is not supported yet) |
+| **Dependencies** | Python 3.13+, `mcp>=1.28.0,<2` (mcp 2.x is not supported yet) |
 
 ## Tools
 
@@ -49,7 +49,7 @@ Unlike security-only scanners, Service Screener MCP provides **deterministic fin
 
 ## Prerequisites
 
-1. **Python 3.12+**
+1. **Python 3.13+**
 2. **AWS credentials** configured (for scanning):
    - Default profile in `~/.aws/credentials`, OR
    - `AWS_PROFILE` environment variable, OR
@@ -166,7 +166,7 @@ Create `.kiro/settings/mcp.json` in the `service-screener-v2` project root.
 }
 ```
 
-> **Note (macOS):** The scan uses `--sequential 1 --beta 1` flags automatically on macOS to avoid multiprocessing fork issues.
+> **Note (macOS):** The scan uses the `--sequential 1` flag automatically on macOS to avoid multiprocessing fork issues.
 
 ## Usage Examples
 

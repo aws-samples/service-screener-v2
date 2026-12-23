@@ -50,4 +50,4 @@ print('  -> aaAnalyzerNotActive will ' + ('FAIL' if inactive else 'PASS'))
 echo ""
 echo -e "${GREEN}=== Report Complete — nothing created ===${NC}"
 echo "Confirm with the real scan:"
-echo "  cd ../../.. && python3 main.py --regions $REGION --services accessanalyzer --beta 1 --sequential 1"
+echo "  cd ../../.. && python3 main.py --regions $REGION --services accessanalyzer --sequential 1"

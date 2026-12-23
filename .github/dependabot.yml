@@ -9,13 +9,12 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
-    # Root requirements.txt uses ">=" floors. Without this, every new release
-    # raised a floor in its own PR (upstream #281, #283, #292-#295) without
-    # changing what a fresh install gets. Now a PR opens only when a new
-    # version falls outside the range. This also applies to security updates:
-    # a ">=" floor that already allows the fixed release is left as is (a
-    # fresh install still gets the fix). Raise a floor by hand to drop a
-    # vulnerable version for existing installs.
+    # Root and scheduler requirements pin exact versions ("=="), so each new
+    # release falls outside the pin and opens a PR (minor and patch grouped
+    # into one). A range such as mcp's ">=1.28.0,<2" opens a PR only when a
+    # new version falls outside it (upstream #281, #283, #292-#295 were floor
+    # bumps that changed nothing). boto3 and botocore must move together:
+    # see docs/RELEASING.md.
     versioning-strategy: increase-if-necessary
     groups:
       pip-minor-patch:

@@ -100,6 +100,68 @@ def test_background_scan_never_reads_stdin(scanner, no_aws_region, monkeypatch):
     assert '--regions' in seen['cmd']
 
 
+def test_scan_progress_counts_only_service_result_files(scanner, tmp_path, monkeypatch):
+    # Progress comes from utils/ForkResults.completedServices on the repo's __fork/.
+    fork = tmp_path / '__fork'
+    fork.mkdir()
+    for name in ('s3.json', 's3.stat.json', 'iam.json', 'ec2.stat.json',
+                 'CustomPage.TA.s3.json', 'api.json', 'error.txt', 'sess-uuid'):
+        (fork / name).write_text('{}')
+    monkeypatch.setattr(scanner, 'FORK_DIR', fork)
+    monkeypatch.setitem(scanner._scan_state, 'running', True)
+    monkeypatch.setitem(scanner._scan_state, 'started_at', 0)
+    monkeypatch.setitem(scanner._scan_state, 'services_requested', ['s3', 'iam', 'ec2'])
+    progress = scanner.get_scan_progress()
+    assert progress['completed_services'] == ['iam', 's3']
+    assert progress['remaining_services'] == ['ec2']
+    assert progress['progress'] == '2/3 services'
+
+
+@pytest.fixture
+def cache(tmp_path, monkeypatch):
+    mod = _load('ssv2_mcp_cache', 'cache.py')
+    fork = tmp_path / '__fork'
+    fork.mkdir()
+    monkeypatch.setattr(mod, 'FORK_DIR', fork)
+    # Skip __init__: it makes <repo>/.mcp_cache.
+    return mod, mod.CacheManager.__new__(mod.CacheManager), fork
+
+
+def test_cache_from_fork_reads_service_results_only(cache):
+    # Fallback cache reads __fork/<svc>.json through utils/ForkResults.
+    mod, mgr, fork = cache
+    (fork / 's3.json').write_text(json.dumps({'us-east-1': {'b': 1}}))
+    (fork / 'iam.json').write_text(json.dumps({'GLOBAL': {'u': 2}}))
+    for name in ('s3.stat.json', 's3.charts.json', 'CustomPage.TA.s3.json', 'api.json',
+                 'error.txt', 'sess-uuid', '.hidden.json'):
+        (fork / name).write_text('{}')
+    out = mgr._load_from_fork()
+    assert out['source'] == str(fork)
+    assert list(out['data']) == ['iam', 's3']
+    assert out['data']['s3'] == {'us-east-1': {'b': 1}}
+    assert out['scanned_at'].endswith('Z') and out['age_seconds'] >= 0
+
+
+@pytest.mark.parametrize('body', ['', '{not json'])
+def test_cache_from_fork_skips_empty_or_corrupt_file(cache, body):
+    mod, mgr, fork = cache
+    (fork / 's3.json').write_text('{}')
+    (fork / 'ec2.json').write_text(body)
+    assert mgr._load_from_fork()['data'] == {'s3': {}}
+
+
+def test_cache_from_fork_none_when_no_results(cache):
+    mod, mgr, fork = cache
+    assert mgr._load_from_fork() is None
+    (fork / 'ec2.json').write_text('{bad')
+    (fork / 'ec2.stat.json').write_text('{}')
+    assert mgr._load_from_fork() is None
+    # Not service results either: main counted these, so has_cache was True.
+    (fork / 'api.json').write_text('{}')
+    (fork / 'CustomPage.TA.s3.json').write_text('{}')
+    assert mgr._load_from_fork() is None
+
+
 def test_requirements_pin_mcp_below_2():
     # mcp 2.x removed Server.list_tools(); the server fails on import.
     from packaging.requirements import Requirement

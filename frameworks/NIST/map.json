@@ -62,9 +62,15 @@
             "1": [],
             "2": [],
             "3": [],
-            "5": [],
-            "6": [],
-            "9": []
+            "5": [
+                "ec2.asgLaunchConfigPublicIp"
+            ],
+            "6": [
+                "ec2.asgSingleInstanceTypePerAz"
+            ],
+            "9": [
+                "ec2.asgNotUsingLaunchTemplate"
+            ]
         },
         "Backup.": {
             "1": [
@@ -170,14 +176,23 @@
                 "config.configRecorderNotAllResources",
                 "config.configRecorderExcludesGlobalResources",
                 "config.configRecorderLastStatusFailed",
-                "config.configDeliveryChannelMissing"
+                "config.configDeliveryChannelMissing",
+                "config.configRecorderNotServiceLinkedRole"
             ]
         },
         "DMS.": {
-            "1": [],
-            "6": [],
-            "7": [],
-            "8": [],
+            "1": [
+                "dms.dmsReplicationInstancePublic"
+            ],
+            "6": [
+                "dms.dmsReplicationInstanceAutoMinorUpgradeDisabled"
+            ],
+            "7": [
+                "dms.dmsReplicationTaskTargetLoggingDisabled"
+            ],
+            "8": [
+                "dms.dmsReplicationTaskSourceLoggingDisabled"
+            ],
             "9": []
         },
         "DocumentDB.": {
@@ -197,7 +212,8 @@
                 "dynamodb.globalTableVersion"
             ],
             "3": [
-                "dynamodb.encryptionAtRest"
+                "dynamodb.encryptionAtRest",
+                "dynamodb.daxEncryptionAtRestDisabled"
             ],
             "4": [],
             "5": [
@@ -251,20 +267,28 @@
             ],
             "16": [],
             "17": [
-                "ec2.EC2EbsOptimized"
+                "ec2.EC2EbsOptimized",
+                "ec2.ec2InstanceMultipleEni"
             ],
             "18": [],
             "19": [],
-            "20": [],
+            "20": [
+                "ec2.vpnTunnelDown"
+            ],
             "21": [],
             "23": [
                 "ec2.ELBMultiAZ",
-                "ec2.ASGMultiAZ"
+                "ec2.ASGMultiAZ",
+                "ec2.tgwAutoAcceptSharedAttachments"
             ],
             "24": [],
-            "25": [],
+            "25": [
+                "ec2.ec2LaunchTemplatePublicIp"
+            ],
             "28": [],
-            "51": []
+            "51": [
+                "ec2.clientVpnConnectionLoggingDisabled"
+            ]
         },
         "ECR.": {
             "1": [
@@ -302,10 +326,12 @@
                 "efs.AccessPointsConfigured"
             ],
             "3": [
-                "efs.TLSRequired"
+                "efs.TLSRequired",
+                "efs.AccessPointRootDirectory"
             ],
             "4": [
-                "efs.ReplicationEnabled"
+                "efs.ReplicationEnabled",
+                "efs.AccessPointNoPosixUser"
             ]
         },
         "EKS.": {
@@ -330,7 +356,9 @@
             "1": [
                 "elasticache.BackupEnabled"
             ],
-            "2": [],
+            "2": [
+                "elasticache.AutoMinorVersionUpgrade"
+            ],
             "3": [
                 "elasticache.MultiAZEnabled",
                 "elasticache.ClusterModeEnabled"
@@ -342,7 +370,9 @@
             "5": [
                 "elasticache.EncInTransitAndRest"
             ],
-            "6": [],
+            "6": [
+                "elasticache.RedisAuthDisabled"
+            ],
             "7": [
                 "elasticache.IdleTimeout",
                 "elasticache.ServerlessReadReplica"
@@ -356,9 +386,13 @@
             "1": [],
             "2": [],
             "3": [],
-            "4": [],
+            "4": [
+                "ec2.albDropInvalidHeaderDisabled"
+            ],
             "5": [],
-            "6": [],
+            "6": [
+                "ec2.elbDeletionProtectionDisabled"
+            ],
             "7": [
                 "ec2.ELBConnectionDraining"
             ],
@@ -367,9 +401,13 @@
                 "ec2.ELBCrossZone"
             ],
             "10": [],
-            "12": [],
+            "12": [
+                "ec2.albDesyncMitigation"
+            ],
             "13": [],
-            "14": [],
+            "14": [
+                "ec2.elbClassicDesyncMitigation"
+            ],
             "16": [
                 "ec2.ELBEnableWAF"
             ]
@@ -408,7 +446,9 @@
             ]
         },
         "FSx.": {
-            "1": []
+            "1": [
+                "fsx.fsxCopyTagsToVolumesDisabled"
+            ]
         },
         "GuardDuty.": {
             "1": [
@@ -507,7 +547,8 @@
             ],
             "3": [
                 "lambda.lambdaQuotasNotMonitored",
-                "lambda.lambdaNoReservedConcurrencyForThrottling"
+                "lambda.lambdaNoReservedConcurrencyForThrottling",
+                "lambda.lambdaNotInVpc"
             ],
             "5": [
                 "lambda.lambdaAsyncRetryNotConfigured",
@@ -515,7 +556,8 @@
                 "lambda.lambdaSQSVisibilityTimeout",
                 "lambda.lambdaNoCloudWatchAlarms",
                 "lambda.lambdaNoIteratorAgeAlarm",
-                "lambda.lambdaBatchingWindowNotConfigured"
+                "lambda.lambdaBatchingWindowNotConfigured",
+                "lambda.lambdaVpcSingleAz"
             ]
         },
         "Macie.": {
@@ -544,13 +586,19 @@
             "9": []
         },
         "NetworkFirewall.": {
-            "1": [],
+            "1": [
+                "networkfirewall.networkFirewallSingleAz"
+            ],
             "2": [],
-            "3": [],
+            "3": [
+                "networkfirewall.networkFirewallPolicyNoRuleGroups"
+            ],
             "4": [],
             "5": [],
             "6": [],
-            "9": []
+            "9": [
+                "networkfirewall.networkFirewallDeletionProtectionDisabled"
+            ]
         },
         "Opensearch.": {
             "1": [
@@ -611,28 +659,42 @@
                 "rds.DeleteProtection"
             ],
             "9": [],
-            "10": [],
+            "10": [
+                "rds.rdsIamAuthDisabled"
+            ],
             "11": [
                 "rds.Backup",
                 "rds.CrossRegionBackupNotEnabled"
             ],
-            "12": [],
+            "12": [
+                "rds.rdsIamAuthDisabled"
+            ],
             "13": [
                 "rds.AutoMinorVersionUpgrade",
                 "rds.RDSRecommendationsActive"
             ],
-            "14": [],
+            "14": [
+                "rds.auroraBacktrackDisabled"
+            ],
             "15": [
                 "rds.MultiAZ"
             ],
-            "16": [],
-            "17": [],
-            "18": [],
+            "16": [
+                "rds.rdsCopyTagsToSnapshotDisabled"
+            ],
+            "17": [
+                "rds.rdsCopyTagsToSnapshotDisabled"
+            ],
+            "18": [
+                "rds.rdsNotInVpc"
+            ],
             "19": [],
             "20": [],
             "21": [],
             "22": [],
-            "23": [],
+            "23": [
+                "rds.rdsDefaultPort"
+            ],
             "24": [
                 "rds.DefaultMasterAdmin"
             ],

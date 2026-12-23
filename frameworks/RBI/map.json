@@ -68,7 +68,14 @@
                 "athena.athenaMinimumEncryptionDisabled",
                 "codebuild.cbNoArtifactEncryption",
                 "codebuild.cbS3LogsNotEncrypted",
-                "codebuild.cbReportGroupExportNotEncrypted"
+                "codebuild.cbReportGroupExportNotEncrypted",
+                "bedrock.bedrockCustomModelNoCMK",
+                "bedrock.bedrockImportedModelNoCMK",
+                "bedrock.bedrockInvocationJobOutputNoCMK",
+                "bedrock.bedrockModelInvocationLogsNotEncrypted",
+                "dynamodb.daxEncryptionAtRestDisabled",
+                "sagemaker.EndpointConfigKmsEncryption",
+                "sagemaker.FeatureGroupOfflineStoreNoCmk"
             ],
             "1.3": [
                 "s3.TlsEnforced",
@@ -83,7 +90,8 @@
                 "apigateway.MutualTLS",
                 "eventbridge.ebApiDestinationHttpEndpoint",
                 "emr.emrEncryptionInTransitDisabled",
-                "codebuild.cbInsecureSSL"
+                "codebuild.cbInsecureSSL",
+                "dynamodb.daxEncryptionInTransitDisabled"
             ],
             "1.4": [
                 "s3.PublicReadAccessBlock",
@@ -103,7 +111,9 @@
                 "ecr.ecrRepoPublicAccess",
                 "emr.emrPubliclyAccessible",
                 "emr.emrBlockPublicAccessDisabled",
-                "codebuild.cbProjectVisibilityPublic"
+                "codebuild.cbProjectVisibilityPublic",
+                "dms.dmsReplicationInstancePublic",
+                "s3.S3MultiRegionAccessPointBPA"
             ],
             "1.5": [
                 "s3.BucketVersioning",
@@ -141,7 +151,15 @@
                 "accessanalyzer.aaNoAnalyzerConfigured",
                 "accessanalyzer.aaNoAccountAnalyzer",
                 "accessanalyzer.aaAnalyzerNotActive",
-                "accessanalyzer.aaUnresolvedExternalAccess"
+                "accessanalyzer.aaUnresolvedExternalAccess",
+                "bedrock.bedrockAgentRoleShared",
+                "iam.roleBedrockFullAccess",
+                "iam.roleSageMakerFullAccess",
+                "iam.roleAgentCoreFullAccess",
+                "iam.bedrockApiKeyOverprivileged",
+                "iam.customPolicyPermissiveRoleAssumption",
+                "iam.agentCorePassRoleUnrestricted",
+                "iam.cloudShellFullAccessAttached"
             ],
             "2.4": [
                 "iam.rootHasAccessKey"
@@ -186,7 +204,9 @@
                 "securityhub.shubAutoEnableControlsDisabled",
                 "cloudformation.cfnDriftDetected",
                 "cloudformation.cfnDriftNeverChecked",
-                "cloudformation.cfnStackPolicyMissing"
+                "cloudformation.cfnStackPolicyMissing",
+                "cloudtrail.cloudtrailAgentCoreDataEventsMissing",
+                "lambda.lambdaInvokeNotLoggedByCloudTrail"
             ],
             "3.2": [
                 "cloudtrail.CloudWatchLogsLogGroupArn",
@@ -227,7 +247,11 @@
                 "emr.emrLoggingDisabled",
                 "codebuild.cbLogsDisabled",
                 "appsync.appsyncFieldLevelLogging",
-                "appsync.appsyncCloudWatchLogsNotEnabled"
+                "appsync.appsyncCloudWatchLogsNotEnabled",
+                "bedrock.bedrockModelInvocationLoggingNoText",
+                "dms.dmsReplicationTaskSourceLoggingDisabled",
+                "dms.dmsReplicationTaskTargetLoggingDisabled",
+                "ec2.clientVpnConnectionLoggingDisabled"
             ],
             "3.5": [
                 "iam.enableGuardDuty",
@@ -251,7 +275,10 @@
                 "inspector.inspectorFixAvailableNotApplied",
                 "emr.emrOldRelease",
                 "codebuild.cbImageOutdated",
-                "codebuild.cbPrivilegedMode"
+                "codebuild.cbPrivilegedMode",
+                "cloudtrail.cloudtrailThreatPrivilegeEscalation",
+                "cloudtrail.cloudtrailThreatEnumeration",
+                "cloudtrail.cloudtrailThreatLlmJacking"
             ]
         },
         "Network Security": {
@@ -264,7 +291,10 @@
                 "ec2.SGAllPortOpenToAll",
                 "efs.MountTargetSecurityGroups",
                 "redshift.SecurityGroups",
-                "apigateway.VPCAccessRestrictions"
+                "apigateway.VPCAccessRestrictions",
+                "ec2.sgFromLaunchWizard",
+                "ec2.ec2EnclaveHostVsockExposed",
+                "eks.eksNoClusterSecurityGroup"
             ],
             "4.2": [
                 "ec2.EC2SubnetAutoPublicIP",
@@ -273,7 +303,13 @@
                 "apigateway.VPCEndpointAssociation",
                 "sagemaker.DirectInternetAccess",
                 "redshift.VpcDeployment",
-                "glue.PublicAccessibility"
+                "glue.PublicAccessibility",
+                "ec2.vpcSubnetsOnlyPublic",
+                "ec2.ec2InstancePublicWithProfile",
+                "ec2.ec2LaunchTemplatePublicIp",
+                "ec2.asgLaunchConfigPublicIp",
+                "efs.MountTargetInPublicSubnet",
+                "elasticache.PublicSubnet"
             ],
             "4.3": [
                 "opensearch.DomainWithinVPC",
@@ -283,7 +319,10 @@
                 "sagemaker.TrainingVpcSettings",
                 "sagemaker.NetworkIsolation",
                 "sagemaker.TrainingNetworkIsolation",
-                "bedrock.bedrockACRuntimeNoVPC"
+                "bedrock.bedrockACRuntimeNoVPC",
+                "bedrock.bedrockVpcEndpointsMissing",
+                "lambda.lambdaNotInVpc",
+                "rds.rdsNotInVpc"
             ],
             "4.4": [
                 "apigateway.WAFWACL",
@@ -309,7 +348,15 @@
                 "ec2.VPCMultiAZ",
                 "elasticache.MultiAZEnabled",
                 "eks.eksNodeGroupSingleAZ",
-                "sagemaker.ProductionVariantInstanceCount"
+                "sagemaker.ProductionVariantInstanceCount",
+                "dms.dmsReplicationInstanceNoMultiAz",
+                "dynamodb.daxSingleAz",
+                "ec2.vpcEndpointSingleAz",
+                "ec2.vpnTunnelDown",
+                "fsx.fsxWindowsSingleAz",
+                "lambda.lambdaVpcSingleAz",
+                "networkfirewall.networkFirewallSingleAz",
+                "redshift.MultiAZDisabled"
             ],
             "5.2": [
                 "rds.Backup",
@@ -327,13 +374,17 @@
                 "backup.backupCriticalResourcesUnprotected",
                 "backup.backupPlanNoCrossRegionCopy",
                 "secretsmanager.smReplicationNotConfigured",
-                "eventbridge.ebArchiveNotConfigured"
+                "eventbridge.ebArchiveNotConfigured",
+                "rds.auroraBacktrackDisabled"
             ],
             "5.3": [
                 "rds.DeleteProtection",
                 "emr.emrTerminationProtectionDisabled",
                 "cloudformation.cfnTerminationProtectionDisabled",
-                "cloudformation.cfnRollbackFailed"
+                "cloudformation.cfnRollbackFailed",
+                "ec2.elbDeletionProtectionDisabled",
+                "eks.eksDeletionProtectionDisabled",
+                "networkfirewall.networkFirewallDeletionProtectionDisabled"
             ],
             "5.4": [
                 "dynamodb.autoScalingStatus",
@@ -342,7 +393,9 @@
                 "eks.eksNoKarpenter",
                 "ec2.ASGTargetTrackingPolicy",
                 "ec2.ASGScalingCooldowns",
-                "sagemaker.EndpointAutoScalingConfigured"
+                "sagemaker.EndpointAutoScalingConfigured",
+                "ec2.asgCapacityRebalanceDisabled",
+                "ec2.asgSingleInstanceTypePerAz"
             ]
         },
         "Compliance and Governance": {

@@ -26,9 +26,11 @@ jobs:
       EMULATOR_TELEMETRY: 'off'
       # Signing key of the AWS Emulator RPM ("SSM Publishing <ssm-publishing@amazon.com>")
       EMULATOR_KEY_FPR: 98BCF336A3BE53B734E967C52E5BF49BD940F624
-      # Pinned release; the catalog is .../LTS/versions.json (entry 1.0.1016.1 is
-      # file 1.0.1016-1). Bump on purpose: only the latest release gets security fixes.
-      EMULATOR_URL: https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/aws-emulator-1.0.1016-1-x86_64.rpm
+      # Pinned release; the catalog is .../LTS/versions.json (entry 1.0.1288.1 is
+      # file 1.0.1288-1). Bump on purpose: only the latest release gets security fixes.
+      # 1.0.1288 or newer: it accepts Athena as rest-json (botocore >= 1.44.17)
+      # and as awsJson (older botocore). 1.0.1016 accepted awsJson only.
+      EMULATOR_URL: https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/aws-emulator-1.0.1288-1-x86_64.rpm
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -38,7 +40,7 @@ jobs:
           # 3.14 exercises the forkserver default that PR #71 guards against.
           python-version: '3.14'
 
-      # The scan builds the Cloudscape UI (--beta 1); React Router 8 needs
+      # scripts/e2e-emulator.sh builds the Cloudscape UI; React Router 8 needs
       # Node >=22.22.0, so do not rely on the runner's default Node.
       - name: Set up Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -49,13 +51,6 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          # e2e job only: botocore 1.44.17 moved Athena to the rest-json protocol,
-          # and the pinned emulator (1.0.1016, also 1.0.1046) still wants awsJson
-          # (x-amz-target), so every Athena call fails with SerializationException
-          # and the scan sees 0 workgroups. 1.44.16 is the requirements.txt floor.
-          # Remove this pin once EMULATOR_URL points at a release that accepts
-          # rest-json Athena (scripts/e2e-emulator.sh fails on SerializationException).
-          pip install 'botocore==1.44.16' 'boto3==1.44.16'
 
       # Fails closed: no extraction unless the RPM is signed by the pinned key.
       - name: Download and verify the AWS Emulator

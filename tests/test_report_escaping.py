@@ -73,6 +73,13 @@ def test_summary_card_escapes_resource_and_region():
     assert "href='#ec2-a%27b'" in html
 
 
+def test_summary_card_keeps_root_user_bold():
+    # services/iam/Iam.py names the root user 'User::<b>root_id</b>'.
+    html = _pb().generateSummaryCardContent(_summary({'GLOBAL': ['User::<b>root_id</b>', '<b onclick=x>y']}))
+    assert '>User::<b>root_id</b></a>' in html
+    assert '&lt;b onclick=x&gt;y' in html
+
+
 def test_summary_card_normal_names_unchanged():
     html = _pb().generateSummaryCardContent(_summary({'us-east-1': ['i-0abc', 'arn:aws:iam::111111111111:role/r1']}))
     assert ("<dd class='detail-regions'>us-east-1: <a href='#ec2-i-0abc'>i-0abc</a> | "
@@ -122,6 +129,12 @@ def test_framework_affected_resources_escaped():
     html = fw.formatCheckAndLinks([{'c': 'X', 'd': 'desc', 'r': {'us-east-1': [TAG, 'web&db']}, 'l': ''}])[0]
     assert TAG not in html
     assert f"<li><b>[us-east-1]</b>{ESCAPED_TAG}, web&amp;db</li>" in html
+
+
+def test_framework_root_user_bold():
+    fw = Framework.__new__(Framework)
+    html = fw.formatCheckAndLinks([{'c': 'X', 'd': 'desc', 'r': {'GLOBAL': ['User::<b>root_id</b>']}, 'l': ''}])[0]
+    assert "<li><b>[GLOBAL]</b>User::<b>root_id</b></li>" in html
 
 
 def test_framework_normal_names_unchanged():

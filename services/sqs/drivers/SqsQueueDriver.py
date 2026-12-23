@@ -1,6 +1,6 @@
 import botocore
 import json
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from utils.Config import Config
 from services.Evaluator import Evaluator
@@ -262,7 +262,7 @@ class SqsQueueDriver(Evaluator):
             return
             
         try:
-            end_time = datetime.utcnow()
+            end_time = datetime.now(timezone.utc)
             start_time = end_time - timedelta(days=7)
             
             # Check average message volume over 7 days
@@ -319,7 +319,7 @@ class SqsQueueDriver(Evaluator):
         Check for unused queues based on CloudWatch metrics.
         """
         try:
-            end_time = datetime.utcnow()
+            end_time = datetime.now(timezone.utc)
             start_time = end_time - timedelta(days=30)
             
             # Check for any activity in the past 30 days

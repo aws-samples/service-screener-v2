@@ -211,7 +211,7 @@ const ContentEnrichment = ({ data }) => {
       <Container>
         <Alert type="info" header="Content Enrichment">
           Content enrichment is not available for this report. 
-          Run the scan with <code>--beta 1</code> to include AWS best practices and security insights.
+          Run a new scan to include AWS best practices and security insights.
         </Alert>
       </Container>
     );

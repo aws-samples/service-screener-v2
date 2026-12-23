@@ -59,7 +59,7 @@ chmod +x create_test_resources.sh cleanup_test_resources.sh
 ./create_test_resources.sh --region ap-southeast-1
 
 cd ../../..
-python3 main.py --regions ap-southeast-1 --services codebuild --beta 1 --sequential 1
+python3 main.py --regions ap-southeast-1 --services codebuild --sequential 1
 
 cd services/codebuild/simulation
 ./cleanup_test_resources.sh --force

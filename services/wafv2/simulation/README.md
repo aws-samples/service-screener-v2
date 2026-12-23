@@ -110,7 +110,7 @@ chmod +x create_test_resources.sh cleanup_test_resources.sh
 
 # Scan
 cd ../../..
-python3 main.py --regions us-east-1 --services wafv2 --beta 1 --sequential 1
+python3 main.py --regions us-east-1 --services wafv2 --sequential 1
 
 # Cleanup
 cd services/wafv2/simulation

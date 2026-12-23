@@ -289,7 +289,7 @@ def test_rds_orderable_options_error_read_once():
         d._checkIsInstanceLatestGeneration()
         out.append(d.results['LatestInstanceGeneration'])
     assert rds.describe_orderable_db_instance_options.call_count == 1
-    assert out == [[-1, '_ERROR_'], [-1, '_ERROR_']]
+    assert out == [[-1, '**DEPRECIATED**db.m5.large'], [-1, '**DEPRECIATED**db.m5.large']]
 
 
 def test_rds_orderable_options_success_still_evaluated():
@@ -412,7 +412,7 @@ def test_ecs_secret_and_parameter_probes_shared_across_task_definitions():
             raise _clientError('ResourceNotFoundException')
         return {'ARN': SecretId, 'Name': 'db'}
     sm.describe_secret.side_effect = describeSecret
-    ssm.get_parameter.return_value = {'Parameter': {'Name': '/app/pw', 'Value': 'secret-value'}}
+    ssm.describe_parameters.return_value = {'Parameters': [{'Name': '/app/pw', 'Type': 'SecureString'}]}
     refs = [SECRET, SECRET + ':password::', GONE, '/app/pw', '/app/pw']
     out = []
     for fam in ('f1', 'f2'):
@@ -420,7 +420,30 @@ def test_ecs_secret_and_parameter_probes_shared_across_task_definitions():
         d._checkEcsTaskDefinitionSecretReferences()
         out.append(d.results['ecsTaskDefinitionSecretReferences'])
     assert sm.describe_secret.call_count == 2  # SECRET base + GONE, once each per scan
-    assert ssm.get_parameter.call_count == 1
+    assert ssm.describe_parameters.call_count == 1
+    ssm.get_parameter.assert_not_called()  # metadata only, never the value
     assert out[0] == out[1]
     assert out[0][0] == -1 and out[0][1].startswith('1 broken secret reference(s): c2:s')
+
+
+def test_ecs_parameter_probe_missing_and_arn_forms():
+    ssm = _mockClient()
+    ssm.describe_parameters.return_value = {'Parameters': []}
+    d = EcsTaskDefinition(_taskDef('f', ['arn:aws:ssm:us-east-1:%s:parameter/app/gone' % ACCT,
+                                         'arn:aws:ssm:us-east-1:%s:parameter/top' % ACCT]), _mockClient(), ssm, False)
+    d._checkEcsTaskDefinitionSecretReferences()
+    assert d.results['ecsTaskDefinitionSecretReferences'][0] == -1
+    values = [c.kwargs['ParameterFilters'][0]['Values'] for c in ssm.describe_parameters.call_args_list]
+    assert values == [['/app/gone'], ['/top', 'top']]
+
+
+def test_ecs_secret_refs_access_denied_is_unable_to_evaluate():
+    # Least-privilege role: lookups denied -> 'Unable to evaluate', not a pass or a crash
+    sm, ssm = _mockClient(), _mockClient()
+    sm.describe_secret.side_effect = _clientError('AccessDeniedException')
+    ssm.describe_parameters.side_effect = _clientError('AccessDeniedException')
+    d = EcsTaskDefinition(_taskDef('f', [SECRET, '/app/pw']), sm, ssm, False)
+    d._checkEcsTaskDefinitionSecretReferences()
+    res = d.results['ecsTaskDefinitionSecretReferences']
+    assert res[0] == 0 and res[1].startswith('Unable to evaluate'), res
 

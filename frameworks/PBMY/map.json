@@ -1,0 +1,309 @@
+{
+    "metadata": {
+        "originator": "AWS",
+        "shortname": "PBMY",
+        "fullname": "AI-driven attack defence playbook (Malaysia)",
+        "description": "Opt-in view of the steps AWS suggests for Malaysian customers to defend against AI-driven attacks. Each row lists the Service Screener checks that cover it. Rows with no check are process or people items: provide evidence by hand. A check on a service you did not scan shows as Not run, and its row can still show Compliant: scan all services before you trust a green row.",
+        "emptyCheckDefaultMsg": "<small><i>No check covers this step (process, people, or not yet checked). Provide evidence by hand.</i></small>"
+    },
+    "mapping": {
+        "1.": {
+            "1 Track threat context and reporting deadlines": []
+        },
+        "4.": {
+            "1a GuardDuty on in every Region": [
+                "iam.enableGuardDuty",
+                "cloudtrail.GuardDutyIntegration"
+            ],
+            "1b GuardDuty run from a delegated admin account": [
+                "iam.securityServicesNoDelegatedAdmin"
+            ],
+            "1c GuardDuty auto-enabled for all members, all plans": [
+                "guardduty.guardDutyOrgAutoEnableIncomplete",
+                "guardduty.S3ProtectionDisabled",
+                "guardduty.EksAuditLogsDisabled",
+                "guardduty.MalwareProtectionDisabled",
+                "guardduty.RdsProtectionDisabled",
+                "guardduty.LambdaProtectionDisabled",
+                "guardduty.RuntimeMonitoringDisabled"
+            ],
+            "1d GuardDuty malware scan for S3": [
+                "guardduty.guarddutyS3MalwareProtectionOff"
+            ],
+            "2a Security Hub turned on": [
+                "securityhub.shubNotEnabled",
+                "securityhub.securityHubV2NotEnabled"
+            ],
+            "2b Security Hub best-practice standard on": [
+                "securityhub.shubNoStandardsEnabled",
+                "securityhub.shubFsbpStandardDisabled"
+            ],
+            "2c Security Hub managed centrally": [
+                "securityhub.shubFindingAggregatorMissing",
+                "iam.securityServicesNoDelegatedAdmin",
+                "securityhub.shubNotCentrallyConfigured"
+            ],
+            "2d Global controls checked from a second Region": [],
+            "3 Security findings routed to responders": [
+                "eventbridge.securityFindingsNotRouted"
+            ],
+            "4 Org-wide, multi-Region, signed, encrypted trail": [
+                "cloudtrail.OrganizationTrailEnabled",
+                "cloudtrail.HasOneMultiRegionTrail",
+                "cloudtrail.LogFileValidationEnabled",
+                "cloudtrail.RequiresKmsKey"
+            ],
+            "5 Flow logs on every VPC": [
+                "ec2.VPCFlowLogEnabled",
+                "eks.eksVpcFlowLogsDisabled"
+            ],
+            "6a Logs kept in a separate account": [
+                "cloudtrail.trailBucketSameAccount"
+            ],
+            "6b Log bucket locked, long retention": [
+                "s3.ObjectLock",
+                "cloudtrail.EnableTrailS3BucketLifecycle",
+                "cloudwatch.CISRetentionAtLeast1Yr",
+                "cloudtrail.trailBucketObjectLockWeak"
+            ],
+            "7 Incident response service membership": [
+                "iam.sirMembershipMissing"
+            ],
+            "8 Backup vaults locked": [
+                "backup.backupVaultNoLock",
+                "backup.backupVaultLockNotFinalized"
+            ]
+        },
+        "5.": {
+            "1 Security contacts set on every account": [
+                "iam.hasAlternateContact",
+                "iam.orgMemberAlternateContactsMissing"
+            ],
+            "2 Response team has enough people": [
+                "iam.sirTeamTooSmall"
+            ],
+            "3 Health events visible and routed": [
+                "eventbridge.healthEventsNotRouted",
+                "iam.healthOrgViewDisabled"
+            ],
+            "4 Review and test contacts regularly": [],
+            "5 Local incident notification runbook": []
+        },
+        "6.": {
+            "1 Block known bad and anonymous IPs": [
+                "wafv2.wafv2NoIpReputationList",
+                "wafv2.wafv2NoAnonymousIpList",
+                "wafv2.fmsNoNetworkPolicies"
+            ],
+            "2 Rate limits and bot protection on logins": [
+                "wafv2.wafv2NoRateBasedRules",
+                "wafv2.wafv2RateBasedRuleThresholdTooHigh",
+                "wafv2.wafv2NoBotControl",
+                "wafv2.wafv2NoAccountTakeoverPrevention",
+                "wafv2.wafv2RulesInCountMode",
+                "cognito.cognitoCompromisedCredentialProtection"
+            ],
+            "3 Network firewall blocks attacker infrastructure": [],
+            "4a No public IPs on compute": [
+                "ec2.EC2InstancePublicIP",
+                "ec2.EC2InstanceAutoPublicIP",
+                "ec2.EC2SubnetAutoPublicIP",
+                "ec2.ec2LaunchTemplatePublicIp",
+                "ec2.ec2InstancePublicWithProfile",
+                "ecs.ecsServicePublicIpDisabled"
+            ],
+            "4b Databases and cluster endpoints private": [
+                "rds.PubliclyAccessible",
+                "redshift.PubliclyAccessible",
+                "eks.eksEndpointPublicAccess",
+                "eks.eksPublicEndpointNoCidrRestriction"
+            ],
+            "4c Web ACL in front of public endpoints": [
+                "wafv2.wafv2AlbWithoutWebAcl",
+                "wafv2.wafv2CloudFrontWithoutWebAcl",
+                "wafv2.wafv2ApiGatewayWithoutWebAcl"
+            ],
+            "5a No admin ports open to the internet": [
+                "ec2.SGSensitivePortOpenToAll",
+                "ec2.NACLSensitivePort"
+            ],
+            "5b Session Manager logs kept and encrypted": [
+                "ssm.ssmSessionManagerNoCloudWatchLogs",
+                "ssm.ssmSessionManagerNoS3Logs",
+                "ssm.ssmSessionManagerNoEncryption"
+            ],
+            "5c Instances managed by Systems Manager": [
+                "ssm.ssmDefaultHostManagementDisabled",
+                "ssm.ssmManagedInstanceNotOnline"
+            ],
+            "6 VPC public access blocked": [],
+            "7 No open critical exposure findings": [
+                "securityhub.securityHubV2NotEnabled",
+                "securityhub.shubOpenCriticalExposures"
+            ],
+            "8a Vulnerability scanning on everywhere": [
+                "inspector.inspectorNotEnabled",
+                "inspector.inspectorEc2ScanningDisabled",
+                "inspector.inspectorEcrScanningDisabled",
+                "inspector.inspectorLambdaScanningDisabled",
+                "inspector.inspectorOrgAutoEnableIncomplete"
+            ],
+            "8b Exploitable vulnerabilities fixed first": [
+                "inspector.inspectorExploitableFindings",
+                "inspector.inspectorCriticalFindings",
+                "inspector.inspectorFindingsAged"
+            ],
+            "8c Patching automated": [
+                "ssm.ssmNoAutomatedPatching",
+                "ssm.ssmManagedInstanceNotPatched"
+            ],
+            "8d No unintended external access": [
+                "accessanalyzer.aaNoAccountAnalyzer",
+                "accessanalyzer.aaNoOrganizationAnalyzer",
+                "accessanalyzer.aaUnresolvedExternalAccess"
+            ],
+            "8e Third-party roles use an external ID": [
+                "iam.thirdPartyRoleNoExternalId",
+                "iam.thirdPartyRoleOverprivileged"
+            ],
+            "9a Instances require IMDSv2": [
+                "ec2.EC2IMDSv2",
+                "ec2.ASGIMDSv2"
+            ],
+            "9b Account default requires IMDSv2": [
+                "ec2.ec2ImdsDefaultNotRequired"
+            ],
+            "9c IMDSv2 requirement locked in": [
+                "ec2.ec2ImdsDefaultNotRequired",
+                "iam.orgNoDeclarativePolicy"
+            ],
+            "10a Watch for persistence and recon API calls": [
+                "cloudtrail.cloudtrailThreatPrivilegeEscalation",
+                "cloudtrail.cloudtrailThreatEnumeration"
+            ],
+            "10b Only expected users and keys exist": [
+                "iam.userNoActivity90days",
+                "iam.iamActiveKeyUnused",
+                "iam.principalInventorySummary"
+            ],
+            "11 AI-assisted penetration testing": [],
+            "12 DDoS protection on public resources": [
+                "wafv2.shieldAdvancedPublicResourcesUnprotected",
+                "wafv2.shieldAutoL7MitigationDisabled",
+                "wafv2.shieldAdvancedNoProactiveEngagement"
+            ]
+        },
+        "7.": {
+            "1a Central sign-in with an external IdP": [
+                "iam.hasSSORoles",
+                "iam.hasExternalIdentityProvider",
+                "iam.ssoUsersNotScimProvisioned",
+                "iam.ssoAssignmentsToIndividualUsers",
+                "iam.ssoPermissionSetOverprivileged"
+            ],
+            "1b Phishing-resistant MFA": [],
+            "2 Workloads use roles, not user keys": [
+                "ec2.EC2IamProfile",
+                "iam.iamUserLongTermAccessKey",
+                "iam.iamUserHumanAndMachineCreds"
+            ],
+            "3 CI/CD federation pinned to its subject": [
+                "iam.oidcRoleTrustNoSubjectCondition"
+            ],
+            "4 Unused access keys removed": [
+                "iam.iamActiveKeyUnused",
+                "iam.hasAccessKeyNoRotate90days",
+                "iam.iamUserTwoActiveKeys",
+                "accessanalyzer.aaUnusedAccessAnalyzerMissing"
+            ],
+            "5 Policy blocks new IAM users and keys": [
+                "iam.scpNoIamUserCreationDeny"
+            ],
+            "6 Least privilege, one role per agent": [
+                "accessanalyzer.aaUnusedAccessFindingsOpen",
+                "iam.missingPermissionsBoundaries",
+                "iam.FullAdminAccess",
+                "iam.wildcardActionsDetection",
+                "bedrock.bedrockAgentRoleShared",
+                "iam.roleAgentCoreFullAccess"
+            ],
+            "7 Root user locked down": [
+                "iam.rootMfaActive",
+                "iam.rootHasAccessKey",
+                "iam.rootCentralizedAccessNotEnabled",
+                "iam.rootVirtualMfaOnly"
+            ]
+        },
+        "8.": {
+            "1 Secrets stored, rotated, not in config": [
+                "secretsmanager.smRotationNotEnabled",
+                "secretsmanager.smNotEncryptedWithCMK",
+                "iam.broadSecretReadAccess",
+                "lambda.lambdaEnvVarSecrets",
+                "ec2.ec2UserDataSecrets",
+                "codebuild.cbPlaintextCredentialsInEnvVars"
+            ],
+            "2a KMS keys rotated, duties split": [
+                "kms.KeyRotationEnabled",
+                "kms.AdminIsGrantor",
+                "kms.KeyPolicySensitiveActionsNotRestricted"
+            ],
+            "2b Data encrypted with KMS keys": [
+                "s3.SSEWithKMS",
+                "ec2.EBSEncryptionByDefault",
+                "rds.StorageEncrypted",
+                "backup.backupVaultDefaultEncryption"
+            ],
+            "2c Alert on KMS key changes": [
+                "cloudwatch.trailWOMACMK7",
+                "cloudwatch.trailWOMAKeyPolicy"
+            ],
+            "3a Bedrock guardrails filter attacks and PII": [
+                "bedrock.bedrockNoGuardrailsExist",
+                "bedrock.bedrockGuardrailNoPromptAttackFilter",
+                "bedrock.bedrockGuardrailNoPiiDetection"
+            ],
+            "3b Model calls must use a guardrail": [
+                "iam.bedrockInvokeNoGuardrailCondition"
+            ],
+            "3c Model call logging on and protected": [
+                "bedrock.bedrockModelInvocationLoggingDisabled",
+                "bedrock.bedrockModelInvocationLogsNotEncrypted"
+            ],
+            "3d Detect stolen model access": [
+                "guardduty.AiProtectionDisabled",
+                "cloudtrail.cloudtrailThreatLlmJacking"
+            ],
+            "3e Human approval for risky agent actions": [],
+            "4 Unused Regions denied": [
+                "iam.scpBestPractices"
+            ]
+        },
+        "9.": {
+            "1 No users flagged with a leaked key": [
+                "iam.iamCompromisedKeyQuarantined"
+            ],
+            "2 No open abuse or security notices": [
+                "iam.healthOpenAbuseEvents"
+            ],
+            "3 Incident steps ready": []
+        },
+        "10.": {
+            "1 Enterprise-level support plan": [
+                "iam.supportPlanLowTier"
+            ]
+        },
+        "A.": {
+            "1 Advice fits Region service availability": [
+                "s3.MacieToEnable",
+                "guardduty.detectiveNotEnabled"
+            ]
+        },
+        "C.": {
+            "1 No resources with attacker naming": [],
+            "2 Watch for attacker sessions in CloudTrail": [
+                "cloudtrail.cloudtrailThreatEnumeration"
+            ]
+        }
+    }
+}

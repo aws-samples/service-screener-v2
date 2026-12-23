@@ -1,11 +1,13 @@
 {
   "name": "service-screener-cloudscape-ui",
-  "version": "1.0.0",
+  "version": "2.7.0",
   "type": "module",
   "engines": {
     "node": ">=22.22.0"
   },
   "scripts": {
+    "preinstall": "node check-node.cjs",
+    "prebuild": "node check-node.cjs",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
@@ -15,7 +17,9 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
+    "@cloudscape-design/collection-hooks": "1.0.113",
     "@cloudscape-design/components": "^3.0.1434",
+    "@cloudscape-design/design-tokens": "3.0.121",
     "@cloudscape-design/global-styles": "^1.0.72",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

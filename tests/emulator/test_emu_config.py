@@ -93,8 +93,15 @@ def test_config_remediation_manual_only(emu, uid):
     with _cleanConfigAccount(emu, uid) as (cfg, rules):
         name = f'ss-test-rem-{uid}'
         acct = emu.client('sts').get_caller_identity()['Account']
+        # The document's required parameters go on the manual config too: like AWS,
+        # emulator 1.0.1288 rejects a remediation configuration without them.
         base = {'ConfigRuleName': name, 'TargetType': 'SSM_DOCUMENT',
-                'TargetId': 'AWS-ConfigureS3BucketVersioning'}
+                'TargetId': 'AWS-ConfigureS3BucketVersioning',
+                'Parameters': {
+                    'AutomationAssumeRole': {'StaticValue': {'Values': [
+                        f'arn:aws:iam::{acct}:role/ss-test-remediation-{uid}']}},
+                    'BucketName': {'ResourceValue': {'Value': 'RESOURCE_ID'}},
+                }}
 
         def misconfigure():
             _putRule(cfg, rules, name, 'S3_BUCKET_VERSIONING_ENABLED')
@@ -104,12 +111,7 @@ def test_config_remediation_manual_only(emu, uid):
 
         def fix():
             resp = cfg.put_remediation_configurations(RemediationConfigurations=[dict(
-                base, Automatic=True, MaximumAutomaticAttempts=3, RetryAttemptSeconds=60,
-                Parameters={
-                    'AutomationAssumeRole': {'StaticValue': {'Values': [
-                        f'arn:aws:iam::{acct}:role/ss-test-remediation-{uid}']}},
-                    'BucketName': {'ResourceValue': {'Value': 'RESOURCE_ID'}},
-                })])
+                base, Automatic=True, MaximumAutomaticAttempts=3, RetryAttemptSeconds=60)])
             assert not resp.get('FailedBatches'), resp
 
         assertFlagFixCycle(emu, 'config', 'configRemediationManualOnly', RESOURCE,

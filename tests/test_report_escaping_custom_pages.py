@@ -38,6 +38,15 @@ def test_findings_resource_id_escaped():
     assert '<td>API::xss' + ESC + '</td>' in out
 
 
+def test_findings_root_user_bold():
+    # services/iam/Iam.py names the root user 'User::<b>root_id</b>'.
+    fb = _findings([['GLOBAL', 'rootMfaActive', 'Security', 'User::<b>root_id</b>', 'High', 'New'],
+                    ['GLOBAL', 'C', 'S', 'x<b onclick=y>', 'High', 'New']], sheet='iam')
+    out = fb.genTableHTML('t', filter_suppressed=False)
+    assert '<td>User::<b>root_id</b></td>' in out
+    assert '<td>x&lt;b onclick=y&gt;</td>' in out
+
+
 def test_findings_sheet_name_and_title_escaped():
     fb = _findings([['us-east-1', 'C', 'S', 'r', 'High', 'New']], sheet='s<b>x')
     fb.wb['s<b>x'].cell(row=1, column=4).value = 'Res<i>ID'

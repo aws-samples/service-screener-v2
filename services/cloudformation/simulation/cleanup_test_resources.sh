@@ -29,3 +29,6 @@ while IFS= read -r line; do
 done < "$RESOURCE_FILE"
 echo ""; echo -e "${GREEN}=== Cleanup Complete: ${D} deleted, ${F} skipped ===${NC}"
 [ "$F" -eq 0 ] && [ "$D" -gt 0 ] && mv "$RESOURCE_FILE" "${RESOURCE_FILE}.done"
+
+# Prowler-gap seeds (optional: SKIPs what the emulator lacks, never fails this script)
+bash "$(dirname "${BASH_SOURCE[0]}")/prowler_gap_seeds.sh" --cleanup || echo "SKIP prowler-gap seeds (rc=$?)"

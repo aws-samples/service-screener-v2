@@ -152,7 +152,7 @@ Each network change replaces the Batch compute environment and its security grou
 
 ### Prereqsuite - running in your own environment 
 Note: All the following is already preinstalled for you in  your Cloudshell environment
-1. Python3.12 & pip3
+1. Python 3.13+ & pip3
 1. awscli & awscdk
 1. git
 
@@ -236,9 +236,8 @@ export AWS_REGION=<YOUR_REGION>
 export AWS_DEFAULT_REGION=<YOUR_REGION>
 cd usecases/scheduler/src/infra
 pip install -r requirements.txt
-cd ../lambda/ssv2_resultProcesser
-pip install -r requirements.txt -t . 
-cd ../../infra
+## cdk synth also pip-installs the result Lambda's requirements (openpyxl) into its package.
+## It needs network to PyPI, not Docker.
 cdk synth
 
 ## If there is a CDK CLI incompatibility error, update your CDK

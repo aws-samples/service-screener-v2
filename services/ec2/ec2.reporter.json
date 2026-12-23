@@ -1,6 +1,6 @@
 {
 	"EC2NewGen": {
-		"category": "CP",
+		"category": "C",
 		"^description": "Instance Type Currency: {$COUNT} of your instances are running in an older generation of instance type. Upgrade to the latest generation of instance type to gain better perfomance and lower cost.",
 		"downtime": 1,
 		"slowness": 0,
@@ -324,7 +324,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/Using_Tags.html"
 	},
 	"EC2AMD": {
-		"category": "CP",
+		"category": "C",
 		"^description": "EC2 instance family with AMD chips: {$COUNT} of your instances can change to intance type powered by AMD chips",
 		"downtime": 1,
 		"slowness": 0,
@@ -341,7 +341,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-resize.html"
 	},
 	"EC2Graviton": {
-		"category": "CP",
+		"category": "C",
 		"^description": "EC2 instance family with Graviton chips: {$COUNT} of your instances can change to instance type powered by Graviton chips.",
 		"downtime": 1,
 		"slowness": 0,
@@ -390,7 +390,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-encryption.html"
 	},
 	"EBSNewGen": {
-		"category": "CP",
+		"category": "C",
 		"^description": "Storage Type Currency: {$COUNT} of EBS volumes are on an older storage type. Upgrade to latest generation of storage type to gain better performance and lower cost",
 		"downtime": 1,
 		"slowness": 1,
@@ -422,7 +422,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/ebs/latest/userguide/ebs-deleting-volume.html"
 	},
 	"EBSSnapshot": {
-		"category": "RO",
+		"category": "R",
 		"^description": "Storage Snapshot: {$COUNT} of EBS has no snapshot(s) available. Enable regular backups to prevent data loss.",
 		"downtime": 0,
 		"slowness": 0,
@@ -616,7 +616,7 @@
 	},
 	"SGSensitivePortOpenToAll": {
 		"category": "S",
-		"^description": "Sensitive ports open to all: {$COUNT} of security group have sensitive ports (DNS, MongoDB, MSSQL, MySQL, NFS, OracleDB PostgreSQL, RDP, SMTP, SMTPS, SSH) open to all IPs. Recommend to open only for required IP.",
+		"^description": "Sensitive ports open to all: {$COUNT} of security group have sensitive ports (DNS, MongoDB, MSSQL 1433/1434, MySQL, NFS, Oracle DB 1521/2483/2484, PostgreSQL, RDP, SMTP, SMTPS, SSH, Redis, Memcached, Elasticsearch/Kibana, Kafka, Cassandra, Telnet, FTP, CIFS/SMB, LDAP, Kerberos) open to all IPs. Recommend to open only for required IP.",
 		"downtime": 0,
 		"slowness": 0,
 		"additionalCost": 0,
@@ -743,7 +743,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html"
 	},
 	"ComputeOptimizerEnabled": {
-		"category": "CP",
+		"category": "C",
 		"^description": "Compute Optimizer Not Enabled: Compute Optimizer of your account is not enabled. Enable Compute Optimizer to get resources recommendations.",
 		"downtime": 0,
 		"slowness": 0,
@@ -1323,7 +1323,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-scaling-cooldowns.html"
 	},
 	"ComputeOptimizerEnhancedMetrics": {
-		"category": "CP",
+		"category": "C",
 		"^description": "Compute Optimizer Enhanced Metrics: Enhanced infrastructure metrics are not enabled for Compute Optimizer. Enable enhanced metrics for better optimization recommendations with 93-day analysis period.",
 		"downtime": 0,
 		"slowness": 0,
@@ -1371,7 +1371,7 @@
 		"remediation_doc": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/InstanceStorage.html"
 	},
 	"ComputeOptimizerRightsizingPrefs": {
-		"category": "CP",
+		"category": "C",
 		"^description": "Compute Optimizer Rightsizing Preferences: Rightsizing recommendation preferences have not been customized. Customize preferences to get more accurate rightsizing recommendations for your workloads.",
 		"downtime": 0,
 		"slowness": 0,
@@ -1437,18 +1437,19 @@
 	},
 	"ec2ImdsDefaultNotRequired": {
 		"category": "S",
-		"^description": "IMDSv2 not required by default: in {$COUNT} region(s) the account-level instance metadata defaults do not set HttpTokens=required (or set a hop limit above 2), so new instances can be launched with IMDSv1. Set the account default to require IMDSv2 so new launches are protected; existing instances are covered by EC2IMDSv2.",
+		"^description": "IMDSv2 not required by default: in {$COUNT} region(s) the account-level instance metadata defaults do not set HttpTokens=required, do not enforce IMDSv2 (HttpTokensEnforced is not enabled), or set a hop limit above 2, so new instances can be launched with IMDSv1. Set the account default to require IMDSv2 and turn on IMDSv2 enforcement so a launch that asks for IMDSv1 is refused. Fix in each flagged region: aws ec2 modify-instance-metadata-defaults --region <region> --http-tokens required --http-tokens-enforced enabled. Risk: once enforced, any launch that does not require IMDSv2 (in the launch request, launch template, AMI or account default) fails, and IMDSv1 cannot be turned back on for existing instances that have it off, so move workloads and AMIs that still use IMDSv1 to IMDSv2 first. When the defaults are managed by a declarative policy, change the policy instead. Existing instances are covered by EC2IMDSv2.",
 		"downtime": 0,
 		"slowness": 0,
 		"additionalCost": 0,
 		"criticality": "M",
 		"needFullTest": 1,
-		"shortDesc": "Require IMDSv2 by default for new instances",
+		"shortDesc": "Require and enforce IMDSv2 by default for new instances",
 		"ref": [
 			"[Set IMDSv2 as the default for the account]<https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-IMDS-new-instances.html#set-imdsv2-account-defaults>",
+			"[Enforce IMDSv2 at the account level]<https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-IMDS-new-instances.html#enforce-imdsv2-at-the-account-level>",
 			"[Use IMDSv2]<https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html>"
 		],
-		"remediation": "aws ec2 modify-instance-metadata-defaults --http-tokens required --http-put-response-hop-limit 2",
+		"remediation": "aws ec2 modify-instance-metadata-defaults --http-tokens required --http-tokens-enforced enabled --http-put-response-hop-limit 2",
 		"remediation_risk": "medium",
 		"remediation_doc": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-IMDS-new-instances.html"
 	},
@@ -1916,5 +1917,476 @@
 		"remediation": "aws ec2 create-vpc-endpoint --vpc-id {ResourceId} --vpc-endpoint-type Interface --service-name com.amazonaws.<region>.ssm --subnet-ids <subnet-ids> --security-group-ids <sg-allowing-443> --private-dns-enabled",
 		"remediation_risk": "low",
 		"remediation_doc": "https://docs.aws.amazon.com/systems-manager/latest/userguide/setup-create-vpc.html"
+	},
+	"sgFromLaunchWizard": {
+		"category": "S",
+		"^description": "Launch wizard security groups: {$COUNT} security group(s) were created by the EC2 launch wizard (name launch-wizard-N). These groups are made for a quick start and usually allow SSH or RDP from 0.0.0.0/0. Replace them with security groups that follow least privilege and are managed as code.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "M",
+		"needFullTest": 0,
+		"shortDesc": "Security group created by launch wizard",
+		"ref": [
+			"[Amazon EC2 security groups for your EC2 instances]<https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-security-groups.html>",
+			"[SEC05-BP03 Implement inspection-based protection]<https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/sec_network_protection_inspection.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/changing-security-group.html"
+	},
+	"sgIngressFromPublicIp": {
+		"category": "S",
+		"^description": "Ingress from specific public IPs: {$COUNT} security group(s) allow inbound traffic from specific public IP addresses or ranges (not 0.0.0.0/0). Check that each address is still owned and trusted (for example an office or partner range); stale public IP rules let whoever now holds the address reach your resources. Prefer AWS Client VPN, Systems Manager Session Manager, managed prefix lists or security group references. Groups that already allow all traffic from the internet are reported by SGAllPortOpenToAll instead.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "M",
+		"needFullTest": 0,
+		"shortDesc": "Security group allows a specific public IP",
+		"ref": [
+			"[Security group rules]<https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html>",
+			"[Managed prefix lists]<https://docs.aws.amazon.com/vpc/latest/userguide/managed-prefix-lists.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html"
+	},
+	"tgwAutoAcceptSharedAttachments": {
+		"category": "S",
+		"^description": "Transit gateway auto-accept: in {$COUNT} region(s), transit gateway(s) automatically accept attachment requests from the accounts they are shared with. Any VPC in those accounts can then join your network without review. Turn off AutoAcceptSharedAttachments and accept each attachment explicitly.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "H",
+		"needFullTest": 0,
+		"shortDesc": "Transit gateway auto-accepts shared attachments",
+		"ref": [
+			"[Transit gateways]<https://docs.aws.amazon.com/vpc/latest/tgw/tgw-transit-gateways.html>",
+			"[Security Hub EC2.23]<https://docs.aws.amazon.com/securityhub/latest/userguide/ec2-controls.html#ec2-23>"
+		],
+		"remediation": "aws ec2 modify-transit-gateway --transit-gateway-id <transit-gateway-id> --options AutoAcceptSharedAttachments=disable",
+		"remediation_risk": "low",
+		"remediation_doc": "https://docs.aws.amazon.com/vpc/latest/tgw/tgw-transit-gateways.html#tgw-modifying"
+	},
+	"clientVpnConnectionLoggingDisabled": {
+		"category": "S",
+		"^description": "Client VPN connection logging: in {$COUNT} region(s), Client VPN endpoint(s) do not log client connections. Without connection logs you cannot tell who connected, from where and when, which slows down incident response. Turn on connection logging to a CloudWatch Logs log group.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"criticality": "L",
+		"needFullTest": 0,
+		"shortDesc": "Client VPN connection logging disabled",
+		"ref": [
+			"[Connection logging for AWS Client VPN]<https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/connection-logging.html>",
+			"[Security Hub EC2.51]<https://docs.aws.amazon.com/securityhub/latest/userguide/ec2-controls.html#ec2-51>"
+		],
+		"remediation": "aws ec2 modify-client-vpn-endpoint --client-vpn-endpoint-id <client-vpn-endpoint-id> --connection-log-options Enabled=true,CloudwatchLogGroup=<log-group>",
+		"remediation_risk": "low",
+		"remediation_doc": "https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/connection-logging.html"
+	},
+	"vpcEndpointServiceOpenPrincipal": {
+		"category": "S",
+		"^description": "Endpoint service open to all: in {$COUNT} region(s), VPC endpoint service(s) (PrivateLink) allow principal '*', so any AWS account can request a connection. Allow only the accounts, roles or organizations that need the service, and keep acceptance required. Services shared only with named accounts are reported as INFO for review.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "H",
+		"needFullTest": 0,
+		"shortDesc": "Endpoint service allows any principal",
+		"ref": [
+			"[Manage permissions for an endpoint service]<https://docs.aws.amazon.com/vpc/latest/privatelink/configure-endpoint-service.html#add-remove-permissions>",
+			"[SEC05-BP01 Create network layers]<https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/sec_network_protection_create_layers.html>"
+		],
+		"remediation": "aws ec2 modify-vpc-endpoint-service-permissions --service-id <service-id> --remove-allowed-principals '*'",
+		"remediation_risk": "medium",
+		"remediation_doc": "https://docs.aws.amazon.com/vpc/latest/privatelink/configure-endpoint-service.html"
+	},
+	"vpcEndpointSingleAz": {
+		"category": "R",
+		"^description": "Interface endpoint in one AZ: {$COUNT} interface VPC endpoint(s) have a subnet in only one Availability Zone. If that zone fails, workloads in other zones lose private access to the service. Add a subnet in at least one more Availability Zone.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 1,
+		"criticality": "M",
+		"needFullTest": 0,
+		"shortDesc": "Interface endpoint in a single AZ",
+		"ref": [
+			"[Access an AWS service using an interface VPC endpoint]<https://docs.aws.amazon.com/vpc/latest/privatelink/create-interface-endpoint.html>"
+		],
+		"remediation": "aws ec2 modify-vpc-endpoint --vpc-endpoint-id {ResourceId} --add-subnet-ids <subnet-in-another-az>",
+		"remediation_risk": "low",
+		"remediation_doc": "https://docs.aws.amazon.com/vpc/latest/privatelink/interface-endpoints.html"
+	},
+	"vpcSubnetsOnlyPublic": {
+		"category": "S",
+		"^description": "VPC with only public subnets: {$COUNT} VPC(s) have only public subnets (every subnet has a default route to an internet gateway). Application and data tiers then sit on internet-routable subnets. Add private subnets for internal tiers and keep only load balancers and NAT gateways in public subnets. Default VPCs and VPCs shared from another account are not evaluated; VPCs with only private subnets are INFO.",
+		"downtime": 1,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "M",
+		"needFullTest": 0,
+		"shortDesc": "VPC has only public subnets",
+		"ref": [
+			"[Subnets for your VPC]<https://docs.aws.amazon.com/vpc/latest/userguide/configure-subnets.html>",
+			"[SEC05-BP01 Create network layers]<https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/sec_network_protection_create_layers.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-example-private-subnets-nat.html"
+	},
+	"vpnTunnelDown": {
+		"category": "R",
+		"^description": "VPN tunnel down: {$COUNT} Site-to-Site VPN connection(s) have a tunnel that is not UP. With one tunnel down the connection has no redundancy, and AWS maintenance on the other tunnel will cut traffic. Configure both tunnels on the customer gateway device.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "M",
+		"needFullTest": 0,
+		"shortDesc": "VPN connection tunnel down",
+		"ref": [
+			"[Site-to-Site VPN tunnels]<https://docs.aws.amazon.com/vpn/latest/s2svpn/VPNTunnels.html>",
+			"[Security Hub EC2.20]<https://docs.aws.amazon.com/securityhub/latest/userguide/ec2-controls.html#ec2-20>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/vpn/latest/s2svpn/vpn-redundant-connection.html"
+	},
+	"ec2InstancePublicWithProfile": {
+		"category": "S",
+		"^description": "Public instance with IAM role: {$COUNT} instance(s) have a public IPv4 address and an instance profile. Anyone who exploits a service on the instance (or an SSRF flaw that reaches IMDS) gets the role's credentials from the internet. Remove the public IP and put the instance behind a load balancer, or keep the role to least privilege and enforce IMDSv2.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "H",
+		"needFullTest": 1,
+		"shortDesc": "Public EC2 instance with an instance profile",
+		"ref": [
+			"[IAM roles for Amazon EC2]<https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/iam-roles-for-amazon-ec2.html>",
+			"[SEC06-BP01 Perform vulnerability management]<https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/sec_protect_compute_vulnerability_management.html>",
+			"[Prowler ec2_instance_internet_facing_with_instance_profile]<https://hub.prowler.com/check/ec2_instance_internet_facing_with_instance_profile>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-instance-addressing.html"
+	},
+	"ec2InstanceTooOld": {
+		"category": "S",
+		"^description": "Long-running instances: {$COUNT} running instance(s) were launched more than 180 days ago. Long-lived hosts drift from the current patched image and hold configuration changes nobody tracks. Replace them from a current AMI on a schedule (immutable infrastructure), or confirm they are patched in place.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "M",
+		"needFullTest": 0,
+		"shortDesc": "EC2 instance running for more than 180 days",
+		"ref": [
+			"[Update management in Amazon EC2]<https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/update-management.html>",
+			"[Prowler ec2_instance_older_than_specific_days]<https://hub.prowler.com/check/ec2_instance_older_than_specific_days>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/systems-manager/latest/userguide/patch-manager.html"
+	},
+	"ec2InstanceMultipleEni": {
+		"category": "S",
+		"^description": "Multiple network interfaces: {$COUNT} instance(s) have more than one interface, EFA or trunk ENI attached. Each extra ENI can bridge subnets or security boundaries and is easy to miss in network reviews (Security Hub EC2.17). Expected for EKS worker nodes, appliances and multi-homed designs; otherwise detach the extra ENIs.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "L",
+		"needFullTest": 0,
+		"shortDesc": "EC2 instance has more than one ENI",
+		"ref": [
+			"[Security Hub EC2.17]<https://docs.aws.amazon.com/securityhub/latest/userguide/ec2-controls.html#ec2-17>",
+			"[Elastic network interfaces]<https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-eni.html>",
+			"[Prowler ec2_instance_uses_single_eni]<https://hub.prowler.com/check/ec2_instance_uses_single_eni>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-eni.html"
+	},
+	"ec2EnclaveHostNotRunning": {
+		"category": "R",
+		"^description": "Enclave parent down: {$COUNT} Nitro Enclave-enabled instance(s) are stopped, shutting down or terminated. Enclaves are destroyed when the parent stops, so anything that depends on them fails. Start or replace the parent instance, or remove it if the workload is retired.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "M",
+		"needFullTest": 0,
+		"shortDesc": "Nitro Enclave parent instance not running",
+		"ref": [
+			"[AWS Nitro Enclaves]<https://docs.aws.amazon.com/enclaves/latest/user/nitro-enclave.html>",
+			"[Prowler ec2_confidential_workload_host_not_running]<https://hub.prowler.com/check/ec2_confidential_workload_host_not_running>"
+		],
+		"remediation": "aws ec2 start-instances --instance-ids {ResourceId}",
+		"remediation_risk": "medium",
+		"remediation_doc": "https://docs.aws.amazon.com/enclaves/latest/user/nitro-enclave.html"
+	},
+	"ec2EnclaveHostVsockExposed": {
+		"category": "S",
+		"^description": "Enclave host ports open to the internet: {$COUNT} Nitro Enclave parent instance(s) have security groups that open likely vsock-proxy TCP ports (5000, 8000-8090, 9000) to the internet. A vsock proxy bridges the enclave channel to TCP, so an open port lets outsiders reach it. Restrict these ports to known sources. Heuristic: other services on these ports are also reported.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "M",
+		"needFullTest": 1,
+		"shortDesc": "Enclave host exposes vsock-proxy ports",
+		"ref": [
+			"[Nitro Enclaves vsock proxy]<https://docs.aws.amazon.com/enclaves/latest/user/nitro-enclave-concepts.html>",
+			"[Security group rules]<https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html>",
+			"[Prowler ec2_confidential_workload_host_vsock_proxy_exposed]<https://hub.prowler.com/check/ec2_confidential_workload_host_vsock_proxy_exposed>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html"
+	},
+	"ec2LaunchTemplatePublicIp": {
+		"category": "S",
+		"^description": "Launch template with public IP: {$COUNT} launch template(s) have a version that sets AssociatePublicIpAddress on a network interface, or attaches an existing ENI with a public address. Every instance launched from it (by hand, Auto Scaling or EC2 Fleet) is reachable from the internet (Security Hub EC2.25). Create a new version without a public IP, make it the default and delete the old versions.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "H",
+		"needFullTest": 1,
+		"shortDesc": "Launch template assigns a public IP",
+		"ref": [
+			"[Security Hub EC2.25]<https://docs.aws.amazon.com/securityhub/latest/userguide/ec2-controls.html#ec2-25>",
+			"[Modify a launch template (manage versions)]<https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/manage-launch-template-versions.html>",
+			"[Prowler ec2_launch_template_no_public_ip]<https://hub.prowler.com/check/ec2_launch_template_no_public_ip>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/manage-launch-template-versions.html"
+	},
+	"asgLaunchConfigPublicIp": {
+		"category": "S",
+		"^description": "Auto Scaling public IP: {$COUNT} Auto Scaling group(s) use a launch configuration that assigns a public IP address (AssociatePublicIpAddress), so every instance it launches is reachable from the internet (Security Hub AutoScaling.5). Move the group to a launch template without a public IP, and place instances in private subnets behind a load balancer.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "H",
+		"needFullTest": 1,
+		"shortDesc": "ASG launch configuration assigns a public IP",
+		"ref": [
+			"[Security Hub AutoScaling.5]<https://docs.aws.amazon.com/securityhub/latest/userguide/autoscaling-controls.html#autoscaling-5>",
+			"[Migrate to launch templates]<https://docs.aws.amazon.com/autoscaling/ec2/userguide/migrate-to-launch-templates.html>",
+			"[Prowler autoscaling_group_launch_configuration_no_public_ip]<https://hub.prowler.com/check/autoscaling_group_launch_configuration_no_public_ip>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/migrate-to-launch-templates.html"
+	},
+	"asgNotUsingLaunchTemplate": {
+		"category": "O",
+		"^description": "Launch configuration in use: {$COUNT} Auto Scaling group(s) use a launch configuration instead of a launch template. Launch configurations get no new EC2 instance types or features, cannot mix instance types or Spot, and have no versions (Security Hub AutoScaling.9). Migrate to a launch template.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "M",
+		"needFullTest": 0,
+		"shortDesc": "ASG uses a launch configuration",
+		"ref": [
+			"[Security Hub AutoScaling.9]<https://docs.aws.amazon.com/securityhub/latest/userguide/autoscaling-controls.html#autoscaling-9>",
+			"[Migrate to launch templates]<https://docs.aws.amazon.com/autoscaling/ec2/userguide/migrate-to-launch-templates.html>",
+			"[Prowler autoscaling_group_using_ec2_launch_template]<https://hub.prowler.com/check/autoscaling_group_using_ec2_launch_template>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/migrate-to-launch-templates.html"
+	},
+	"asgCapacityRebalanceDisabled": {
+		"category": "R",
+		"^description": "Capacity Rebalancing off: {$COUNT} Auto Scaling group(s) launch Spot Instances but do not have Capacity Rebalancing enabled. Without it the group waits for the 2-minute interruption notice instead of starting a replacement when EC2 signals elevated interruption risk. Only Spot groups are evaluated.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "M",
+		"needFullTest": 0,
+		"shortDesc": "Spot ASG without Capacity Rebalancing",
+		"ref": [
+			"[Capacity Rebalancing]<https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-capacity-rebalancing.html>",
+			"[Prowler autoscaling_group_capacity_rebalance_enabled]<https://hub.prowler.com/check/autoscaling_group_capacity_rebalance_enabled>"
+		],
+		"remediation": "aws autoscaling update-auto-scaling-group --auto-scaling-group-name {ResourceId} --capacity-rebalance",
+		"remediation_risk": "low",
+		"remediation_doc": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-capacity-rebalancing.html"
+	},
+	"asgSingleInstanceTypePerAz": {
+		"category": "R",
+		"^description": "Single instance type: {$COUNT} Auto Scaling group(s) run only one instance type in an Availability Zone, or run in a single AZ. When that type has no capacity in the AZ, the group cannot scale out (Security Hub AutoScaling.6). Use a mixed instances policy with several instance types across at least two AZs. Groups with no running instances are not evaluated.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "M",
+		"needFullTest": 0,
+		"shortDesc": "ASG uses one instance type per AZ",
+		"ref": [
+			"[Security Hub AutoScaling.6]<https://docs.aws.amazon.com/securityhub/latest/userguide/autoscaling-controls.html#autoscaling-6>",
+			"[Auto Scaling groups with multiple instance types]<https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-mixed-instances-groups.html>",
+			"[Prowler autoscaling_group_multiple_instance_types]<https://hub.prowler.com/check/autoscaling_group_multiple_instance_types>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-mixed-instances-groups.html"
+	},
+	"elbClassicDesyncMitigation": {
+		"category": "S",
+		"^description": "Classic LB desync mitigation: {$COUNT} Classic Load Balancer(s) have desync mitigation mode set to monitor. Monitor forwards ambiguous requests, which allows HTTP request smuggling (HTTP desync) against the backends (Security Hub ELB.14). Set the mode to defensive or strictest.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "M",
+		"needFullTest": 0,
+		"shortDesc": "Classic LB desync mitigation not defensive",
+		"ref": [
+			"[Security Hub ELB.14]<https://docs.aws.amazon.com/securityhub/latest/userguide/elb-controls.html#elb-14>",
+			"[Desync mitigation mode (Classic)]<https://docs.aws.amazon.com/elasticloadbalancing/latest/classic/config-desync-mitigation-mode.html>",
+			"[Prowler elb_desync_mitigation_mode]<https://hub.prowler.com/check/elb_desync_mitigation_mode>"
+		],
+		"remediation": "aws elb modify-load-balancer-attributes --load-balancer-name {ResourceId} --load-balancer-attributes \"AdditionalAttributes=[{Key=elb.http.desyncmitigationmode,Value=defensive}]\"",
+		"remediation_risk": "low",
+		"remediation_doc": "https://docs.aws.amazon.com/elasticloadbalancing/latest/classic/config-desync-mitigation-mode.html"
+	},
+	"elbClassicInternetFacing": {
+		"category": "S",
+		"^description": "Internet-facing Classic LB: {$COUNT} Classic Load Balancer(s) use the internet-facing scheme. Confirm each one must be public; use an internal load balancer for private traffic. The scheme cannot be changed: recreate the load balancer as internal.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "M",
+		"needFullTest": 0,
+		"shortDesc": "Classic Load Balancer is internet-facing",
+		"ref": [
+			"[Internet-facing and internal Classic Load Balancers]<https://docs.aws.amazon.com/elasticloadbalancing/latest/classic/elb-internet-facing-load-balancers.html>",
+			"[SEC03-BP07 Analyze public and cross-account access]<https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/sec_permissions_analyze_cross_account.html>",
+			"[Prowler elb_internet_facing]<https://hub.prowler.com/check/elb_internet_facing>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/elasticloadbalancing/latest/classic/elb-internal-load-balancers.html"
+	},
+	"elbDeletionProtectionDisabled": {
+		"category": "R",
+		"^description": "No deletion protection: {$COUNT} Application, Network or Gateway Load Balancer(s) do not have deletion protection enabled, so one API call or stack change can delete them and take the application offline (Security Hub ELB.6).",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "M",
+		"needFullTest": 0,
+		"shortDesc": "Load balancer deletion protection disabled",
+		"ref": [
+			"[Security Hub ELB.6]<https://docs.aws.amazon.com/securityhub/latest/userguide/elb-controls.html#elb-6>",
+			"[ALB deletion protection]<https://docs.aws.amazon.com/elasticloadbalancing/latest/application/application-load-balancers.html#deletion-protection>",
+			"[Prowler elbv2_deletion_protection]<https://hub.prowler.com/check/elbv2_deletion_protection>"
+		],
+		"remediation": "aws elbv2 modify-load-balancer-attributes --load-balancer-arn <load-balancer-arn> --attributes Key=deletion_protection.enabled,Value=true",
+		"remediation_risk": "low",
+		"remediation_doc": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/application-load-balancers.html#deletion-protection"
+	},
+	"albDropInvalidHeaderDisabled": {
+		"category": "S",
+		"^description": "Invalid headers forwarded: {$COUNT} Application Load Balancer(s) forward HTTP headers with invalid names to the targets. Dropping them (routing.http.drop_invalid_header_fields.enabled) blocks a class of request smuggling and header injection attacks (Security Hub ELB.4).",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "M",
+		"needFullTest": 0,
+		"shortDesc": "ALB does not drop invalid header fields",
+		"ref": [
+			"[Security Hub ELB.4]<https://docs.aws.amazon.com/securityhub/latest/userguide/elb-controls.html#elb-4>",
+			"[ALB attributes]<https://docs.aws.amazon.com/elasticloadbalancing/latest/application/application-load-balancers.html#load-balancer-attributes>",
+			"[Prowler elbv2_alb_drop_invalid_header_fields_enabled]<https://hub.prowler.com/check/elbv2_alb_drop_invalid_header_fields_enabled>"
+		],
+		"remediation": "aws elbv2 modify-load-balancer-attributes --load-balancer-arn <load-balancer-arn> --attributes Key=routing.http.drop_invalid_header_fields.enabled,Value=true",
+		"remediation_risk": "low",
+		"remediation_doc": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/application-load-balancers.html#load-balancer-attributes"
+	},
+	"albDesyncMitigation": {
+		"category": "S",
+		"^description": "ALB desync mitigation: {$COUNT} Application Load Balancer(s) have desync mitigation mode set to monitor and do not drop invalid header fields. Ambiguous requests reach the targets, which allows HTTP request smuggling (Security Hub ELB.12). Set the mode to defensive or strictest.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "M",
+		"needFullTest": 0,
+		"shortDesc": "ALB desync mitigation not defensive",
+		"ref": [
+			"[Security Hub ELB.12]<https://docs.aws.amazon.com/securityhub/latest/userguide/elb-controls.html#elb-12>",
+			"[ALB desync mitigation mode]<https://docs.aws.amazon.com/elasticloadbalancing/latest/application/application-load-balancers.html#desync-mitigation-mode>",
+			"[Prowler elbv2_desync_mitigation_mode]<https://hub.prowler.com/check/elbv2_desync_mitigation_mode>"
+		],
+		"remediation": "aws elbv2 modify-load-balancer-attributes --load-balancer-arn <load-balancer-arn> --attributes Key=routing.http.desync_mitigation_mode,Value=defensive",
+		"remediation_risk": "low",
+		"remediation_doc": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/application-load-balancers.html#desync-mitigation-mode"
+	},
+	"elbListenerNotFips": {
+		"category": "S",
+		"^description": "[FIPS / Post-quantum] Non-FIPS TLS policy: {$COUNT} load balancer(s) have HTTPS/TLS listeners whose security policy is not a FIPS policy. Only matters where FIPS or post-quantum cryptography is required (for example FedRAMP or a crypto policy); otherwise treat it as informational.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "L",
+		"needFullTest": 0,
+		"shortDesc": "FIPS/PQ: LB TLS listener without a FIPS policy",
+		"ref": [
+			"[ALB FIPS security policies]<https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html#fips-security-policies>",
+			"[Prowler elbv2_listener_fips_tls_enabled]<https://hub.prowler.com/check/elbv2_listener_fips_tls_enabled>"
+		],
+		"remediation": "aws elbv2 modify-listener --listener-arn <listener-arn> --ssl-policy ELBSecurityPolicy-TLS13-1-2-FIPS-2023-04",
+		"remediation_risk": "medium",
+		"remediation_doc": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html#fips-security-policies"
+	},
+	"elbListenerNotPqTls": {
+		"category": "S",
+		"^description": "[FIPS / Post-quantum] No post-quantum TLS: {$COUNT} load balancer(s) have HTTPS/TLS listeners whose security policy offers no post-quantum hybrid key exchange (ML-KEM). Traffic recorded today could be decrypted later by a quantum computer (harvest now, decrypt later). Use a -PQ- security policy such as ELBSecurityPolicy-TLS13-1-2-PQ-2025-09. Only matters where FIPS or post-quantum cryptography is required (for example FedRAMP or a crypto policy); otherwise treat it as informational.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "L",
+		"needFullTest": 0,
+		"shortDesc": "FIPS/PQ: LB TLS listener without post-quantum TLS",
+		"ref": [
+			"[ALB security policies]<https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html>",
+			"[SEC09-BP02 Enforce encryption in transit]<https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/sec_protect_data_transit_encrypt.html>",
+			"[Prowler elbv2_listener_pqc_tls_enabled]<https://hub.prowler.com/check/elbv2_listener_pqc_tls_enabled>"
+		],
+		"remediation": "aws elbv2 modify-listener --listener-arn <listener-arn> --ssl-policy ELBSecurityPolicy-TLS13-1-2-PQ-2025-09",
+		"remediation_risk": "medium",
+		"remediation_doc": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html"
+	},
+	"elbNoListeners": {
+		"category": "O",
+		"^description": "Load balancer without listeners: {$COUNT} Application, Network or Gateway Load Balancer(s) have no listener, so they serve no traffic but are still billed. Add a listener or delete the load balancer.",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "M",
+		"needFullTest": 0,
+		"shortDesc": "Load balancer has no listeners",
+		"ref": [
+			"[ALB listeners]<https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-listeners.html>",
+			"[Prowler elbv2_listeners_underneath]<https://hub.prowler.com/check/elbv2_listeners_underneath>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-listeners.html"
+	},
+	"EC2LikelySelfManagedMessaging": {
+		"category": "O",
+		"^description": "Self-managed message broker on EC2: {$COUNT} instance(s) run, or likely run, Kafka or RabbitMQ. SSM Inventory is read first: a Kafka or RabbitMQ server package there is reported as Confirmed. When inventory shows no broker package, an open broker port is not flagged (it is likely a proxy or a client). Instances without inventory (not SSM-managed, inventory not collected, or not readable) fall back to the security group: one that accepts Kafka (9092) or RabbitMQ / AMQP (5672) is reported as Likely. Amazon MSK runs Kafka brokers for you, and Amazon MQ for RabbitMQ runs RabbitMQ brokers. Databases, caches and search engines on EC2 are reported by selfManagedDataStoreOnEc2.",
+		"downtime": 1,
+		"slowness": 0,
+		"additionalCost": 0,
+		"criticality": "I",
+		"needFullTest": 1,
+		"shortDesc": "Self-managed Kafka / RabbitMQ on EC2 (confirmed or likely)",
+		"ref": [
+			"[Amazon MSK]<https://docs.aws.amazon.com/msk/latest/developerguide/what-is-msk.html>",
+			"[Amazon MQ for RabbitMQ]<https://docs.aws.amazon.com/amazon-mq/latest/developer-guide/working-with-rabbitmq.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/msk/latest/developerguide/what-is-msk.html"
 	}
 }

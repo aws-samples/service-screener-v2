@@ -164,7 +164,7 @@ echo -e "${CYAN}Wait ~30s for the stream to fully settle if you enabled encrypti
 echo -e "${CYAN}then run the screener:${NC}"
 echo ""
 echo "  cd ../../.."
-echo "  python3 main.py --regions $REGION --services kinesis --beta 1 --sequential 1"
+echo "  python3 main.py --regions $REGION --services kinesis --sequential 1"
 echo ""
 echo "After testing:"
 echo "  cd services/kinesis/simulation && ./cleanup_test_resources.sh"

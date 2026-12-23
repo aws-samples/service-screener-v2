@@ -148,6 +148,20 @@ class Cloudwatch(Service):
         if resp.get('NextToken'):
             self.getAllAlarms(resp.get('NextToken'))
 
+    @staticmethod
+    def alarmedMetrics(alarms):
+        """(namespace, metricName) pairs watched by the given metric alarms:
+        the alarm's own metric, and each metric of a metric-math alarm."""
+        out = set()
+        for a in alarms or []:
+            if a.get('MetricName'):
+                out.add((a.get('Namespace'), a['MetricName']))
+            for m in a.get('Metrics') or []:
+                metric = (m.get('MetricStat') or {}).get('Metric') or {}
+                if metric.get('MetricName'):
+                    out.add((metric.get('Namespace'), metric['MetricName']))
+        return out
+
     def getMetricFilterMetrics(self):
         """(namespace, metricName) pairs produced by any CloudWatch Logs metric
         filter in this region, or None when the filters cannot be read."""
@@ -566,10 +580,15 @@ class Cloudwatch(Service):
     def advise(self):
         objs = {}
         
+        ## Alarms first: the CIS metric-filter rules (CloudwatchTrails) also
+        ## need an alarm on each filter's metric.
+        self.getAllAlarms()
+        alarmedMetrics = self.alarmedMetrics(self.alarms)
+
         self.loopTrail()
         for log in self.ctLogs:
             _pi("CloudTrail's CloudWatch Logs", log[0])
-            obj = CloudwatchTrails(log, log[2], self.cwLogClient)
+            obj = CloudwatchTrails(log, log[2], self.cwLogClient, alarmedMetrics)
             obj.run(self.__class__)
             
             objs[f"ctLog::{log[0]}"] = obj.getInfo()
@@ -585,7 +604,6 @@ class Cloudwatch(Service):
             del obj
         
         # Check CloudWatch Alarms
-        self.getAllAlarms()
         metricFilterMetrics = self.getMetricFilterMetrics() if self.alarms else set()
         for alarm in self.alarms:
             _pi('CloudWatch Alarm', alarm['AlarmName'])

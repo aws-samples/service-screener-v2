@@ -16,6 +16,9 @@ class IamGroup(IamCommon):
 
         self.init()
         
+    def _checkCompromisedKeyQuarantined(self):
+        self._evaluateQuarantine('Group', self.group['GroupName'])
+
     def _checkGroupHasUsers(self):
         group = self.group['GroupName']
         

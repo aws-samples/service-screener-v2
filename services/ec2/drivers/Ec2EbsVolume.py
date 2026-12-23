@@ -220,8 +220,8 @@ class Ec2EbsVolume(Evaluator):
             Dimensions=dimensions,
             Namespace='AWS/EBS',
             MetricName='VolumeReadOps',
-            StartTime=datetime.datetime.utcnow() - datetime.timedelta(days=verifyDay),
-            EndTime=datetime.datetime.utcnow(),
+            StartTime=datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=verifyDay),
+            EndTime=datetime.datetime.now(datetime.timezone.utc),
             Period=verifyDay * 24 * 60 * 60,
             Statistics=['Average']
         )
@@ -243,8 +243,8 @@ class Ec2EbsVolume(Evaluator):
             Dimensions=dimensions,
             Namespace='AWS/EBS',
             MetricName='VolumeWriteOps',
-            StartTime=datetime.datetime.utcnow() - datetime.timedelta(days=verifyDay),
-            EndTime=datetime.datetime.utcnow(),
+            StartTime=datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=verifyDay),
+            EndTime=datetime.datetime.now(datetime.timezone.utc),
             Period=verifyDay * 24 * 60 * 60,
             Statistics=['Average']
         )
