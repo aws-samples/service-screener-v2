@@ -1,4 +1,5 @@
 """utils/ForkResults.py: the one writer/reader of the __fork/ per-service files."""
+import gc
 import json
 import os
 import sys
@@ -18,6 +19,8 @@ STAT = {'resources': 3, 'rules': 10, 'exceptions': 1, 'timespent': 1.5}
 def fork(tmp_path, monkeypatch):
     d = tmp_path / '__fork'
     d.mkdir()
+    # Evaluator.__del__ writes error.txt to FORK_DIR: flush other tests' leftovers first
+    gc.collect()
     monkeypatch.setattr(_C, 'FORK_DIR', str(d))
     return d
 
