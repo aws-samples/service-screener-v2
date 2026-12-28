@@ -161,7 +161,8 @@ def aws_get_latest_instance_generations(instanceFamilyList: Set[str]) -> Set[str
             if str.isalpha(name[idx]):
                 if len(gen) == 0:
                     family += name[idx]
-                attrib += name[idx]
+                else:
+                    attrib += name[idx]
             if str.isdigit(name[idx]):
                 gen += name[idx]
         return {"family": family, "gen": int(gen), "attrib": attrib}
