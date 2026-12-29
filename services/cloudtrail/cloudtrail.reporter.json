@@ -82,6 +82,22 @@
 		"remediation_risk": null,
 		"remediation_doc": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/configure-sns-notifications-for-cloudtrail.html"
 	},
+	"SNSTopicNoLongerValid": {
+		"category": "O",
+		"^description": "{$COUNT} of your CloudTrail trails send notifications to an Amazon SNS topic that no longer exists. Nobody is notified when new log files are published. Create the topic again, or point the trail to an existing topic.",
+		"shortDesc": "Fix missing SNS topic",
+		"criticality": "L",
+		"downtime": 0,
+		"slowness": 0,
+		"additionalCost": 0,
+		"needFullTest": 0,
+		"ref": [
+			"[Configure SNS for CloudTrail]<https://docs.aws.amazon.com/awscloudtrail/latest/userguide/configure-sns-notifications-for-cloudtrail.html>"
+		],
+		"remediation": null,
+		"remediation_risk": null,
+		"remediation_doc": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/configure-sns-notifications-for-cloudtrail.html"
+	},
 	"EnableTrailS3BucketMFADelete": {
 		"category": "S",
 		"^description": "You have not enabled MFA delete on {$COUNT} CloudTrail buckets. Turn on multifactor authenthication (MFA) on CloudTrail S3 bucket to avoid advertent of inadvertent delete of your critical cloudtrail data that can be used to perform forensics for security incidents and identify potential source of compromise.",

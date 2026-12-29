@@ -26,6 +26,7 @@ sys.path.insert(0, ROOT)
 
 from utils.Config import Config  # noqa: E402
 from services.cloudtrail.drivers.CloudtrailAccount import CloudtrailAccount  # noqa: E402
+from services.cloudtrail.drivers.CloudtrailCommon import CloudtrailCommon  # noqa: E402
 from services.cloudtrail.drivers.CloudtrailHelper import selectorCoverage  # noqa: E402
 
 ACCT = '111122223333'
@@ -64,6 +65,26 @@ class Clients:
     def done(self):
         for s in self.st.values():
             s.assert_no_pending_responses()
+
+
+# ---------------------------------------------------------------- SNS topic
+
+def test_deleted_sns_topic_is_reported():
+    topic = f'arn:aws:sns:{REGION}:{ACCT}:gone'
+    t = dict(_trail('t1'), SnsTopicARN=topic)
+    c, sns = Clients(), _client('sns')
+    c.st['ct'].add_response('describe_trails', {'trailList': [t]}, {'trailNameList': [t['TrailARN']]})
+    c.st['ct'].add_response('get_event_selectors', {'TrailARN': t['TrailARN']}, {'TrailName': t['TrailARN']})
+    c.st['ct'].activate()
+    with Stubber(sns) as st:
+        # SNS sends the code 'NotFound', only the exception class is NotFoundException
+        st.add_client_error('get_topic_attributes', 'NotFound', 'Topic does not exist', 404,
+                            expected_params={'TopicArn': topic})
+        d = CloudtrailCommon(t, c.ct, sns, c.s3)
+        d._checkSNSTopicValid()
+    assert d.results['SNSTopicNoLongerValid'] == [-1, topic]
+    with open(os.path.join(ROOT, 'services/cloudtrail/cloudtrail.reporter.json'), encoding='utf-8') as f:
+        assert 'SNSTopicNoLongerValid' in json.load(f)
 
 
 # ---------------------------------------------------------------- selectors
