@@ -32,6 +32,7 @@ How to cut a release: [docs/RELEASING.md](docs/RELEASING.md).
 ### Fixed
 
 - `s3` `MacieToEnable` and `guardduty` `detectiveNotEnabled` no longer advise Macie or Detective in a Region that does not offer them (ap-southeast-5 today). botocore's endpoint data decides, with no AWS call. The other Macie checks record "Macie is not offered in this Region" there.
+- CloudTrail: `SNSTopicNoLongerValid` is now reported when the SNS topic of a trail no longer exists. The driver compared the error with `NotFoundException`, but SNS sends the code `NotFound`, and the check had no entry in `cloudtrail.reporter.json`.
 
 ## 2.7.0 - 2026-12-21
 

@@ -79,8 +79,8 @@ class CloudtrailCommon(Evaluator):
         try:
             r = self.snsClient.get_topic_attributes(TopicArn = snsArn)
         except botocore.exceptions.ClientError as err:
-            if err.response['Error']['Code'] == 'NotFoundException':
-                self.results['SNSTopicNoLongerValid'] = [-1, self.trail['TrailARN']]
+            if err.response['Error']['Code'] == 'NotFound':
+                self.results['SNSTopicNoLongerValid'] = [-1, snsArn]
             else:
                 print(snsArn, err.response['Error']['Code'])
     

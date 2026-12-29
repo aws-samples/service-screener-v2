@@ -15,6 +15,7 @@
     "cloudfront.compressObjectsAutomatically": "Performance tuning check; no framework here has a matching performance control.",
     "cloudtrail.DuplicateGlobalTrail": "Operational hygiene check; no framework control text clearly covers it.",
     "cloudtrail.SetupSNSTopicForTrail": "Operational hygiene check; no framework control text clearly covers it.",
+    "cloudtrail.SNSTopicNoLongerValid": "Operational hygiene check; no framework control text clearly covers it.",
     "cloudwatch.alarmsWithoutMetricMath": "Operational hygiene check; no framework control text clearly covers it.",
     "cloudwatch.failedScheduledQueries": "Reliability tuning check; framework controls cover backup, DR, multi-AZ, deletion protection and autoscaling, not this.",
     "codebuild.cbConcurrentBuildLimitNotSet": "Cost optimization check; no framework here has a general cost control (AAIL cost items cover agentic AI only).",
